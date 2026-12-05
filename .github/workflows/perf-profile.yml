@@ -1,0 +1,74 @@
+name: 效能剖析與歷史不變檢查
+
+# New-World 第 02-3 步（企劃書 世-7 之 1）：PR 貼「perf」標籤或手動執行時才跑（節省 Actions 額度）。
+# ① 大地圖跑 N 年，貼出各階段耗時剖析；② 同一種子在 PR 與基準版各跑一次史書，結果必須逐字相同（效能優化不得改變歷史），並比較耗時。
+on:
+  pull_request:
+    types: [labeled, synchronize]
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 大地圖剖析年數
+        default: '20'
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'perf')
+    name: 大地圖剖析與史書比對
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      YEARS: ${{ github.event.inputs.years || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: head
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 建置
+        shell: bash
+        run: |
+          set -euo pipefail
+          for d in head base; do
+            [ -d "$d" ] || continue
+            dotnet build "$d/src/WorldSimulation.ObserverCli" --configuration Release > "/tmp/build-$d.txt" 2>&1 || { tail -40 "/tmp/build-$d.txt"; exit 1; }
+          done
+      - name: 大地圖各階段耗時剖析
+        shell: bash
+        run: |
+          set -uo pipefail
+          timeout 3600 dotnet run --project head/src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
+            --diagnose-living --seed 1 --years "$YEARS" --map large > /tmp/profile.txt 2>&1 || true
+          grep -E '耗時|剖析' /tmp/profile.txt | tail -12 > /tmp/profile-lines.txt || true
+          echo "::notice title=大地圖剖析（$YEARS 年）::$(cut -c1-1500 /tmp/profile-lines.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+      - name: 史書逐字比對（PR 與基準版，中地圖 100 年）
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for d in base head; do
+            start=$(date +%s)
+            dotnet run --project "$d/src/WorldSimulation.ObserverCli" --configuration Release --no-build -- --saga --seed 2 --years 100 --map medium > "/tmp/saga-$d.txt"
+            echo "$d $(( $(date +%s) - start ))" >> /tmp/saga-time.txt
+          done
+          echo "::notice title=中地圖 100 年耗時（秒）::$(sed ':a;N;$!ba;s/\n/%0A/g' /tmp/saga-time.txt)"
+          if ! diff -q /tmp/saga-base.txt /tmp/saga-head.txt > /dev/null; then
+            echo "::error title=歷史改變了::$(diff /tmp/saga-base.txt /tmp/saga-head.txt | head -20 | cut -c1-200 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            exit 1
+          fi
+          echo "::notice title=史書逐字相同::效能優化沒有改變歷史。"
