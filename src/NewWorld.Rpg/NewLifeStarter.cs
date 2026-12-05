@@ -17,9 +17,12 @@ public static class NewLifeStarter
     public const string RngNamespace = "NEWWORLD-BIRTH-v1";
     public const string Race = "人類";
 
-    /// <summary>【TEMP】生-5：作為父母的領袖年齡範圍。</summary>
+    /// <summary>【TEMP】生-5：當父母的年齡範圍（父 18～55、母 18～45）。</summary>
     public const int ParentMinAge = 18;
-    public const int ParentMaxAge = 50;
+    public const int FatherMaxAge = 55;
+    public const int MotherMaxAge = 45;
+
+    public static int ParentMaxAge(DemoTempSex sex) => sex == DemoTempSex.Male ? FatherMaxAge : MotherMaxAge;
 
     private static readonly int[] MonthDays = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
@@ -65,11 +68,12 @@ public static class NewLifeStarter
         ArgumentNullException.ThrowIfNull(place);
         if (place.Tier < BirthStatuses.MinimumTier(status))
             return false;
-        var leaderFits = place.Leader is not null && place.LeaderAge is >= ParentMinAge and <= ParentMaxAge;
+        // 生-5：王族、貴族看血統——只要聚落有領袖（有統治家族）就有血脈可以出生。
+        var house = place.Leader is not null;
         return status switch
         {
-            BirthStatus.Royal => place.RealmHead && leaderFits,
-            BirthStatus.Noble => !place.RealmHead && leaderFits,
+            BirthStatus.Royal => place.RealmHead && house,
+            BirthStatus.Noble => !place.RealmHead && house,
             _ => true,
         };
     }
@@ -112,23 +116,26 @@ public static class NewLifeStarter
         var names = DemoNameTempSettings.Current;
         BirthParent father, mother;
         string family;
+        string? claim = null;
+        int? rank = null;
         if (status is BirthStatus.Royal or BirthStatus.Noble)
         {
             var leader = place.Leader!;
             family = DemoNames.FamilyOf(leader.Name);
-            var role = status == BirthStatus.Royal ? "國度的統治者" : $"{place.Name}的領袖";
-            var known = new BirthParent(leader.Name, leader.Sex, place.LeaderAge, leader.Id, role);
-            var spouseSex = leader.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male;
-            var spouse = new BirthParent(draw.PersonName(spouseSex, draw.Pick(names.Family)), spouseSex,
-                Math.Clamp(place.LeaderAge + draw.Next(11) - 5, ParentMinAge, ParentMaxAge), 0, "配偶");
-            (father, mother) = leader.Sex == DemoTempSex.Male ? (known, spouse) : (spouse, known);
+            claim = status == BirthStatus.Royal ? $"{place.Name}的王位" : $"{place.Name}的領袖之位";
+            var (blood, line) = Bloodline(draw, leader, place, status, family);
+            rank = line;
+            var spouseSex = blood.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male;
+            var spouseAge = Math.Clamp(blood.Age + draw.Next(11) - 5, ParentMinAge, ParentMaxAge(spouseSex));
+            var spouse = new BirthParent(draw.PersonName(spouseSex, draw.Pick(names.Family)), spouseSex, spouseAge, 0, "配偶");
+            (father, mother) = blood.Sex == DemoTempSex.Male ? (blood, spouse) : (spouse, blood);
         }
         else
         {
             family = draw.Pick(names.Family);
             var job = BirthStatuses.Name(status);
-            father = new BirthParent(draw.PersonName(DemoTempSex.Male, family), DemoTempSex.Male, ParentMinAge + draw.Next(23), 0, job);
-            mother = new BirthParent(draw.PersonName(DemoTempSex.Female, family), DemoTempSex.Female, ParentMinAge + draw.Next(20), 0, job);
+            father = new BirthParent(draw.PersonName(DemoTempSex.Male, family), DemoTempSex.Male, ParentMinAge + draw.Next(FatherMaxAge - ParentMinAge - 14), 0, job);
+            mother = new BirthParent(draw.PersonName(DemoTempSex.Female, family), DemoTempSex.Female, ParentMinAge + draw.Next(MotherMaxAge - ParentMinAge - 7), 0, job);
         }
 
         var given = string.IsNullOrWhiteSpace(options.GivenName) ? null : options.GivenName.Trim();
@@ -140,7 +147,7 @@ public static class NewLifeStarter
             dayOfYear -= MonthDays[month++];
 
         var player = new PlayerCharacter(name, sex, Race, status, CurrentYear(world), month + 1, dayOfYear + 1,
-            place.SettlementId, place.Name, father, mother);
+            place.SettlementId, place.Name, father, mother) { Claim = claim, SuccessionRank = rank };
         return new NewLife(world, player, Opening(world, player, place));
     }
 
@@ -159,9 +166,14 @@ public static class NewLifeStarter
             $"父親：{Describe(player.Father)}",
             $"母親：{Describe(player.Mother)}",
             world.RulerLine(place.SettlementId) is { Length: > 0 } ruler ? ruler : "這裡不屬於任何國度。",
+        };
+        if (player.Claim is not null && player.SuccessionRank is { } rank)
+            lines.Add($"你身上流著統治家族的血，擁有{player.Claim}的繼承權，目前是第 {rank} 順位。");
+        lines.AddRange(new[]
+        {
             "",
             "── 世界近況 ──",
-        };
+        });
         var saga = DemoSaga.Write(world);
         var last = -1;
         for (var i = 0; i < saga.Count; i++)
@@ -172,6 +184,43 @@ public static class NewLifeStarter
         lines.AddRange(last < 0 ? saga.Take(12) : saga.Skip(last).Take(12));
         return lines;
     }
+
+    /// <summary>
+    /// 企劃書 生-5、生-10、生-11：決定統治家族那一方的父或母，以及玩家出生時的繼承順位（平等長嗣繼承）。
+    /// 歷史引擎只登記在任的領袖；其餘家族成員（統治者的其他子女、叔伯）在這裡依抽選補齊人數，名字只有玩家的父或母需要。
+    /// </summary>
+    private static (BirthParent Blood, int Rank) Bloodline(Draws draw, DemoRepresentative leader, BirthPlace place, BirthStatus status, string family)
+    {
+        var age = place.LeaderAge;
+        var title = status == BirthStatus.Royal ? "國度的統治者" : $"{place.Name}的領袖";
+        if (age >= ParentMinAge && age <= ParentMaxAge(leader.Sex))
+        {
+            // 統治者本人是父母：玩家前面只有自己的兄姊。
+            return (new BirthParent(leader.Name, leader.Sex, age, leader.Id, title), OlderSiblings(draw, age) + 1);
+        }
+        var sex = draw.Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
+        if (age > ParentMaxAge(leader.Sex))
+        {
+            // 統治者太老：父或母是統治者的第 k 個孩子；前面每位兄姊一支（本人＋0～2 個後代）都排在前面。
+            var hi = Math.Max(ParentMinAge, Math.Min(ParentMaxAge(sex), age - 20));
+            var parentAge = ParentMinAge + draw.Next(hi - ParentMinAge + 1);
+            var k = 1 + draw.Next(3);
+            var earlier = 0;
+            for (var j = 1; j < k; j++)
+                earlier += 1 + draw.Next(3);
+            var child = sex == DemoTempSex.Male ? "兒子" : "女兒";
+            var parent = new BirthParent(draw.PersonName(sex, family), sex, parentAge, 0, $"{leader.Name}的{child}（第 {k} 個孩子）");
+            return (parent, earlier + 1 + OlderSiblings(draw, parentAge) + 1);
+        }
+        // 統治者還未成年、沒有後代：父或母是統治者的叔父或姑母，這一支緊接在統治者之後。
+        var uncleAge = ParentMinAge + draw.Next(13);
+        var relation = sex == DemoTempSex.Male ? "叔父" : "姑母";
+        var uncle = new BirthParent(draw.PersonName(sex, family), sex, uncleAge, 0, $"{title}{leader.Name}的{relation}");
+        return (uncle, 1 + OlderSiblings(draw, uncleAge) + 1);
+    }
+
+    /// <summary>【TEMP】父母已有的孩子數（父母越年長越可能有）：0～3。</summary>
+    private static int OlderSiblings(Draws draw, int parentAge) => draw.Next(Math.Min(4, (parentAge - ParentMinAge) / 4 + 1));
 
     private static string Describe(BirthParent parent)
         => $"{parent.Name}（{parent.Age} 歲，{parent.Description}{(parent.PersonId != 0 ? "，史書人物" : "")}）";

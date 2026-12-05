@@ -51,27 +51,48 @@ public sealed class NewLifeTests
     }
 
     [Fact]
-    public void NobleAndRoyalParentsAreRealLeaders()
+    public void NobleAndRoyalBirthsCarryTheRulingBloodAndASuccessionRank()
     {
         var world = Shared.Value.World;
         var places = NewLifeStarter.BirthPlaces(world);
         foreach (var status in new[] { BirthStatus.Noble, BirthStatus.Royal })
         {
             var allowed = places.Where(p => NewLifeStarter.Allows(status, p)).ToList();
+            // 生-5：只要有統治家族就能出生為王族／貴族，不看統治者年齡。
+            Assert.Equal(places.Count(p => p.Leader is not null && p.RealmHead == (status == BirthStatus.Royal)), allowed.Count);
             if (allowed.Count == 0)
             {
                 var ex = Assert.Throws<InvalidOperationException>(() => NewLifeStarter.Born(world, Small with { Status = status }));
                 Assert.Contains(BirthStatuses.Name(status), ex.Message, StringComparison.Ordinal);
                 continue;
             }
-            var life = NewLifeStarter.Born(world, Small with { Status = status });
-            var place = allowed.Single(p => p.SettlementId == life.Player.SettlementId);
-            var leader = place.Leader!;
-            Assert.Contains(leader.Id, new[] { life.Player.Father.PersonId, life.Player.Mother.PersonId });
-            Assert.InRange(place.LeaderAge, NewLifeStarter.ParentMinAge, NewLifeStarter.ParentMaxAge);
-            // 生-6：孩子跟著領袖那一方的家族姓氏。
-            Assert.Equal(DemoNames.FamilyOf(leader.Name), DemoNames.FamilyOf(life.Player.Name));
+            foreach (var place in allowed)
+            {
+                var life = NewLifeStarter.Born(world, Small with { Status = status, SettlementId = place.SettlementId });
+                var leader = place.Leader!;
+                var player = life.Player;
+                // 生-6：孩子跟著統治家族的姓。
+                Assert.Equal(DemoNames.FamilyOf(leader.Name), DemoNames.FamilyOf(player.Name));
+                var blood = new[] { player.Father, player.Mother }.Single(p => p.Description != "配偶");
+                if (place.LeaderAge >= NewLifeStarter.ParentMinAge && place.LeaderAge <= NewLifeStarter.ParentMaxAge(leader.Sex))
+                    Assert.Equal(leader.Id, blood.PersonId);
+                else
+                    Assert.Contains(leader.Name, blood.Description, StringComparison.Ordinal);
+                Assert.InRange(blood.Age, NewLifeStarter.ParentMinAge, NewLifeStarter.ParentMaxAge(blood.Sex));
+                // 生-10：有繼承權與順位，開場會說出來。
+                Assert.NotNull(player.Claim);
+                Assert.True(player.SuccessionRank >= 1);
+                Assert.Contains(life.Opening, l => l.Contains($"第 {player.SuccessionRank} 順位", StringComparison.Ordinal));
+            }
         }
+    }
+
+    [Fact]
+    public void CommonersHaveNoClaim()
+    {
+        var life = NewLifeStarter.Born(Shared.Value.World, Small with { Status = BirthStatus.Peasant });
+        Assert.Null(life.Player.Claim);
+        Assert.Null(life.Player.SuccessionRank);
     }
 
     [Fact]
