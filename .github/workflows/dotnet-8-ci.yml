@@ -1,0 +1,698 @@
+name: .NET 8 environment and project CI
+
+# CI does not call Claude. It only checks the .NET SDK and any future solution.
+# 2026-10-22：GitHub Actions 免費額度快用完——
+# ① 只在 PR 上跑（同一 head 已在 PR 驗過，合併到 main 不再重跑）；② 同一 PR 有新推送就取消舊的；
+# ③ 只改手冊／文件時不跑；④ 百年長測、M1 正式驗收與人口診斷只在手動執行或 PR 貼了「long-run」標籤時跑。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: dotnet-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    name: .NET 8 SDK and build verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FULL: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'long-run') }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Verify toolchain using temporary C# project
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet --info
+          temp_dir="$(mktemp -d)"
+          dotnet new classlib --framework net8.0 --name ToolchainSmoke --output "$temp_dir/ToolchainSmoke" --no-restore
+          dotnet restore "$temp_dir/ToolchainSmoke/ToolchainSmoke.csproj"
+          dotnet build "$temp_dir/ToolchainSmoke/ToolchainSmoke.csproj" --no-restore --configuration Release
+          echo "SDK smoke passed; this does NOT validate game code."
+
+      - name: Build and test actual solution when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f WorldSimulation.sln ]]; then
+            dotnet restore WorldSimulation.sln
+            dotnet build WorldSimulation.sln --no-restore --configuration Release
+            # 第 08-1 章：普通世界人口診斷（只報告，以註記列出）。第 08-2 章：人口變多、長跑變慢，只診斷種子 1。
+            # 2026-10-22：只在完整長測（FULL）時跑。
+            for s in $([ "$FULL" = true ] && echo 1); do
+              if ! dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --diagnose-living --seed "$s" --years 60 > "/tmp/diag-$s.txt" 2>&1; then
+                echo "::error title=人口診斷失敗 種子 $s::$(tail -30 "/tmp/diag-$s.txt" | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+                exit 1
+              fi
+              grep -q '=== 普通世界人口診斷｜種子' "/tmp/diag-$s.txt"
+              # 註記上限約 4 KB：切成多段（每段約 40 行）。
+              split -l 40 -d "/tmp/diag-$s.txt" "/tmp/diag-$s-part-"
+              for part in /tmp/diag-$s-part-*; do
+                echo "::notice title=普通世界人口診斷 種子 $s $(basename "$part")::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' "$part")"
+              done
+            done
+            # 第 07-1 章 c 節：中、大地圖效能診斷（只報告；完整長測時跑 30 年）。
+            for m in $([ "$FULL" = true ] && echo medium large huge); do
+              if ! timeout 900 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --diagnose-living --seed 1 --years 30 --map "$m" > "/tmp/diag-map-$m.txt" 2>&1; then
+                echo "::warning title=地圖 $m 效能診斷未完成::$(tail -30 "/tmp/diag-map-$m.txt" | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+              fi
+              echo "::notice title=地圖 $m 效能診斷::$(grep -E '===|耗時|剖析|^Y(1|10|20|30) |彙整|存檔|週報欄位|缺糧 #' "/tmp/diag-map-$m.txt" | cut -c1-1600 | head -45 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            done
+            # 第 08-10a 章 V0：世界變化報告 10 年冒煙（完整基準在下一個步驟；只要基準不跑其他長測時，PR 貼「change-report」標籤）。
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --change-report --seed 1 --years 10 > /tmp/change-smoke.txt
+            grep -q '=== 世界變化報告｜種子 1｜10 年｜地圖 小' /tmp/change-smoke.txt
+            grep -q '^第 1～10 年｜重大 ' /tmp/change-smoke.txt
+            grep -q '^總結：第一項技術 ' /tmp/change-smoke.txt
+            # 第 08-10e 章：文字史書 10 年冒煙（百年全文在「文字史書」步驟）。
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --saga --seed 1 --years 10 > /tmp/saga-smoke.txt
+            grep -q '=== 史書｜種子 1｜10 年｜地圖 小' /tmp/saga-smoke.txt
+            grep -q '^卷 1　希望時代　第 1～10 年　' /tmp/saga-smoke.txt
+            grep -q '^終章　第 10 年的世界' /tmp/saga-smoke.txt
+            # 測試輸出存檔：失敗時「最後一份日誌」註記步驟會列出失敗的測試與斷言（本工作階段讀不到原始日誌）。
+            if ! dotnet test WorldSimulation.sln --no-build --configuration Release --logger "console;verbosity=normal" > /tmp/observer-tests.log 2>&1; then
+              grep -nE '\[FAIL\]|Failed |Error Message|Assert\.|Expected|Actual' /tmp/observer-tests.log | head -80
+              exit 1
+            fi
+            tail -5 /tmp/observer-tests.log
+            # 第 04 章 b 節：100 年存檔讀檔與完整驗證耗時（以註記列出，供 PR 說明引用）。
+            if [ -f /tmp/wsim-save-timing.txt ]; then echo "::notice title=100 年存檔耗時::$(cat /tmp/wsim-save-timing.txt)"; fi
+            # V0-01: exercise an actual interactive Observer CLI, not just unit tests.
+            printf 'n\ns\nh\n7\nh\nrng\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 | tee /tmp/observer-demo-smoke.log
+            grep -q '已處理事件' /tmp/observer-demo-smoke.log
+            grep -q '歷史（共' /tmp/observer-demo-smoke.log
+            grep -q '第 1 日' /tmp/observer-demo-smoke.log
+            # C05：舊每日糧食線退役；推進／歷史改週結算摘要，rng 列出十條流計數器（執行期零抽樣）。
+            grep -q '第 1 週結算（第 7 日）｜聚落人口' /tmp/observer-demo-smoke.log
+            grep -q 'POP 提交前 0→提交後 0' /tmp/observer-demo-smoke.log
+            grep -q 'RESOURCE 提交前 0→提交後 0' /tmp/observer-demo-smoke.log
+            ! grep -q '收穫' /tmp/observer-demo-smoke.log
+            ! grep -rnE 'RngStreams\.Resource|DemoDayEvent|MaxDailyHarvest|FoodPerPersonPerDay|DailyFood|DailyHistory' src godot/Scripts
+            # 第 04 章 a 節：人口生死只走 POP 流；Core/Rng 以外不得有自製雜湊常數或另建亂數產生器。
+            test -z "$(grep -rnE --include='*.cs' '0x9E3779B97F4A7C15|0xBF58476D1CE4E5B9|new Random|Random\.Shared' src godot/Scripts | grep -v 'src/WorldSimulation.Core/Rng/')"
+            # 第 03 章 a 節（使用者裁決）：孤立預檢模組已刪除，程式與測試中這些型別名稱必須 0 筆（手冊與本檔除外）。
+            ! git grep -nwE 'EntityRngCandidatePreflight|EntityRngResolutionCandidate|CommandGateway|CommandRequest|NormalizedCommand|EntityCandidatePreflight|EntityCreationDraft' -- ':!.github' ':!docs'
+            # 提交暫存物件是唯一發布路徑：週報清單只在 DemoWorldCommit 與建立／讀檔安裝處被指派。
+            test "$(grep -rn --include='*.cs' '_weeks = ' src/WorldSimulation.Core | grep -v 'DemoWorldCommit.cs' | grep -vc 'ImmutableList<DemoWeekReport>.Empty\|DemoObserverWorld.Snapshot.cs')" = "0"
+            # 第 08 章 b 節：y 年報＝已提交週報彙整的年帳（與 --years 年報同格式）；進行中的年份標示。
+            printf '400\ny\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 | tee /tmp/observer-year.log
+            grep -q '年報（共 2 年，資料＝已提交週報彙整）' /tmp/observer-year.log
+            grep -q '  第 1 年（至第 365 日）｜週結算 52 次｜' /tmp/observer-year.log
+            grep -q '  第 2 年（至第 400 日）｜週結算 5 次｜.*（進行中）' /tmp/observer-year.log
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 --years 1 | grep '^第 1 年' | sed 's/｜年末.*//' > /tmp/year-headless.txt
+            grep '  第 1 年' /tmp/observer-year.log | sed 's/^  //' > /tmp/year-interactive.txt
+            diff /tmp/year-headless.txt /tmp/year-interactive.txt
+            # 第 03 章 b 節：ev N 印正式史庫事件（類型、地點、相關實體、原因邊＋根因、直接後果）；錯誤編號不改世界。
+            printf '300\nev 1\nev abc\nev 999999\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --frontier --seed 42 | tee /tmp/observer-history.log
+            grep -q '事件 #1｜世界第 [0-9]* 日｜' /tmp/observer-history.log
+            grep -q '  類型：' /tmp/observer-history.log
+            grep -q '  地點：([0-9]*,[0-9]*)' /tmp/observer-history.log
+            grep -q '  相關實體：#[0-9]' /tmp/observer-history.log
+            grep -q '  原因邊：.*｜根因：' /tmp/observer-history.log
+            grep -q '  直接後果：' /tmp/observer-history.log
+            grep -q '用法：ev 事件編號' /tmp/observer-history.log
+            grep -q '正式史庫沒有事件 #999999' /tmp/observer-history.log
+            # AppendCommitted 只出現在史庫與提交物件（及測試）。
+            test -z "$(grep -rln --include='*.cs' 'AppendCommitted' src godot | grep -v 'src/WorldSimulation.Core/History/EventHistory.cs' | grep -v 'src/WorldSimulation.Core/World/DemoWorldCommit.cs')"
+            # 第 02 章 a 節：世界配方——啟動自訂歷史種子、已推進世界的 new 需 yes 確認、其他指令即取消、錯誤種子不改世界。
+            printf 's\n3\nnew 5 6\nyes\ns\nn\nnew 9\nn\nnew abc\ns\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 --history-seed 7 | tee /tmp/observer-recipe.log
+            grep -q '世界配方｜世界種子 42｜歷史種子 7（自訂）｜規則版本 【TEMP】TEMP-RULES-0｜設定雜湊 [0-9a-f]\{16\}｜' /tmp/observer-recipe.log
+            # 第 02 章 b 節：互動與無畫面模式都先印正式設定載入結果與設定雜湊；開場不再說「尚未載入正式設定」。
+            grep -q '正式設定：01 已載入 [0-9]* 列｜29 已載入 [0-9]* 列（暫定' /tmp/observer-recipe.log
+            ! grep -q '尚未載入試算表的正式世界設定' /tmp/observer-recipe.log
+            grep -o '｜設定雜湊 [0-9a-f]\{16\}｜TEMP 設定雜湊' /tmp/observer-recipe.log | head -1 | grep -o '[0-9a-f]\{16\}' > /tmp/cli-hash16.txt
+            test -s /tmp/cli-hash16.txt
+            grep -q '目前世界已推進到第 3 日' /tmp/observer-recipe.log
+            grep -q '世界配方｜世界種子 5｜歷史種子 6（自訂）' /tmp/observer-recipe.log
+            grep -q '已取消建立新世界，目前世界未改變。' /tmp/observer-recipe.log
+            grep -q '用法：new 世界種子 \[歷史種子\]' /tmp/observer-recipe.log
+            test "$(grep -o '世界狀態｜種子 [0-9]*｜第 [0-9]* 日' /tmp/observer-recipe.log | tail -1)" = '世界狀態｜種子 5｜第 2 日'
+            if dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 --history-seed 7 --years 1 > /tmp/observer-recipe-headless.log; then
+              echo "--history-seed with --years must be rejected"; exit 1
+            fi
+            grep -q -- '--history-seed 只用於互動模式' /tmp/observer-recipe-headless.log
+            # V0-07C: TEMP save slots in the text observer — save slot 2 on day 9, advance, load slot 2.
+            export WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)"
+            printf '{"Version":120,"State":' > "$WORLD_SIM_TEMP_SAVE_DIR/TEMP_slot_3.json" # corrupt slot 3
+            printf '9\nsave 2\nn\nload 2\nslots\nload 3\ns\nload 1\nsave 4\nverify 2\nverify 1\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 | tee /tmp/observer-slots.log
+            grep -q '已儲存到 TEMP 存檔槽 2：槽 2：第 9 日｜世界種子 42｜歷史種子 [0-9]*（衍生）｜一般示範｜設定 [0-9a-f]\{8\}｜存檔第 120 版｜可讀' /tmp/observer-slots.log
+            # 第 04 章 b 節：選用完整驗證。
+            grep -q '完整驗證槽 2：一致（重跑耗時' /tmp/observer-slots.log
+            grep -q '完整驗證槽 1：不一致——存檔槽 1 是空的' /tmp/observer-slots.log
+            grep -q '已讀取 TEMP 存檔槽 2。' /tmp/observer-slots.log
+            grep -q '世界狀態｜種子 42｜第 9 日' /tmp/observer-slots.log
+            grep -q '槽 1：（空）' /tmp/observer-slots.log
+            grep -q '槽 3：無法辨識（檔頭缺少世界資訊）' /tmp/observer-slots.log
+            grep -q '讀檔失敗，現在的世界沒有改變：TEMP 存檔損毀' /tmp/observer-slots.log
+            grep -q '讀檔失敗，現在的世界沒有改變：存檔槽 1 是空的。' /tmp/observer-slots.log
+            grep -q '存檔槽必須是 1～3' /tmp/observer-slots.log
+            # The failed loads above must not change the world: the last status line is still day 9.
+            test "$(grep -o '世界狀態｜種子 42｜第 [0-9]* 日' /tmp/observer-slots.log | tail -1)" = '世界狀態｜種子 42｜第 9 日'
+            # C04/C05: an older (v3, C04 format) save is refused with the single "too old" message, in the slot list and on load.
+            printf '{"Version":3}' > "$WORLD_SIM_TEMP_SAVE_DIR/TEMP_slot_1.json"
+            printf 'slots\nload 1\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 | tee /tmp/observer-old-save.log
+            grep -q '槽 1：無法辨識（版本太舊，請建立新世界（存檔第 3 版，目前第 120 版））' /tmp/observer-old-save.log
+            grep -q '讀檔失敗，現在的世界沒有改變：版本太舊，請建立新世界' /tmp/observer-old-save.log
+            unset WORLD_SIM_TEMP_SAVE_DIR
+            # C08 §6 CLI: run exactly the card's one-year command; it must exit 0 and show the year-end date.
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 --years 1 > /tmp/observer-one-year.log
+            cat /tmp/observer-one-year.log
+            # Line 1 is the run title, line 2 the official-config line (第 02 章 b 節), line 3 the calendar.
+            sed -n 2p /tmp/observer-one-year.log | grep -q '^正式設定：01 已載入'
+            sed -n 3p /tmp/observer-one-year.log | grep -q 'WORLD_DAYS_PER_YEAR＝365'
+            grep -q '｜年末 第 1 年 12 月 31 日' /tmp/observer-one-year.log
+            # V0-05: actually run the headless 100-year command once and check its output.
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 --years 100 | tee /tmp/observer-century.log
+            # #82: the year length comes from config/sheets/01_世界參數.csv WORLD_DAYS_PER_YEAR (365).
+            grep -q 'WORLD_DAYS_PER_YEAR＝365' /tmp/observer-century.log
+            grep -q '第 1 年（至第 365 日）｜週結算 52 次' /tmp/observer-century.log
+            grep -q '第 2 年（至第 730 日）｜週結算 52 次' /tmp/observer-century.log
+            grep -q '第 7 年（至第 2555 日）｜週結算 53 次' /tmp/observer-century.log
+            grep -q '第 100 年（至第 36500 日）' /tmp/observer-century.log
+            # C08: each yearly line ends with the year-end date from Core's calendar.
+            grep -q '｜年末 第 1 年 12 月 31 日' /tmp/observer-century.log
+            grep -q '｜年末 第 100 年 12 月 31 日' /tmp/observer-century.log
+            grep -q 'WORLD_MONTH_DAYS' /tmp/observer-century.log
+            grep -q '長測完成：種子 42，100 年（第 36500 日）' /tmp/observer-century.log
+            grep -q '長測完成：種子 42，100 年' /tmp/observer-century.log
+            grep -q '守恆錯誤 0，' /tmp/observer-century.log
+            # #103: year-end per-settlement carrying evidence (TEMP estimate) for years 1/10/100, seeds 42/7/1.
+            grep -q '第 100 年底各聚落承載（TEMP 估計' /tmp/observer-century.log
+            grep -q '長期可養活' /tmp/observer-century.log
+            grep -q '不變量 7 項全部通過' /tmp/observer-century.log
+            # 第 08 章 c 節：長測執行器 --seeds——3 種子 × 100 年，每年年底檢查不變量註冊表（時間、ID、歷史、人口、資源、來源、遷徙）。
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seeds 42,7,1 --years 100 | tee /tmp/observer-longrun.log
+            for s in 42 7 1; do
+              grep -q "^--- 長測種子 $s ---" /tmp/observer-longrun.log
+              grep -q "長測完成：種子 $s，100 年（第 36500 日）" /tmp/observer-longrun.log
+            done
+            test "$(grep -c '^不變量 7 項全部通過' /tmp/observer-longrun.log)" = 3
+            test "$(grep -c '  TIME_MONOTONIC 時間單調 通過 100／100 次' /tmp/observer-longrun.log)" = 3
+            test "$(grep -c '  MIGRATION_CONSERVATION 遷徙守恆 通過 100／100 次' /tmp/observer-longrun.log)" = 3
+            test "$(grep -c '第 10 年底各聚落承載（TEMP 估計' /tmp/observer-longrun.log)" = 3
+            grep -q '長測總結：3 種子 × 100 年全部通過（守恆錯誤 0、不變量 7 項全部通過）' /tmp/observer-longrun.log
+            if [ "$FULL" = true ]; then
+            # 人類採集情境（出生、自然死亡、共享採集來源帳、家庭遷徙與建村）也跑 3 種子 × 100 年。
+            living_rc=0
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seeds 42,7,5 --years 100 --living > /tmp/observer-longrun-living.log || living_rc=$?
+            tail -20 /tmp/observer-longrun-living.log
+            # 失敗時把守恆／不變量錯誤列成註記（API 可讀）。
+            bad="$(grep -E '守恆錯誤：|長測中止|失敗 [0-9]+／' /tmp/observer-longrun-living.log | head -10 || true)"
+            if [ -n "$bad" ]; then echo "::error title=人類採集長測錯誤::$(printf '%s' "$bad" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; fi
+            test "$living_rc" = 0
+            grep -q '長測總結：3 種子 × 100 年全部通過（守恆錯誤 0、不變量 7 項全部通過）' /tmp/observer-longrun-living.log
+            test "$(grep -c '  SOURCE_LEDGER 來源帳 通過 100／100 次' /tmp/observer-longrun-living.log)" = 3
+            fi
+            if dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seeds 1,x --years 2 > /tmp/observer-longrun-bad.log; then
+              echo "--seeds with a bad value must be rejected"; exit 1
+            fi
+            grep -q -- '--seeds <非負整數,非負整數' /tmp/observer-longrun-bad.log
+            # V0-06B: the TEMP frontier scenario (migrants may found settlements) must also run 100 years cleanly.
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 --years 100 --frontier | tee /tmp/observer-frontier.log
+            grep -q '長測完成：種子 42，100 年' /tmp/observer-frontier.log
+            grep -q '守恆錯誤 0，' /tmp/observer-frontier.log
+            # V0-08A (#74): table 45G M1 acceptance report — 3 TEMP seeds x 3 TEMP presets x 100 years.
+            # A Hard failure exits 1 and fails this step (set -e + pipefail).
+            # 第 08 章 d 節：正式驗收——3 種子 × 5 情境（加人類採集＝普通世界、第 06-2 章勞力饑荒）＋普通世界種子 1～20 長期生存調查；報告寫檔供 artifact。
+            # 2026-10-22：只在完整長測（FULL）時跑。
+            if [ "$FULL" = true ]; then
+            dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --m1-check --years 100 --report /tmp/m1-report/M1驗收報告.txt | tee /tmp/observer-m1.log
+            # 驗收結論以註記列出（API 可讀，供 PR 說明引用）。
+            summary="$(sed -n '/=== M1 驗收總結/,$p' /tmp/observer-m1.log; grep '^  種子 [0-9]*｜人口 \|調查結果' /tmp/observer-m1.log)"
+            echo "::notice title=M1 正式驗收::$(printf '%s' "$summary" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
+            # 第 06-2 章：各情境的 M1_FAMINE 判讀（危機傳導量測容易受地圖影響，列出來方便查）。
+            echo "::notice title=M1_FAMINE 各情境::$(awk -F'｜' '/^--- 種子 /{h=$1"｜"$2} /^  M1_FAMINE｜/{print h" "$4" "substr($5,1,330)}' /tmp/observer-m1.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
+            # Every Enabled=TRUE CheckID from the CSV must be reported, in CSV order, in the summary.
+            expected_ids="$(tail -n +2 'config/sheets/45G_M1驗收.csv' | tr -d '\r' | awk -F, '$NF=="TRUE"{print $1}')"
+            test -n "$expected_ids"
+            for id in $expected_ids; do grep -q "  $id｜" /tmp/observer-m1.log; done
+            summary_ids="$(sed -n '/=== M1 驗收總結/,$p' /tmp/observer-m1.log | grep -o '^  M1_[A-Z_]*' | tr -d ' ')"
+            test "$summary_ids" = "$expected_ids"
+            test "$(grep -c '^--- 種子 ' /tmp/observer-m1.log)" = 15
+            grep -q '沒有 Hard 項目失敗' /tmp/observer-m1.log
+            test "$(grep -c '^  種子 [0-9]*｜人口 ' /tmp/observer-m1.log)" = 20
+            grep -q '  調查結果：20 個種子中 [0-9]* 個活過 100 年' /tmp/observer-m1.log
+            test "$(grep -c '^  必要項目 M1_[A-Z_]*｜通過（PASS）' /tmp/observer-m1.log)" = 8
+            test "$(grep -c '^  案例｜.*｜找到｜' /tmp/observer-m1.log)" = 4
+            grep -q '^正式驗收：通過' /tmp/observer-m1.log
+            test -s /tmp/m1-report/M1驗收報告.txt
+            # #82: --m1-check uses the same official year boundary as --demo --years.
+            grep -q 'WORLD_DAYS_PER_YEAR＝365' /tmp/observer-m1.log
+            else
+              echo "::notice title=長測略過::百年長測、M1 正式驗收與人口診斷只在手動執行或 PR 貼「long-run」標籤時跑（節省 Actions 額度）。"
+            fi
+            # Bad arguments must fail loudly in Chinese, not be swallowed.
+            if dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --m1-check --years 0 > /tmp/observer-m1-bad.log; then
+              echo "--m1-check --years 0 should fail."; exit 1
+            fi
+            grep -q '錯誤：--years 必須是' /tmp/observer-m1-bad.log
+          else
+            echo "WorldSimulation.sln not present yet. Skipping game build and tests."
+          fi
+
+      - name: 世界變化報告基準（第 08-10a 章 V0，完整長測或 PR 貼「change-report」標籤時跑）
+        if: (env.FULL == 'true' || contains(github.event.pull_request.labels.*.name, 'change-report')) && hashFiles('WorldSimulation.sln') != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          for spec in "small 1,2,3,4,5" "medium 1"; do
+            set -- $spec
+            if ! timeout 1200 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --change-report --seeds "$2" --years 100 --map "$1" > "/tmp/change-$1.txt" 2>&1; then
+              echo "::warning title=世界變化報告 $1 未完成::$(tail -10 "/tmp/change-$1.txt" | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            fi
+            # 註記每則約 4 KB、每步驟最多 10 則：每則 14 行（第 08-11 章加遺跡成因）。
+            split -l 14 -d "/tmp/change-$1.txt" "/tmp/change-$1-part-"
+            for part in /tmp/change-$1-part-*; do
+              echo "::notice title=世界變化報告 $1 $(basename "$part")::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' "$part")"
+            done
+          done
+
+      - name: 人類與怪物消長（第 12-2h 章：多種子每 10 年；手動執行或 PR 貼「balance」標籤時跑）
+        if: (env.FULL == 'true' || contains(github.event.pull_request.labels.*.name, 'balance')) && hashFiles('WorldSimulation.sln') != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          # 第 08-93 章：改跑玩家的地圖大小（小 48×32、中 72×48、大 100×68；舊的小、中只剩測試用）。四個程序並行（執行器 4 核）：
+          # 小地圖 6 個種子一百年、中地圖 1 個種子一百年、大地圖 1 個種子六十年（一百年超過時限）。每行一個種子，每欄是每 10 年的數字。
+          # 第 08-96、08-98 章：小地圖第二組（4,5,42）指定第 61～90 年是某個時代（看那個時代的效果；第一組是平常的輪替）。正在調的時代放這裡。
+          run() { timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
+          run wide 1,2,3 a 100 & run wide 4,5,42 b 100 conquest:60-90 & run large 1 a 100 & run vast 1 a 60 & wait
+          # 第 08-96 章：每個種子一則（一則太長會被丟掉；這一步最多 8 則）。
+          for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-large-a.txt /tmp/balance-vast-a.txt; do
+            while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(printf '%s' "$line" | sed 's/%/%25/g;s/\r/%0D/g' | cut -c1-3900)"
+            done < "$f"
+          done
+
+      - name: 文字史書（第 08-10e 章：小地圖種子 1 的一百年，全文貼在註記）
+        if: hashFiles('WorldSimulation.sln') != ''
+        shell: bash
+        env:
+          # 第 08-20i 章：大地圖一百年約 18 分鐘，只在手動執行或 PR 貼「large-saga」「long-run」標籤時跑（Actions 額度）。
+          LARGE_SAGA: ${{ env.FULL == 'true' || contains(github.event.pull_request.labels.*.name, 'large-saga') }}
+          # 第 08-52 章：整個工作最多 50 則註記；貼了 map-shot 時不貼小地圖史書全文，留給截圖。
+          MAP_SHOT: ${{ contains(github.event.pull_request.labels.*.name, 'map-shot') }}
+        run: |
+          set -uo pipefail
+          if ! timeout 900 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --saga --seed 1 --years 100 > /tmp/saga.txt 2>&1; then
+            echo "::warning title=文字史書未完成::$(tail -10 /tmp/saga.txt | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          fi
+          # 註記每則約 4 KB、每步驟最多 10 則：依行切成每則最多 3000 位元組，只貼前 10 則。
+          split -C 3000 -d /tmp/saga.txt /tmp/saga-part-
+          echo "::notice title=文字史書 大小::$(wc -l < /tmp/saga.txt) 行、$(wc -c < /tmp/saga.txt) 位元組、$(ls /tmp/saga-part-* | wc -l) 則"
+          if [ "$MAP_SHOT" != "true" ]; then
+            for part in $(ls /tmp/saga-part-* | head -9); do
+              echo "::notice title=文字史書 $(basename "$part")::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' "$part")"
+            done
+          fi
+          if [ "$LARGE_SAGA" = "true" ]; then
+            # 第 08-20i 章（使用者 2026-11-17：小、中地圖是小規模測試，本來就停在王國之前；正式內容以大、巨大地圖為主）：
+            # 驗收看大地圖種子 1 的一百年——摘要、勢力結局計數與耗時貼成註記，全文印在這一步的紀錄裡（原本的中地圖一百年拿掉）。
+            start=$(date +%s)
+            if timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --saga --seed 1 --years 100 --map large > /tmp/saga-large.txt 2>&1; then
+              elapsed=$(( $(date +%s) - start ))
+              # 第 12-2h 章：先放每卷的人口與死因、終章、勢力與險境（英雄另一則），不再被英雄的句子擠掉。
+              grep -E '^卷 |世上有|勢力：|這些年裡|險境：|軍隊|王國|最大的聚落|繁榮的市集' /tmp/saga-large.txt | cut -c1-500 | head -40 > /tmp/saga-large-short.txt
+              echo "::notice title=大地圖史書摘要::$(wc -l < /tmp/saga-large.txt) 行、跑了 ${elapsed} 秒%0A$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' /tmp/saga-large-short.txt | cut -c1-3800)"
+              grep -E '人物：|英雄：|傳說物品：|家族：' /tmp/saga-large.txt | cut -c1-300 | head -30 > /tmp/saga-large-people.txt
+              echo "::notice title=大地圖史書人物::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' /tmp/saga-large-people.txt | cut -c1-3800)"
+              echo "::notice title=大地圖人類與怪物消長::$(grep '^人類與怪物消長：' /tmp/saga-large.txt | cut -c1-3800)"
+              echo "::notice title=大地圖海與戰爭::$(grep '^海與戰爭：' /tmp/saga-large.txt | cut -c1-3800)"
+              echo "::notice title=大地圖遠征與獸潮::$(grep '^遠征與獸潮：' /tmp/saga-large.txt | cut -c1-3800)"
+              # 勢力的結局各幾句（史書同一卷一模一樣的句子合併，所以是下限）。
+              echo "::notice title=大地圖勢力事件::請願成功 $(grep -c '接受了.*請願' /tmp/saga-large.txt)、通牒獨立 $(grep -c '自知不敵' /tmp/saga-large.txt)、獨立戰爭勝 $(grep -c '在獨立戰爭中擊敗' /tmp/saga-large.txt)、叛軍被擊潰 $(grep -c '的叛軍被' /tmp/saga-large.txt)、不分勝負 $(grep -c '不分勝負' /tmp/saga-large.txt)、征服 $(grep -c '征服了\|歸入' /tmp/saga-large.txt)、地下城被殺光 $(grep -c '怪物被殺光' /tmp/saga-large.txt)"
+              cat /tmp/saga-large.txt
+            else
+              echo "::warning title=大地圖史書未完成::$(( $(date +%s) - start )) 秒%0A$(tail -5 /tmp/saga-large.txt | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            fi
+          else
+            # 平常跑中地圖的一百年（約 35 秒）：只貼摘要與勢力結局計數，全文印在這一步的紀錄裡。
+            if timeout 900 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --saga --seed 1 --years 100 --map medium > /tmp/saga-medium.txt 2>&1; then
+              grep -E '^卷 |人物：|英雄：|傳說物品：|家族：|世上有|勢力：|這些年裡|險境：|軍隊' /tmp/saga-medium.txt | cut -c1-400 | head -56 > /tmp/saga-medium-short.txt
+              echo "::notice title=中地圖史書摘要::$(wc -l < /tmp/saga-medium.txt) 行%0A$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' /tmp/saga-medium-short.txt | cut -c1-3800)"
+              echo "::notice title=中地圖海與戰爭::$(grep '^海與戰爭：' /tmp/saga-medium.txt | cut -c1-3800)"
+              echo "::notice title=中地圖遠征與獸潮::$(grep '^遠征與獸潮：' /tmp/saga-medium.txt | cut -c1-3800)"
+              echo "::notice title=中地圖人類與怪物消長::$(grep '^人類與怪物消長：' /tmp/saga-medium.txt | cut -c1-3800)"
+              echo "::notice title=中地圖勢力事件::請願成功 $(grep -c '接受了.*請願' /tmp/saga-medium.txt)、通牒獨立 $(grep -c '自知不敵' /tmp/saga-medium.txt)、獨立戰爭勝 $(grep -c '在獨立戰爭中擊敗' /tmp/saga-medium.txt)、叛軍被擊潰 $(grep -c '的叛軍被' /tmp/saga-medium.txt)、征服 $(grep -c '征服了\|歸入' /tmp/saga-medium.txt)、地下城被殺光 $(grep -c '怪物被殺光' /tmp/saga-medium.txt)"
+              cat /tmp/saga-medium.txt
+            else
+              echo "::warning title=中地圖史書未完成::$(tail -5 /tmp/saga-medium.txt | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            fi
+            echo "::notice title=大地圖史書略過::大地圖一百年約 18 分鐘，只在手動執行或 PR 貼「large-saga」「long-run」標籤時跑（節省 Actions 額度）。"
+          fi
+
+      - name: Upload M1 acceptance report (第 08 章 d 節)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-acceptance-report
+          path: /tmp/m1-report/
+          if-no-files-found: ignore
+
+      - name: Restore and compile actual Godot observer C# project (V0-02)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Compiles against the real Godot.NET.Sdk, not merely a .NET smoke app.
+          test -f godot/project.godot
+          test -f godot/Scenes/Observer.tscn
+          dotnet restore godot/WorldSimulation.Godot.csproj
+          dotnet build godot/WorldSimulation.Godot.csproj --no-restore --configuration Release
+          echo "Godot C# build succeeded. Interactive scene still needs Godot .NET editor to view."
+
+      - name: Restore verified Godot 4.7.2 .NET engine archive from cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/godot-dotnet.zip
+          # Pinned to the official release asset content digest, NOT mutable URLs.
+          key: godot-mono-linux-x86_64-4.7.2-sha256-129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247
+
+      - name: Headless Godot 4.7.2 .NET project import and scene launch (V0-02)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Download the official matching .NET-enabled engine release, not plain Godot.
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip"
+          # Download only if the digest-namespaced archive is not cached.
+          if [[ ! -f /tmp/godot-dotnet.zip ]]; then
+            curl -fL --retry 3 --connect-timeout 20 --max-time 180 "$url" -o /tmp/godot-dotnet.zip
+          else
+            echo "Godot archive cache hit; checksum will still be verified."
+          fi
+          # Pinned to godotengine/godot 4.7.2-stable official Release asset 519690444 digest.
+          # Verify BEFORE unzip or executing downloaded bytes. Never rely on the URL alone.
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  /tmp/godot-dotnet.zip" | sha256sum -c -
+          mkdir -p /tmp/godot-dotnet
+          unzip -q /tmp/godot-dotnet.zip -d /tmp/godot-dotnet
+          engine="$(find /tmp/godot-dotnet -type f -name 'Godot*mono_linux*.x86_64' -print -quit)"
+          test -n "$engine"
+          chmod +x "$engine"
+
+          # The Godot editor normally uses its Debug script build on first open.
+          dotnet build godot/WorldSimulation.Godot.csproj --no-restore --configuration Debug
+          timeout 90 "$engine" --headless --path godot --editor --import 2>&1 | tee /tmp/godot-import.log
+          WORLD_SIM_UI_SMOKE=1 timeout 45 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-scene.log
+
+          # Fail on Godot's own scene/script errors even if the process returns zero.
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-import.log /tmp/godot-scene.log; then
+            echo "Godot reported an import or scene runtime error."
+            exit 1
+          fi
+          grep -q 'Godot Engine' /tmp/godot-scene.log
+          grep -q 'WORLD_SIM_UI_SMOKE_OK: Day=31 Weeks=4' /tmp/godot-scene.log
+          grep -Eq 'WORLD_SIM_WEEKLY_LEDGER_OK: Weeks=4 Settlements=[2-4]' /tmp/godot-scene.log
+          # C08: status/ledger dates come from Core's calendar (01 sheet WORLD_MONTH_DAYS).
+          grep -q 'WORLD_SIM_CALENDAR_OK: Day=31 Date=1-1-31 Week4=1-1-28' /tmp/godot-scene.log
+          # 第 02 章 b 節：Godot 與 CLI 用同一份編入的正式設定，設定雜湊前 16 碼必須相同。
+          grep -Eq 'WORLD_SIM_CONFIG_OK: Sheets=[0-9]+ Hash16=[0-9a-f]{16}' /tmp/godot-scene.log
+          godot_hash="$(grep -o 'WORLD_SIM_CONFIG_OK: Sheets=[0-9]* Hash16=[0-9a-f]*' /tmp/godot-scene.log | sed 's/.*Hash16=//')"
+          test "$godot_hash" = "$(cat /tmp/cli-hash16.txt)"
+          grep -q 'WORLD_SIM_HEX_CLICK_OK: Col=2 Row=2' /tmp/godot-scene.log
+          grep -Eq 'WORLD_SIM_SETTLEMENT_CLICK_OK: Settlements=[2-4] Id=1' /tmp/godot-scene.log
+          # V0-04B: TEMP famine scenario — hunger and caused starvation events must appear
+          # in the real Godot history list.
+          WORLD_SIM_UI_SMOKE=1 WORLD_SIM_FAMINE_SMOKE=1 timeout 45 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-famine.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-famine.log; then
+            echo "Godot reported a runtime error in the famine scenario."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_FAMINE_OK: HungerEvents=[1-9][0-9]* Deaths=[1-9][0-9]*' /tmp/godot-famine.log
+          # V0-06A: TEMP local famine — starving people leave a settlement on foot (第 06-1 章起草原聚落也會缺糧，出發聚落不一定是 #1); the real
+          # Godot map must show the migrant batch and the history the caused emigration event.
+          WORLD_SIM_MIGRATION_SMOKE=1 timeout 45 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-migration.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-migration.log; then
+            echo "Godot reported a runtime error in the migration scenario."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_MIGRATION_OK: Day=[0-9]+ Batches=[1-9][0-9]* People=[1-9][0-9]* From=[1-4] To=[1-4]' /tmp/godot-migration.log
+          # V0-06B: TEMP frontier — migrants found a new settlement on an empty cell; the real Godot map
+          # must show the new settlement, the history the caused founding event, and the cell panel its source.
+          WORLD_SIM_SETTLE_SMOKE=1 timeout 60 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-settle.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-settle.log; then
+            echo "Godot reported a runtime error in the settlement-founding scenario."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_SETTLE_OK: Seed=[0-9]+ Day=[0-9]+ Id=[1-9][0-9]* From=[1-4] Founders=[1-9][0-9]* Week=[1-9][0-9]*' /tmp/godot-settle.log
+          # #64: real Godot _GuiInput wheel zoom, middle drag, hit-test after transform,
+          # visible hex gap not selected, and unchanged Core world/RNG state.
+          WORLD_SIM_MAP_INPUT_SMOKE=1 timeout 45 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-map-input.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-map-input.log; then
+            echo "Godot reported a runtime error in the map input scenario."
+            exit 1
+          fi
+          grep -q 'WORLD_SIM_MAP_INPUT_OK: Zoom=1.20 Pan=44 Day=0' /tmp/godot-map-input.log
+          # V0-07: actual Godot buttons save, load and deterministic resume via TEMP JSON.
+          # V0-07C: three TEMP slots — save slot 2, load it back, corrupt slot 3 rejected visibly.
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_SAVE_SMOKE=1 timeout 45 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-save.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-save.log; then
+            echo "Godot reported a runtime error in TEMP save/load."
+            exit 1
+          fi
+          grep -q 'WORLD_SIM_SAVE_OK: SavedDay=9 RestoredDay=9 ResumedDay=10' /tmp/godot-save.log
+          grep -q 'WORLD_SIM_SLOTS_OK: Slot=2 SavedDay=9 RestoredDay=9 CorruptSlot=3 Rejected=1' /tmp/godot-save.log
+          grep -q 'WORLD_SIM_SAVE_HEADER_OK: Compatible=1 ConfigMismatchRejected=1 ReplayVerified=1' /tmp/godot-save.log
+          # #81: player-visible TEMP scenario picker — real picker/buttons, confirmation before discarding an
+          # advanced world, fresh day-0 rebuild without residue, migration / founding / famine visible,
+          # loading a slot restores its own scenario, and switching never touches the save slots.
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_SCENARIO_SMOKE=1 timeout 120 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-scenario.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-scenario.log; then
+            echo "Godot reported a runtime error in the TEMP scenario switch smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_SCENARIO_OK: Normal=42 LocalFamine=[0-9]+ MigrationDay=[1-9][0-9]* Frontier=[0-9]+ FoundedDay=[1-9][0-9]* Famine=42 ConfirmRequired=1 SlotsUnchanged=1' /tmp/godot-scenario.log
+          # 第 02 章 a 節：世界／歷史種子輸入框——同配方重建、只換歷史種子地圖相同、錯誤輸入與未確認不改世界、存檔槽不動。
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_RECIPE_SMOKE=1 timeout 90 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-recipe.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-recipe.log; then
+            echo "Godot reported a runtime error in the world recipe smoke."
+            exit 1
+          fi
+          grep -q 'WORLD_SIM_RECIPE_OK: World=123 History=456 SameRecipe=1 HistoryOnlyMapSame=1 BadSeedRejected=1 ConfirmRequired=1 SlotsUnchanged=1' /tmp/godot-recipe.log
+          # #89: event detail panel — real ItemList / Button signals walk founding ← emigration ← hunger
+          # (43F CAUSE_PARENT) and back via EFFECT_CHILD; the map focus and cell panel follow each event.
+          WORLD_SIM_EVENT_DETAIL_SMOKE=1 timeout 90 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-event-detail.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-event-detail.log; then
+            echo "Godot reported a runtime error in the event detail smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_EVENT_DETAIL_OK: Founded=#[1-9][0-9]* Emigration=#[1-9][0-9]* Hunger=#[1-9][0-9]* Cell=\([0-9]+,[0-9]+\) Type=TEMP_EV_SETTLEMENT_FOUNDED Edge=Direct' /tmp/godot-event-detail.log
+          # #87: play / pause — real buttons and frames; paused never advances, playback equals Core day by day,
+          # save / load auto-pause, and a long frame hitch is capped (TEMP).
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_PLAYBACK_SMOKE=1 timeout 60 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-playback.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-playback.log; then
+            echo "Godot reported a runtime error in the play / pause smoke."
+            exit 1
+          fi
+          grep -q 'WORLD_SIM_PLAYBACK_OK: Played=10 Paused=10 SaveAutoPaused=1 LoadAutoPaused=1 Capped=30' /tmp/godot-playback.log
+          # #95: major-event alert — playback auto-pauses on the exact day Core records the first major event,
+          # clicking the alert opens its detail and focuses the map, each event alerts once, a world switch clears it.
+          WORLD_SIM_ALERT_SMOKE=1 timeout 120 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-alert.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-alert.log; then
+            echo "Godot reported a runtime error in the major-event alert smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_ALERT_OK: First=#[1-9][0-9]* Day=[1-9][0-9]* Second=#[0-9]+ Cell=\([0-9]+,[0-9]+\) Cleared=1' /tmp/godot-alert.log
+          # #96: history search / filter — real OptionButton / SpinBox / LineEdit signals give exactly Core's
+          # DemoEventFilter result, newest first and deterministic; empty result shown; clicking a result opens it;
+          # filtering never changes the world; load and scenario switch reset the filter.
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_HISTORY_FILTER_SMOKE=1 timeout 120 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-history-filter.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-history-filter.log; then
+            echo "Godot reported a runtime error in the history filter smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_HISTORY_FILTER_OK: Kind=[1-9][0-9]* Settlement=[1-9][0-9]* Search=#[1-9][0-9]* Day=[1-9][0-9]* Empty=1 Deterministic=1 LoadReset=1 SwitchReset=1 CoreUnchanged=1' /tmp/godot-history-filter.log
+          # #104: food supply / demand diagnostics — real map click + Next button on normal and local famine worlds,
+          # days 0/7/35; every number equals Core's weekly ledger; viewing never changes the world; corrupt load
+          # rejected with world and panel unchanged; a world switch leaves no previous settlement data.
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_FOOD_SMOKE=1 timeout 120 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-food.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-food.log; then
+            echo "Godot reported a runtime error in the food diagnostics smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_FOOD_OK: Weeks=4 FamineShortage=[1-9][0-9]* CoreUnchanged=1 CorruptRejected=1 SwitchReset=1' /tmp/godot-food.log
+          # #113: new player-selectable foraging mode must survive actual Godot engine smoke.
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_FORAGING_SMOKE=1 timeout 90 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-foraging.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-foraging.log; then
+            echo "Godot reported a runtime error in the foraging playable smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_FORAGING_OK: Weeks=5 Harvest=[0-9]+ Forest20=1 River5=1 NoFreeFarm=1 SaveRoundTrip=1 CrowdedStarved=1 SourceLedger=1' /tmp/godot-foraging.log
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_HUD_SMOKE=1 WORLD_SIM_CONTRAST_STRICT=1 timeout 90 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-hud.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-hud.log; then
+            echo "Godot reported a runtime error in the observer HUD smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_HUD_OK: TopBar=1 Time=1 Detail=1 Record=1 Keys=1 Resize=2 Art=367 Toolbar=1 MapMode=6 Modal=3 Outliner=[1-9][0-9]* Speeds=5' /tmp/godot-hud.log
+          # 第 08-33 章：領地面板（縮圖畫出每一棟建築、大圖與列表、不改世界）。
+          grep -Eq 'WORLD_SIM_HOLDING_OK: Holding=[1-9][0-9]* Buildings=[0-9]+ Cards=[0-9]+ Art=b13_[a-z]+_[a-z]+_[ab] Delivered=(yes|no)' /tmp/godot-hud.log
+          echo "::notice title=領地面板::$(grep -o 'WORLD_SIM_HOLDING_OK:.*' /tmp/godot-hud.log)"
+          # 第 08-48 章：文字與底色的對比（低於 3:1 的列出來）。
+          echo "::notice title=文字對比::$(grep -o 'WORLD_SIM_CONTRAST:.*' /tmp/godot-hud.log)%0A$(grep -o 'WORLD_SIM_CONTRAST_LOW:.*' /tmp/godot-hud.log | head -40 | sed 's/WORLD_SIM_CONTRAST_LOW: //' | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' | cut -c1-3800)"
+          # 第 08 章 b 節：年度圖表——工具列開圖表、年帳＝無畫面年報、四組系列、真的滑鼠點年份、篩選該年事件、點事件定位地圖。
+          WORLD_SIM_CHART_SMOKE=1 timeout 90 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-chart.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-chart.log; then
+            echo "Godot reported a runtime error in the year chart smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_CHART_OK: Years=3 Complete=2 CliEqual=1 Series=5 ClickYear=[1-3] Events=[1-9][0-9]* Focus=1 CoreUnchanged=1' /tmp/godot-chart.log
+          # 第 08-10b 章：編年史——45 年人類採集世界；分頁切換、與 Core 逐年相同、十年折疊與展開、一般事件與類型開關、點名稱定位、不改世界。
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_CHRONICLE_SMOKE=1 timeout 180 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-chronicle.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-chronicle.log; then
+            echo "Godot reported a runtime error in the chronicle smoke."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_CHRONICLE_OK: Years=45 Major=[0-9]+ Folded=3 Expand=1 Normal=1 Category=[0-9]+ Link=1 Stats=1 CoreUnchanged=1' /tmp/godot-chronicle.log
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_HUMAN_SMOKE=1 timeout 120 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-human.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-human.log; then
+            echo "Godot human demography smoke failed."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_HUMAN_OK: Births=[1-9][0-9]* ChildWorkers=0 Children=[1-9][0-9]* Save=1' /tmp/godot-human.log
+          # 第 08-21 章：CK3 式政治地圖（預設畫法）——省份、勢力配色、勢力名、點選與滑鼠提示（無畫面）。
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_POLITICAL_SMOKE=1 timeout 120 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-political.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-political.log; then
+            echo "Godot political map smoke failed."
+            exit 1
+          fi
+          grep -Eq 'WORLD_SIM_POLITICAL_OK: Provinces=[1-9][0-9]* Realms=[1-9][0-9]* Labels=[0-9]+ Hit=[0-9]+/[1-9][0-9]* Realm=1 Tooltip=1' /tmp/godot-political.log
+          echo "::notice title=政治地圖::$(grep -o 'WORLD_SIM_POLITICAL_OK:.*' /tmp/godot-political.log)"
+          # 第 09-1 章：效能量測（只印數字、不設門檻；改版前後比較用）。
+          WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)" WORLD_SIM_PERF_SMOKE=1 timeout 900 "$engine" --headless --path godot --quit-after 6 2>&1 | tee /tmp/godot-perf.log
+          if grep -E '(SCRIPT ERROR|ERROR:|Unhandled exception|Exception:)' /tmp/godot-perf.log; then
+            echo "Godot perf measurement failed."
+            exit 1
+          fi
+          grep 'WORLD_SIM_PERF:' /tmp/godot-perf.log
+          echo "::notice title=效能量測::$(grep -o 'WORLD_SIM_PERF:.*' /tmp/godot-perf.log)"
+          # V0-03B: Godot must render the injected Core map, never generate its own.
+          if grep -Rq 'DemoHexWorld.Generate\|DemoWorldSites.Generate' godot/Scripts; then
+            echo "Forbidden Godot-side map or site generation detected."
+            exit 1
+          fi
+          # Terrain generation belongs to Core, never the Godot UI.
+          if grep -Rq 'TerrainCode' godot/Scripts; then
+            echo "Forbidden independent Godot terrain generator detected."
+            exit 1
+          fi
+          grep -q 'RngStreams.Geography' src/WorldSimulation.Core/World/Demo/DemoHexWorld.cs
+          echo "Actual Godot .NET scene loaded and ran headlessly."
+
+      - name: 政治地圖截圖（第 08-21 章；手動執行或 PR 貼「map-shot」標籤時跑）
+        if: (env.FULL == 'true' || contains(github.event.pull_request.labels.*.name, 'map-shot')) && hashFiles('godot/project.godot') != ''
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri fonts-noto-cjk > /dev/null
+          engine="$(find /tmp/godot-dotnet -type f -name 'Godot*mono_linux*.x86_64' -print -quit)"
+          test -n "$engine"
+          mkdir -p /tmp/map-shots
+          WORLD_SIM_MAP_SHOT=/tmp/map-shots WORLD_SIM_MAP_SHOT_YEARS=60 timeout 1500 xvfb-run -a -s "-screen 0 1440x900x24" \
+            "$engine" --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1440x900 2>&1 | tee /tmp/godot-mapshot.log || true
+          if grep -E '(SHADER ERROR|SCRIPT ERROR|Unhandled exception)' /tmp/godot-mapshot.log; then
+            echo "Godot reported a shader or script error while taking map shots."
+            exit 1
+          fi
+          grep -q 'WORLD_SIM_MAP_SHOT_OK' /tmp/godot-mapshot.log
+          ls -la /tmp/map-shots
+          echo "::notice title=政治地圖截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Simulated.*' /tmp/godot-mapshot.log)"
+          echo "::notice title=截圖鏡頭::$(grep -o 'WORLD_SIM_MAP_VIEW: [12]_realms.*' /tmp/godot-mapshot.log | head -2 | tr '\n' ' ')"
+          echo "::notice title=戰況截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: War.*' /tmp/godot-mapshot.log | head -1)"
+          echo "::notice title=遠征與獸潮截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Front.*' /tmp/godot-mapshot.log | head -1)"
+          echo "::notice title=信仰模式截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Faiths.*' /tmp/godot-mapshot.log | head -1)"
+          echo "::notice title=魔王國截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Demon.*' /tmp/godot-mapshot.log | head -1)"
+          echo "::notice title=霜雪時代截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Ice.*' /tmp/godot-mapshot.log | head -1)"
+          echo "::notice title=帝國樣式截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Empire.*' /tmp/godot-mapshot.log | head -1)"
+          echo "::notice title=叛軍截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Rebels.*' /tmp/godot-mapshot.log | head -1)"
+
+      - name: Upload political map shots (第 08-21 章)
+        if: always() && (env.FULL == 'true' || contains(github.event.pull_request.labels.*.name, 'map-shot'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-shots
+          path: /tmp/map-shots/*
+          if-no-files-found: ignore
+
+      - name: Report Godot failure lines as annotations
+        if: failure()
+        run: |
+          # 本工作階段讀不到 CI 原始日誌，失敗時把「最後寫入的日誌」關鍵行轉成註記（API 可讀）。
+          f="$(ls -t /tmp/godot-*.log /tmp/observer-*.log 2>/dev/null | head -1)"
+          [ -n "$f" ] || exit 0
+          lines="$(grep -nE -A2 '(SCRIPT ERROR|ERROR|Unhandled exception|Exception|WORLD_SIM_|   at |失敗|FAIL|Failed |Error Message|Expected|Actual|still in use|Leaked|res://)' "$f" | grep -v 'Passed ' | head -80 | cut -c1-400)"
+          [ -n "$lines" ] || lines="$(tail -30 "$f" | cut -c1-240)"
+          msg="$(printf '%s' "$lines" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
+          echo "::error title=LAST $(basename "$f")::$msg"
+          # 單元測試失敗時另列全部失敗測試名稱（上面的關鍵行只有前 80 行）。
+          if [ -f /tmp/observer-tests.log ]; then
+            names="$(grep -E -A3 '^\s+Failed WorldSimulation' /tmp/observer-tests.log | grep -v 'Stack Trace' | sed 's/^ *//' | cut -c1-300 | head -80)"
+            [ -z "$names" ] || echo "::error title=FAILED TESTS::$(printf '%s' "$names" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            # 失敗的測試方法一覽（每個方法一行、附失敗次數；上面的明細只有前 80 行）。
+            methods="$(grep -oE '^\s+Failed WorldSimulation[^ (]*' /tmp/observer-tests.log | sed 's/^ *Failed //' | sort | uniq -c | head -60)"
+            [ -z "$methods" ] || echo "::error title=FAILED METHODS::$(printf '%s' "$methods" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          fi
+
+  # 第 08-59 章：截圖註記移到獨立的工作——一個工作最多 50 則註記，主工作的編譯警告與各項統計會先吃掉大半，
+  # 地面換成材質後縮圖變大，截圖只剩兩三張看得到。這個工作只下載同一次執行的截圖並轉成註記（不需要額外權限）。
+  map-shot-notes:
+    name: 政治地圖截圖註記
+    needs: dotnet
+    if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'long-run') || contains(github.event.pull_request.labels.*.name, 'map-shot'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 下載截圖
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: map-shots
+          path: /tmp/map-shots
+
+      - name: 截圖轉成註記（準備；註記一則只收 4KB，縮圖分段）
+        run: |
+          mkdir -p /tmp/shot-notes
+          : > /tmp/shot-notes/all.txt
+          for name in 28_empire_border_mid_crop 24_empire_far 25_empire_mid_crop 27_rebels_mid_crop 22_frost_far 23_frost_mid_crop 20_mountain_close 21_mountain_mid 1_realms_far 4_terrain_far 8_holding_big 8_holding_big_crop 9_holding_village 16_terrain_close_crop 3_realms_close_crop 2_realms_mid_crop 17_coast_close_crop 16_terrain_close 2_realms_mid 17_coast_close 3_realms_close 15_saga_crop 14_faith_window 13_faith_far 12_monster_front_mid_crop 11_war_window_crop 10_war_mid_crop 7_trade_close_crop 6_dark_age 5_culture_far 15_saga 9_holding_village_crop 12_monster_front_mid 11_war_window; do
+            f="/tmp/map-shots/$name.thumb"
+            [ -f "$f" ] || continue
+            { fold -w 3900 "$f"; echo; } | grep -v '^$' > "/tmp/shot-notes/$name.txt"
+            n="$(wc -l < "/tmp/shot-notes/$name.txt")"
+            k=0
+            while IFS= read -r chunk; do
+              k=$((k + 1))
+              echo "::notice title=shot $name $k/$n::$chunk" >> /tmp/shot-notes/all.txt
+            done < "/tmp/shot-notes/$name.txt"
+          done
+          wc -l /tmp/shot-notes/all.txt
+          split -l 9 -d /tmp/shot-notes/all.txt /tmp/shot-notes/part-
+
+      - name: 政治地圖截圖註記 1
+        run: cat /tmp/shot-notes/part-00 2>/dev/null || true
+
+      - name: 政治地圖截圖註記 2
+        run: cat /tmp/shot-notes/part-01 2>/dev/null || true
+
+      - name: 政治地圖截圖註記 3
+        run: cat /tmp/shot-notes/part-02 2>/dev/null || true
+
+      - name: 政治地圖截圖註記 4
+        run: cat /tmp/shot-notes/part-03 2>/dev/null || true
+
+      - name: 政治地圖截圖註記 5
+        run: cat /tmp/shot-notes/part-04 2>/dev/null || true

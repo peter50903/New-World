@@ -1,0 +1,9 @@
+DecisionID,待決問題,方案,基礎時長範例（分鐘）,優點,缺點,推薦,Status,Enabled
+DEC_DIALOGUE_BASE_DURATION_SCALE,主要對話／社交意圖的基礎時長應採什麼時間尺度？,B｜中等寫實,問候 1 / 詢問 3 / 告知 3 / 說服 5 / 威脅 3 / 貿易 5 / 談判 10,一般交流數分鐘、正式談判約十分鐘起；與分鐘級世界時間協調。,頻繁社交會有真實時間成本。,正式採用,已定案,TRUE
+DIALOGUE_BASE_GREETING,問候基礎時長,INTENT_GREETING,1,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE
+DIALOGUE_BASE_ASK,詢問基礎時長,INTENT_ASK,3,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE
+DIALOGUE_BASE_INFORM,告知基礎時長,INTENT_INFORM,3,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE
+DIALOGUE_BASE_PERSUADE,說服基礎時長,INTENT_PERSUADE,5,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE
+DIALOGUE_BASE_THREATEN,威脅基礎時長,INTENT_THREATEN,3,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE
+DIALOGUE_BASE_TRADE,貿易基礎時長,INTENT_TRADE,5,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE
+DIALOGUE_BASE_NEGOTIATE,談判基礎時長,INTENT_NEGOTIATE,10,分鐘,54N結構化修正值後再得最終時長,中等寫實B,已定案,TRUE

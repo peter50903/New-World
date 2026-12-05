@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WorldSimulation.Core\WorldSimulation.Core.csproj" />
+    <!-- V0-08A：M1 驗收報告器在文字觀察者專案內，測試直接呼叫它。 -->
+    <ProjectReference Include="..\..\src\WorldSimulation.ObserverCli\WorldSimulation.ObserverCli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- #87：Godot 播放計時器是純 C#（不引用 Godot），直接連結原始檔做單元測試。 -->
+    <Compile Include="..\..\godot\Scripts\PlaybackClock.cs" Link="Godot\PlaybackClock.cs" />
+    <!-- 第 05 章：觀察者介面版面計算也是純 C#。 -->
+    <Compile Include="..\..\godot\Scripts\HudLayout.cs" Link="Godot\HudLayout.cs" />
+    <Compile Include="..\..\godot\Scripts\MapFoodStatus.cs" Link="Godot\MapFoodStatus.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- TEMP values for source-level forest/river allocation tests only. -->
+    <None Include="../../config/demo/terrain-food-temp.json" Link="terrain-food-temp.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
