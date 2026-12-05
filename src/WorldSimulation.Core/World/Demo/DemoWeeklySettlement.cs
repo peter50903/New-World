@@ -1327,7 +1327,7 @@ internal static class DemoWeeklySettlement
             {
                 // 第 08-1 章【TEMP 規則】婚嫁遷移：找不到伴侶的育齡單身者，一個人走到 TEMP 12 格內、
                 // 有未配對成年異性的最近聚落；目的地也有異性尋偶者時只由編號大的聚落一方搬（避免兩邊對調）。
-                (DemoSettlement Settlement, ImmutableArray<DemoCellRef> Route)? mateTarget = null;
+                (DemoSettlement Settlement, int Steps)? mateBest = null; // 第 02-3 步（效能）：先只比步數，最後才建路線
                 foreach (var candidate in weekSites.Settlements.Where(c => c.Id != settlement.Id && !c.IsRuin).OrderBy(c => c.Id))
                 {
                     if (!mates.TryGetValue(candidate.Id, out var other)
@@ -1338,20 +1338,25 @@ internal static class DemoWeeklySettlement
                     if (other.SeekerSex is { } theirs && theirs != seekerSex
                         && (population.TryGetValue(candidate.Id, out var theirPeople) ? theirPeople : 0L, candidate.Id).CompareTo((population.TryGetValue(settlement.Id, out var ourPeople) ? ourPeople : 0L, settlement.Id)) > 0)
                         continue; // 對方會搬過來
-                    var route = DemoMigrationRoutes.FindRoute(map,
+                    var mateSteps = DemoMigrationRoutes.RouteSteps(map,
                         new DemoCellRef(settlement.Column, settlement.Row), new DemoCellRef(candidate.Column, candidate.Row));
-                    if (route.Length < 2 || route.Length - 1 > DemoMateTempSettings.MateRouteMaxSteps)
+                    if (mateSteps is not { } mateDistance || mateDistance < 1 || mateDistance > DemoMateTempSettings.MateRouteMaxSteps)
+                        continue;
+                    if (mateBest is not null && mateDistance >= mateBest.Value.Steps)
                         continue;
                     // 第 08-4 章【TEMP 規則】希望時代：只嫁娶到已知來源餘量還養得起一個人的聚落（扣掉已在路上的人）。
                     if (config.HopeEra)
                     {
-                        var news = DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, route.Length - 1, config.NewsDelayWeeksPerCell);
+                        var news = DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, mateDistance, config.NewsDelayWeeksPerCell);
                         if (news is null || news.Value.Ledger.SourceSlack - CommittedTo(candidate.Id) < config.FoodPerPersonPerWeek)
                             continue;
                     }
-                    if (mateTarget is null || route.Length < mateTarget.Value.Route.Length)
-                        mateTarget = (candidate, route);
+                    mateBest = (candidate, mateDistance);
                 }
+                (DemoSettlement Settlement, ImmutableArray<DemoCellRef> Route)? mateTarget = mateBest is { } mb
+                    ? (mb.Settlement, DemoMigrationRoutes.FindRoute(map,
+                        new DemoCellRef(settlement.Column, settlement.Row), new DemoCellRef(mb.Settlement.Column, mb.Settlement.Row)))
+                    : null;
 
                 if (mateTarget is { } mate && PlanEmigrants(settlement.Id, deaths + disasterDeaths, 1, DemoEmigrationMode.Mate) == 1)
                 {
@@ -1505,11 +1510,12 @@ internal static class DemoWeeklySettlement
         {
             if (candidate.Id == source.Id || candidate.IsRuin)
                 continue;
-            var route = DemoMigrationRoutes.FindRoute(map,
+            // 第 02-3 步（效能）：只需要步數，不建路線（結果相同）。
+            var steps = DemoMigrationRoutes.RouteSteps(map,
                 new DemoCellRef(source.Column, source.Row), new DemoCellRef(candidate.Column, candidate.Row));
-            if (route.Length < 2 || route.Length - 1 > config.KnownRouteMaxSteps)
+            if (steps is not { } d || d < 1 || d > config.KnownRouteMaxSteps)
                 continue;
-            if (DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, route.Length - 1,
+            if (DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, d,
                     config.NewsDelayWeeksPerCell) is null)
                 return false;
         }
@@ -1528,28 +1534,32 @@ internal static class DemoWeeklySettlement
         IReadOnlyList<DemoWeekReport> publishedWeeks, DemoWeeklyTempConfig config, long minSlack = 0,
         Func<int, long>? committed = null)
     {
-        (DemoSettlement Settlement, ImmutableArray<DemoCellRef> Route, int NewsWeek)? best = null;
+        // 第 02-3 步（效能）：先只比步數，最後才為選中的目的地建路線（結果相同）。
+        (DemoSettlement Settlement, int Steps, int NewsWeek)? best = null;
+        var origin = new DemoCellRef(source.Column, source.Row);
         foreach (var candidate in sites.Settlements.OrderBy(s => s.Id))
         {
             if (candidate.Id == source.Id || candidate.IsRuin) // 第 07 章 c 節：遺跡不是遷徙目的地
                 continue;
 
-            var route = DemoMigrationRoutes.FindRoute(map,
-                new DemoCellRef(source.Column, source.Row), new DemoCellRef(candidate.Column, candidate.Row));
-            if (route.Length < 2 || route.Length - 1 > config.KnownRouteMaxSteps)
+            var steps = DemoMigrationRoutes.RouteSteps(map, origin, new DemoCellRef(candidate.Column, candidate.Row));
+            if (steps is not { } d || d < 1 || d > config.KnownRouteMaxSteps)
+                continue;
+            if (best is not null && d >= best.Value.Steps) // 只取更短的（同長取編號小者＝先遇到的）
                 continue;
 
-            var news = DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, route.Length - 1,
+            var news = DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, d,
                 config.NewsDelayWeeksPerCell);
             if (news is null || !DemoMigrationNews.SaysFed(news.Value.Ledger))
                 continue;
             if (minSlack > 0 && news.Value.Ledger.SourceSlack - (committed?.Invoke(candidate.Id) ?? 0) < minSlack) // 第 08-3 章【TEMP 規則】；第 08-4 章扣掉已在路上的人
                 continue;
-            if (best is null || route.Length < best.Value.Route.Length)
-                best = (candidate, route, news.Value.Week);
+            best = (candidate, d, news.Value.Week);
         }
 
-        return best;
+        return best is { } b
+            ? (b.Settlement, DemoMigrationRoutes.FindRoute(map, origin, new DemoCellRef(b.Settlement.Column, b.Settlement.Row)), b.NewsWeek)
+            : null;
     }
 
     /// <summary>

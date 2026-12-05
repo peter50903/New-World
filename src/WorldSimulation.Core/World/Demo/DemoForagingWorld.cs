@@ -93,15 +93,35 @@ public static class DemoForagingWorld
     {
         // 第 07-1 章 c 節：佔用只會移除該格的來源，所以從全圖來源（每張地圖算一次）中排除被佔的格即可；
         // 只有本格與鄰格的來源可能可及。結果與原本「每次重建全部來源」相同。
-        var blocked = occupied.Append(cell).ToHashSet();
         var here = map.GetCell(cell.Column, cell.Row);
-        return AllSources.GetValue(map, m => Sources(m, Array.Empty<DemoCellRef>())).Any(source => source.FoodAvailable > 0
-            && Math.Abs(source.Row - cell.Row) <= 1 && Math.Abs(source.Column - cell.Column) <= 1
-            && !blocked.Contains(new DemoCellRef(source.Column, source.Row))
-            && DemoHexFoodCatchment.IsInReach(map.GetCell(source.Column, source.Row), here,
-                DemoCatchmentSourceKinds.IncludesOrigin(source.Kind))
-            && here.Terrain != DemoTerrain.Water);
+        if (here.Terrain == DemoTerrain.Water)
+            return false;
+        // New-World 第 02-3 步（效能）：全圖來源依格建索引，只看本格與八鄰格（原本每次掃全圖來源；結果相同）。
+        var byCell = SourcesByCell.GetValue(map, m => AllSources.GetValue(m, mm => Sources(mm, Array.Empty<DemoCellRef>()))
+            .GroupBy(x => new DemoCellRef(x.Column, x.Row)).ToDictionary(g => g.Key, g => g.ToArray()));
+        HashSet<DemoCellRef>? blocked = null;
+        for (var dr = -1; dr <= 1; dr++)
+        {
+            for (var dc = -1; dc <= 1; dc++)
+            {
+                if (!byCell.TryGetValue(new DemoCellRef(cell.Column + dc, cell.Row + dr), out var sources))
+                    continue;
+                foreach (var source in sources)
+                {
+                    if (source.FoodAvailable <= 0)
+                        continue;
+                    blocked ??= occupied.Append(cell).ToHashSet();
+                    if (!blocked.Contains(new DemoCellRef(source.Column, source.Row))
+                        && DemoHexFoodCatchment.IsInReach(map.GetCell(source.Column, source.Row), here,
+                            DemoCatchmentSourceKinds.IncludesOrigin(source.Kind)))
+                        return true;
+                }
+            }
+        }
+        return false;
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DemoHexWorld, Dictionary<DemoCellRef, DemoCatchmentFoodSource[]>> SourcesByCell = new();
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DemoHexWorld, IReadOnlyList<DemoCatchmentFoodSource>> AllSources = new();
 

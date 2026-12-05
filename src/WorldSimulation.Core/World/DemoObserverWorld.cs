@@ -1098,6 +1098,9 @@ public sealed partial class DemoObserverWorld
             DemoPerf.Mark("排程與天災");
             // 第 08-19g 章：下級繳糧稅給直屬上級（隸屬由歸附、獨立事件推得；希望時代沒有隸屬）。
             var lieges = _demography is null || _knowledge.Era == DemoEra.Hope ? null : new Dictionary<int, int>(Realms().Liege);
+            // New-World 第 02-3 步（效能）：本週的環境減產與世界時代每週算一次（原本每個來源各算一次；結果相同）。
+            var environmentPercent = DemoEnvironment.SourcePercentForWeek(_wildlife.Spells, checked(CommittedWeeks + 1));
+            var ageThisWeek = AgeAtWeek(checked(CommittedWeeks + 1));
             var outcome = DemoWeeklySettlement.Settle(
                 checked(CommittedWeeks + 1), commit.DueTime, Map, _sites,
                 _reserves, _settlementFood, _population, _hungerDebt,
@@ -1116,8 +1119,8 @@ public sealed partial class DemoObserverWorld
                 toolYieldPercent: id => DemoKnowledge.ToolYieldPercent(_knowledge, id, checked(CommittedWeeks + 1)), // e 節：工具
                 wells: id => DemoKnowledge.Wells(_knowledge, _sites.Settlements, id, checked(CommittedWeeks + 1)), // 第 08-11 章：掘井
                 sourcePercent: s => checked(CachedBoost(s, checked(CommittedWeeks + 1))
-                    + DemoEnvironment.SourcePercent(_wildlife.Spells, s, checked(CommittedWeeks + 1))
-                    + DemoAges.SourcePercent(AgeAtWeek(checked(CommittedWeeks + 1)), s.Kind)), // 第 08-6c 章：霜雪時代減產；第 08-101 章：烈日時代農田減產 // 第 08-12 章；第 08-8 章 B2 生計文化；第 12-1 章 C1 狩獵、C3b 熱浪野火；第 08-14 章：加成每月更新
+                    + environmentPercent(s)
+                    + DemoAges.SourcePercent(ageThisWeek, s.Kind)), // 第 08-6c 章：霜雪時代減產；第 08-101 章：烈日時代農田減產 // 第 08-12 章；第 08-8 章 B2 生計文化；第 12-1 章 C1 狩獵、C3b 熱浪野火；第 08-14 章：加成每月更新
                 beastAttack: !laws.BeastAttacks ? (Func<DemoMigrationBatch, long>?)null : b => DemoWildlife.AttackDeaths(_wildlife, Map, b, checked(CommittedWeeks + 1), _rng,
                     _knowledge.Knows(b.FromSettlementId, DemoTechnology.Of(DemoWildlife.ArcheryTech))), // 第 12-1 章 C2
                 disaster: id => strikes.GetValueOrDefault(id), // 第 12-1 章 C3

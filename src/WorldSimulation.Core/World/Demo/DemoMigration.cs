@@ -296,6 +296,15 @@ public static class DemoMigrationRoutes
     /// 最短陸路（含起點與終點，依路線段步數），找不到則回傳空陣列（45E MIG_NO_TARGET：沒有可達目的地就留下）。
     /// 第 06 章 a 節：只沿陸路路線段走，過河只能經渡口。
     /// </summary>
+    /// <summary>New-World 第 02-3 步（效能）：陸路步數（＝<see cref="FindRoute"/> 的長度－1；同一格為 0、走不到為 null），不建路線。</summary>
+    public static int? RouteSteps(DemoHexWorld map, DemoCellRef origin, DemoCellRef destination)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        _ = map.GetCell(origin.Column, origin.Row);
+        _ = map.GetCell(destination.Column, destination.Row);
+        return origin == destination ? 0 : map.LandSteps(origin, destination);
+    }
+
     public static ImmutableArray<DemoCellRef> FindRoute(DemoHexWorld map, DemoCellRef origin, DemoCellRef destination)
     {
         ArgumentNullException.ThrowIfNull(map);
