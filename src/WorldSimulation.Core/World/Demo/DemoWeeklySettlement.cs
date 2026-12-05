@@ -1177,6 +1177,7 @@ internal static class DemoWeeklySettlement
 
             // ⑧ 遷徙（V0-06A）：本週缺糧、倖存人數達 TEMP 門檻、且已知一個有糧且可走到的聚落時，
             // 一部分人帶著等比例的糧食與飢餓債組成隊伍出發（原子出發；本週停在來源格）。
+            DemoPerf.Mark("細項：聚落帳");
             // 沒有已知可達的目的地就留下（45E MIG_NO_TARGET）；這不是人口自動平衡器。
             long emigrants = 0, foodOut = 0, debtOut = 0;
             // 第 08-4 章【TEMP 規則】希望時代：已在路上前往某聚落的人數佔用它的來源餘量（同一週多個聚落不會同時湧入同一村）。
@@ -1320,6 +1321,7 @@ internal static class DemoWeeklySettlement
                         debtOut, 0, 0, debtOut));
                 }
             }
+            DemoPerf.Mark("細項：外移與開拓");
             // 第 08-1 章：本週沒有人因缺糧或擁擠實際出發，才考慮婚嫁遷移（擁擠但湊不到兩對伴侶開拓時，仍可婚嫁）。
             if (emigrants == 0 && map is not null && config.MigrationEnabled && week >= 2 && survivors >= 2
                      && mates is not null && mates.TryGetValue(settlement.Id, out var market) && market.SeekerSex is { } seekerSex
