@@ -606,7 +606,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoFoodTrade.cs` | 4 | 第 08-23 章糧食貿易（使用者 2026-11-18：小鎮的糧食主要由多個村莊提供、販賣）：6 格內、每週賣超過留底的存糧 50%、市集存糧滿 6 週需求不再買 |
 | `src/WorldSimulation.Core/World/Demo/DemoSeaLanes.cs` | 5 | 第 08-42 章航線與海運：航線最長 30 格海路、每個港口最多連 3 個港口；海運每 3 格海路算 1 格路程、最遠 12 格；第 08-44 章航海殖民：有港口的渡海 16 格、只會基礎造船的 8 格（每週一格） |
 | `src/WorldSimulation.Core/World/Demo/DemoForagingWorld.cs` | 3 | #113 可玩示範的 TEMP 主河道位置與共享資源來源，正式水系尚未實作 |
-| `src/WorldSimulation.Core/World/Demo/DemoHumanLifecycle.cs` | 9 | #105 TEMP人族週帳出生／老死／身分重播驗證；第 08-1 章糧食寬裕才受孕；第 08-2 章只有老死；第 07-1 章改為群體人口；第 07-1 章 b 節代表人物補任規則；第 08-10g 章：繼承人比前任小 18～45 歲 |
+| `src/WorldSimulation.Core/World/Demo/DemoHumanLifecycle.cs` | 11 | #105 TEMP人族週帳出生／老死／身分重播驗證；第 08-1 章糧食寬裕才受孕；第 08-2 章只有老死；第 07-1 章改為群體人口；第 07-1 章 b 節代表人物補任規則；第 08-10g 章：繼承人比前任小 18～45 歲；New-World 權-3：年長宗親繼承含比前任年長 15 歲內的同輩 |
 | `src/WorldSimulation.Core/World/Demo/DemoTraits.cs` | 8 | 第 08-10g、08-10h 章：領袖性格八組十六項的效果（宣戰、請願、忠誠、交戰死傷、不戰而降門檻、聖戰）、每人 3 項、承襲機率 50%；第 08-22c 章身體特質（每組各 12%、遺傳 50%；強壯虛弱交戰 ±10%、聰慧遲鈍研究 ±10%、俊美醜陋忠誠 ±5）與傳說特性（領袖 2%、英雄 40%；天命忠誠 +20、交戰 ×130%，龍血交戰 ×160%，賢者研究 +50%，聖者忠誠 +25）；第 08-22h 章體魄與壽命（強壯老死機率 80%、虛弱 125%、龍血 60%） |
 | `src/WorldSimulation.Core/World/Demo/DemoHeroes.cs` | 2 | 第 08-10i 章：英雄是領袖子女的機率 50%；英雄在世士兵等級 +1；傳說物品命名 |
 | `src/WorldSimulation.Core/World/Demo/DemoHexFoodCatchment.cs` | 9 | #112 森林／河流共享供糧的獨立 TEMP 模型；第 08-3 章兩階段分配（先需求、獨享來源先分，再補存糧） |
@@ -672,4 +672,5 @@
 | `src/WorldSimulation.Core/World/Demo/DemoEventTypes.cs` | 70 | 第 03 章 b 節 TEMP 事件類型對照（見下方 #03b）；第 08-6 章習得技術、時代開始、開墾農田；第 08-11 章農田荒廢事件；第 08-8 章 B4 文化分化事件；B3 創立信仰、信仰失傳事件；第 12-1 章 C2 野獸襲擊事件；C3 地震、龍捲風、隕石、洪水事件；隕石礦脈事件；C3b 熱浪、野火的開始與結束事件；C4 地下城出現事件；第 08-16 章第 14 節伐木、開始採礦、礦脈挖空事件；第 08-16 章第 14 節伐木、開始採礦、礦脈挖空事件；第 12-2 章怪物襲擊、討伐、擊殺、沉寂、再生五種；第 08-19b 章歸附、獨立戰爭、請願抗議、獨立戰爭交戰、獨立、脫離失敗、加入與退出獨立派系八種；第 08-19e 章宣戰、征服戰爭交戰、征服、征服失敗四種；第 08-19f 章繼位、內戰、篡位三種；第 08-22a 章攻陷；第 12-2h 章獸潮；第 08-22d 章異端分裂；第 08-22g 章改宗；第 08-35 章 TEMP_EV_BUILDING_COMPLETED、TEMP_EV_BUILDING_RUINED；第 08-50 章遠征出發、獸潮出巢、遠征撤回；第 08-96 章魔王國三種事件；第 08-98 章一統稱帝、帝國崩潰；第 08-107 章帝國國運事件 |
 | `src/WorldSimulation.Core/World/Demo/DemoUnification.cs` | 4 | 第 08-98 章征服時代的大一統：一統要 80%、最後 10 年天下歸心、最後 13 週強制歸附、指定的征服時代 30 年為期、霸主交戰 ×120%、霸主出兵兵力 100%、逼降 300%、帝國保住 50%；第 08-107 章：帝國國運（稱帝時的國運、每年的變動） |
 | `src/NewWorld.Rpg/Birth.cs` | 3 | New-World 生-4：全隨機開局的出身權重、預設中地圖（世-6）、預設前史 150 年（世-4） |
-| `src/NewWorld.Rpg/NewLifeStarter.cs` | 3 | New-World 生-5：當父母的年齡（父 18～55、母 18～45）；一般人出身依人口加權抽出生地；父母已有的孩子數 0～3（繼承順位用） |
+| `src/NewWorld.Rpg/NewLifeStarter.cs` | 4 | New-World 生-5：當父母的年齡（父 18～55、母 18～45）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
+| `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |

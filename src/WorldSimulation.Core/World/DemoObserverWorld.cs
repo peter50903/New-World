@@ -392,6 +392,13 @@ public sealed partial class DemoObserverWorld
     public IReadOnlyList<DemoAgeSpan> Ages() => DemoAges.Schedule(_rng, _ageChanges, Math.Max(1, CommittedWeeks));
 
     /// <summary>第 04-1 章：聚落自己記得的小史（沒有紀錄＝空）。</summary>
+    /// <summary>New-World 權-4：文化的繼承法。</summary>
+    public DemoSuccessionLaw CultureSuccessionLaw(int cultureId) => DemoSuccessionLaw.Of(_culture, cultureId, _rng);
+
+    /// <summary>New-World 權-5：聚落（領地）用它主要文化的繼承法；沒有主要文化時用預設（男女平等長嗣）。</summary>
+    public DemoSuccessionLaw SuccessionLawOf(int settlementId)
+        => _culture.MainCultureOf(settlementId) is { } c ? CultureSuccessionLaw(c) : DemoSuccessionLaw.Default;
+
     public DemoSettlementChronicle ChronicleOf(int settlementId)
         => _chronicle.GetValueOrDefault(settlementId) ?? DemoSettlementChronicle.Empty;
 
@@ -1139,7 +1146,8 @@ public sealed partial class DemoObserverWorld
                     checked(_history.LastEventId + 1), _knowledge,
                     id => _culture.MainCultureOf(id) is { } c && _culture.Culture(c)?.Traits.Contains("CT_STRONG_RULE") == true, // 第 08-8 章 B2
                     HeroDeeds(checked(CommittedWeeks + 1)), // 第 08-10i 章：上一週立下事蹟的聚落出一位英雄；第 08-101 章：奇蹟時代鄰近的聚落也出一位
-                    HouseGivenNames); // 第 08-10k 節：世襲取名避開這一脈用過的名
+                    HouseGivenNames, // 第 08-10k 節：世襲取名避開這一脈用過的名
+                    SuccessionLawOf); // New-World 權-5：繼位照聚落主要文化的繼承法
                 DemoPerf.Mark("生死");
                 // 第 08-6 章：生死之後累積知識（習得技術、時代開始的事件接在本週事件之後）。
                 var report = lifecycle.Outcome.Report;
