@@ -231,7 +231,7 @@ internal static class DemoHumanLifecycle
     /// <summary>【TEMP】第 08-10g 章：繼承人比前任小幾歲到幾歲（子女輩）。</summary>
     public const int TempHeirMinGapYears = 18, TempHeirMaxGapYears = 45;
 
-    /// <summary>【TEMP】New-World 權-3：年長宗親繼承時，比前任年長最多幾歲的同輩也算家族成員。</summary>
+    /// <summary>【TEMP】New-World 權-3：家族年長繼承時，比前任年長最多幾歲的同輩也算家族成員。</summary>
     public const int TempSeniorityOlderYears = 15;
 
     private static (DemoCohortDemography Population, IReadOnlyList<DemoRepresentative> Appointments, IReadOnlyList<DemoRepresentativeExit> Exits)
@@ -296,7 +296,7 @@ internal static class DemoHumanLifecycle
                 if (role == DemoRepresentativeRole.Leader && goneLeaders.TryGetValue(settlement.Id, out var gone))
                 {
                     // New-World 權-3、權-5：繼承人依繼承法——限男／限女只看該性別；長嗣挑子女輩最年長、幼嗣挑最年幼、
-                    // 年長宗親挑家族中最年長（【TEMP】含前任的同輩：比前任大 15 歲到小 45 歲）；優先的性別先排。
+                    // 家族年長挑家族中最年長（【TEMP】含前任的同輩：比前任大 15 歲到小 45 歲）；優先的性別先排。
                     var lower = law.Order == DemoSuccessionOrder.Seniority ? gone.BirthYear - TempSeniorityOlderYears : gone.BirthYear + TempHeirMinGapYears;
                     var kin = adults.Where(g => Free(g) > 0 && law.Allows(g.Sex) && g.BirthYear >= lower && g.BirthYear <= gone.BirthYear + TempHeirMaxGapYears)
                         .OrderBy(g => law.SexRank(g.Sex));
