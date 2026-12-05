@@ -120,8 +120,11 @@ public sealed record PlayerCharacter(
     /// <summary>企劃書 生-10：繼承的位子（例如「席恩原的王位」）；一般人出身為 null。</summary>
     public string? Claim { get; init; }
 
-    /// <summary>企劃書 生-10、生-11：出生時的繼承順位（1＝第一順位）；一般人出身為 null。</summary>
+    /// <summary>企劃書 生-10、生-11：出生時的繼承順位（1＝第一順位）；一般人出身、或依繼承法沒有繼承權時為 null。</summary>
     public int? SuccessionRank { get; init; }
+
+    /// <summary>企劃書 權-3：這個位子的繼承法名稱（例如「男性優先長嗣繼承」）；一般人出身為 null。</summary>
+    public string? SuccessionLaw { get; init; }
 }
 
 /// <summary>可以出生的聚落（有人、不是遺跡）。</summary>

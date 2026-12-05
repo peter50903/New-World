@@ -26,7 +26,7 @@ internal static class DemoHumanLifecycle
     public static (DemoWeeklyOutcome Outcome, DemoCohortDemography Population) Apply(
         DemoWeeklyOutcome weekly, DemoCohortDemography opening, DemoPopulationDraws draws, DemoNames names, long firstNewEventId = 1,
         DemoKnowledgeState? knowledge = null, Func<int, bool>? strongRule = null, IReadOnlySet<int>? heroDeeds = null,
-        Func<long, IReadOnlyCollection<string>>? houseGiven = null)
+        Func<long, IReadOnlyCollection<string>>? houseGiven = null, Func<int, DemoSuccessionLaw>? succession = null)
     {
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(weekly);
@@ -114,7 +114,7 @@ internal static class DemoHumanLifecycle
         // ④ 第 07-1 章 b 節：代表人物卸任（老死、聚落無人）與補任。
         var entityAllocator = EntityIdAllocator.Restore(weekly.EntityIds);
         var (population, appointments, exits) = Representatives(outcome.Population, repDeaths, report, weekly.Sites, day, entityAllocator, names,
-            knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven);
+            knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven, succession);
 
         DemoPerf.Mark("生死：代表人物");
         var eventSums = outcome.Events.GroupBy(e => (e.Kind, e.SettlementId, e.BatchId)).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
@@ -231,12 +231,15 @@ internal static class DemoHumanLifecycle
     /// <summary>【TEMP】第 08-10g 章：繼承人比前任小幾歲到幾歲（子女輩）。</summary>
     public const int TempHeirMinGapYears = 18, TempHeirMaxGapYears = 45;
 
+    /// <summary>【TEMP】New-World 權-3：年長宗親繼承時，比前任年長最多幾歲的同輩也算家族成員。</summary>
+    public const int TempSeniorityOlderYears = 15;
+
     private static (DemoCohortDemography Population, IReadOnlyList<DemoRepresentative> Appointments, IReadOnlyList<DemoRepresentativeExit> Exits)
         Representatives(DemoCohortDemography population, IReadOnlyList<DemoRepresentative> died, DemoWeekReport report,
             DemoWorldSites sites, int day, EntityIdAllocator ids, DemoNames names, DemoKnowledgeState knowledge,
             IReadOnlyList<DemoRepresentative> starved, Func<int, bool>? strongRule = null,
             IReadOnlyList<DemoRepresentative>? disasterVictims = null, IReadOnlySet<int>? heroDeeds = null,
-            Func<long, IReadOnlyCollection<string>>? houseGiven = null)
+            Func<long, IReadOnlyCollection<string>>? houseGiven = null, Func<int, DemoSuccessionLaw>? succession = null)
     {
         // 第 08-10k 節：世襲取名避開這一脈用過的名（沒給＝只避開父母的名）。
         IReadOnlyCollection<string> Avoid(DemoRepresentative parent) => houseGiven?.Invoke(parent.Id) ?? new[] { DemoNames.GivenOf(parent.Name) };
@@ -280,16 +283,25 @@ internal static class DemoHumanLifecycle
                     && candidates.Any(g => DemoCohortDemography.AgeAt(g.BirthYear, day) < DemoSurvivalTempSettings.Current.ElderAgeYears);
                 if (role != DemoRepresentativeRole.Leader || strong)
                     candidates = candidates.Where(g => DemoCohortDemography.AgeAt(g.BirthYear, day) < DemoSurvivalTempSettings.Current.ElderAgeYears).ToList();
+                // New-World 權-5：領袖依聚落主要文化的繼承法——性別法篩選與排序（找不到合法性別的人時，仍由任何人接掌）。
+                var law = role == DemoRepresentativeRole.Leader ? succession?.Invoke(settlement.Id) ?? DemoSuccessionLaw.Default : DemoSuccessionLaw.Default;
+                if (role == DemoRepresentativeRole.Leader && candidates.Any(g => law.Allows(g.Sex)))
+                    candidates = candidates.Where(g => law.Allows(g.Sex)).ToList();
                 var pick = role == DemoRepresentativeRole.Leader
-                    ? candidates.OrderBy(g => g.BirthYear).ThenBy(g => g.Sex).FirstOrDefault()
+                    ? candidates.OrderBy(g => law.SexRank(g.Sex)).ThenBy(g => g.BirthYear).ThenBy(g => g.Sex).FirstOrDefault()
                     : candidates.OrderByDescending(Free).ThenBy(g => g.BirthYear).ThenBy(g => g.Sex).FirstOrDefault();
                 // 第 08-10g 章：世襲——前任領袖本週離世時，由子女輩（比前任小 18～45 歲【TEMP】的成年人）裡最年長的接任，沿用家族的姓；
                 // 沒有這樣的人才照原本的規則另推一位（換一個家族）。
                 DemoRepresentative? parent = null;
                 if (role == DemoRepresentativeRole.Leader && goneLeaders.TryGetValue(settlement.Id, out var gone))
                 {
-                    var heir = adults.Where(g => Free(g) > 0 && g.BirthYear >= gone.BirthYear + TempHeirMinGapYears && g.BirthYear <= gone.BirthYear + TempHeirMaxGapYears)
-                        .OrderBy(g => g.BirthYear).ThenBy(g => g.Sex).FirstOrDefault();
+                    // New-World 權-3、權-5：繼承人依繼承法——限男／限女只看該性別；長嗣挑子女輩最年長、幼嗣挑最年幼、
+                    // 年長宗親挑家族中最年長（【TEMP】含前任的同輩：比前任大 15 歲到小 45 歲）；優先的性別先排。
+                    var lower = law.Order == DemoSuccessionOrder.Seniority ? gone.BirthYear - TempSeniorityOlderYears : gone.BirthYear + TempHeirMinGapYears;
+                    var kin = adults.Where(g => Free(g) > 0 && law.Allows(g.Sex) && g.BirthYear >= lower && g.BirthYear <= gone.BirthYear + TempHeirMaxGapYears)
+                        .OrderBy(g => law.SexRank(g.Sex));
+                    var heir = (law.Order == DemoSuccessionOrder.Youngest ? kin.ThenByDescending(g => g.BirthYear) : kin.ThenBy(g => g.BirthYear))
+                        .ThenBy(g => g.Sex).FirstOrDefault();
                     if (heir is not null)
                     {
                         pick = heir;

@@ -79,10 +79,21 @@ public sealed class NewLifeTests
                 else
                     Assert.Contains(leader.Name, blood.Description, StringComparison.Ordinal);
                 Assert.InRange(blood.Age, NewLifeStarter.ParentMinAge, NewLifeStarter.ParentMaxAge(blood.Sex));
-                // 生-10：有繼承權與順位，開場會說出來。
+                // 生-10、生-11：依領地的繼承法有（或沒有）繼承權，開場會說出來。
+                var law = world.SuccessionLawOf(place.SettlementId);
+                Assert.Equal(law.Name, player.SuccessionLaw);
                 Assert.NotNull(player.Claim);
-                Assert.True(player.SuccessionRank >= 1);
-                Assert.Contains(life.Opening, l => l.Contains($"第 {player.SuccessionRank} 順位", StringComparison.Ordinal));
+                if (!law.Allows(player.Sex))
+                    Assert.Null(player.SuccessionRank);
+                if (player.SuccessionRank is { } rank)
+                {
+                    Assert.True(rank >= 1);
+                    Assert.Contains(life.Opening, l => l.Contains($"第 {rank} 順位", StringComparison.Ordinal));
+                }
+                else
+                {
+                    Assert.Contains(life.Opening, l => l.Contains("沒有", StringComparison.Ordinal) && l.Contains(law.Name, StringComparison.Ordinal));
+                }
             }
         }
     }

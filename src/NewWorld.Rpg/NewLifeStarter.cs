@@ -118,12 +118,14 @@ public static class NewLifeStarter
         string family;
         string? claim = null;
         int? rank = null;
+        DemoSuccessionLaw? law = null;
         if (status is BirthStatus.Royal or BirthStatus.Noble)
         {
             var leader = place.Leader!;
             family = DemoNames.FamilyOf(leader.Name);
-            claim = status == BirthStatus.Royal ? $"{place.Name}的王位" : $"{place.Name}的領袖之位";
-            var (blood, line) = Bloodline(draw, leader, place, status, family);
+            claim = status == BirthStatus.Royal ? $"{place.Name}王位" : $"{place.Name}領袖之位";
+            law = world.SuccessionLawOf(place.SettlementId);
+            var (blood, line) = Bloodline(draw, leader, place, status, family, sex, law);
             rank = line;
             var spouseSex = blood.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male;
             var spouseAge = Math.Clamp(blood.Age + draw.Next(11) - 5, ParentMinAge, ParentMaxAge(spouseSex));
@@ -147,7 +149,7 @@ public static class NewLifeStarter
             dayOfYear -= MonthDays[month++];
 
         var player = new PlayerCharacter(name, sex, Race, status, CurrentYear(world), month + 1, dayOfYear + 1,
-            place.SettlementId, place.Name, father, mother) { Claim = claim, SuccessionRank = rank };
+            place.SettlementId, place.Name, father, mother) { Claim = claim, SuccessionRank = rank, SuccessionLaw = law?.Name };
         return new NewLife(world, player, Opening(world, player, place));
     }
 
@@ -167,8 +169,12 @@ public static class NewLifeStarter
             $"母親：{Describe(player.Mother)}",
             world.RulerLine(place.SettlementId) is { Length: > 0 } ruler ? ruler : "這裡不屬於任何國度。",
         };
-        if (player.Claim is not null && player.SuccessionRank is { } rank)
-            lines.Add($"你身上流著統治家族的血，擁有{player.Claim}的繼承權，目前是第 {rank} 順位。");
+        if (player.Claim is not null)
+        {
+            lines.Add(player.SuccessionRank is { } rank
+                ? $"你身上流著統治家族的血。依{player.SuccessionLaw}，你是{player.Claim}的第 {rank} 順位繼承人。"
+                : $"你身上流著統治家族的血，但依{player.SuccessionLaw}，你沒有{player.Claim}的繼承權。");
+        }
         lines.AddRange(new[]
         {
             "",
@@ -185,42 +191,96 @@ public static class NewLifeStarter
         return lines;
     }
 
+    /// <summary>統治家族裡的一員（只為了排繼承順位；歷史引擎只登記在任的領袖）。</summary>
+    private sealed record Kin(DemoTempSex Sex, int Age, IReadOnlyList<Kin> Children, bool IsPlayer = false);
+
     /// <summary>
-    /// 企劃書 生-5、生-10、生-11：決定統治家族那一方的父或母，以及玩家出生時的繼承順位（平等長嗣繼承）。
-    /// 歷史引擎只登記在任的領袖；其餘家族成員（統治者的其他子女、叔伯）在這裡依抽選補齊人數，名字只有玩家的父或母需要。
+    /// 企劃書 生-5、生-10、生-11、權-3：決定統治家族那一方的父或母，並依領地的繼承法算出玩家出生時的順位（null＝沒有繼承權）。
+    /// 統治者的其他子女、叔伯與他們的孩子在這裡依抽選補齊（【TEMP】人數與年齡）。
     /// </summary>
-    private static (BirthParent Blood, int Rank) Bloodline(Draws draw, DemoRepresentative leader, BirthPlace place, BirthStatus status, string family)
+    private static (BirthParent Blood, int? Rank) Bloodline(Draws draw, DemoRepresentative leader, BirthPlace place, BirthStatus status,
+        string family, DemoTempSex playerSex, DemoSuccessionLaw law)
     {
         var age = place.LeaderAge;
         var title = status == BirthStatus.Royal ? "國度的統治者" : $"{place.Name}的領袖";
+        var player = new Kin(playerSex, 0, Array.Empty<Kin>(), IsPlayer: true);
         if (age >= ParentMinAge && age <= ParentMaxAge(leader.Sex))
         {
-            // 統治者本人是父母：玩家前面只有自己的兄姊。
-            return (new BirthParent(leader.Name, leader.Sex, age, leader.Id, title), OlderSiblings(draw, age) + 1);
+            // 統治者本人是父母：繼承人是統治者的子女（玩家的兄姊＋玩家）。
+            var children = OlderChildren(draw, age).Append(player).ToList();
+            return (new BirthParent(leader.Name, leader.Sex, age, leader.Id, title), RankOf(law, children));
         }
         var sex = draw.Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
         if (age > ParentMaxAge(leader.Sex))
         {
-            // 統治者太老：父或母是統治者的第 k 個孩子；前面每位兄姊一支（本人＋0～2 個後代）都排在前面。
+            // 統治者太老：父或母是統治者的第 k 個孩子；統治者其他較年長的子女各自可能已有孩子。
             var hi = Math.Max(ParentMinAge, Math.Min(ParentMaxAge(sex), age - 20));
             var parentAge = ParentMinAge + draw.Next(hi - ParentMinAge + 1);
             var k = 1 + draw.Next(3);
-            var earlier = 0;
+            var line = new List<Kin>();
             for (var j = 1; j < k; j++)
-                earlier += 1 + draw.Next(3);
+            {
+                var elderAge = Math.Min(age - 18, parentAge + 2 * (k - j));
+                line.Add(new Kin(draw.Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male, elderAge, OlderChildren(draw, elderAge)));
+            }
+            line.Add(new Kin(sex, parentAge, OlderChildren(draw, parentAge).Append(player).ToList()));
             var child = sex == DemoTempSex.Male ? "兒子" : "女兒";
-            var parent = new BirthParent(draw.PersonName(sex, family), sex, parentAge, 0, $"{leader.Name}的{child}（第 {k} 個孩子）");
-            return (parent, earlier + 1 + OlderSiblings(draw, parentAge) + 1);
+            var parent = new BirthParent(draw.PersonName(sex, family), sex, parentAge, 0, $"{leader.Name}的第 {k} 個孩子，{child}");
+            return (parent, RankOf(law, line));
         }
-        // 統治者還未成年、沒有後代：父或母是統治者的叔父或姑母，這一支緊接在統治者之後。
+        // 統治者還未成年、沒有後代：父或母是統治者的叔父或姑母，這一支是統治者之後的繼承人。
         var uncleAge = ParentMinAge + draw.Next(13);
         var relation = sex == DemoTempSex.Male ? "叔父" : "姑母";
-        var uncle = new BirthParent(draw.PersonName(sex, family), sex, uncleAge, 0, $"{title}{leader.Name}的{relation}");
-        return (uncle, 1 + OlderSiblings(draw, uncleAge) + 1);
+        var uncle = new Kin(sex, uncleAge, OlderChildren(draw, uncleAge).Append(player).ToList());
+        return (new BirthParent(draw.PersonName(sex, family), sex, uncleAge, 0, $"{title}{leader.Name}的{relation}"), RankOf(law, new[] { uncle }));
     }
 
-    /// <summary>【TEMP】父母已有的孩子數（父母越年長越可能有）：0～3。</summary>
-    private static int OlderSiblings(Draws draw, int parentAge) => draw.Next(Math.Min(4, (parentAge - ParentMinAge) / 4 + 1));
+    /// <summary>【TEMP】父母已有的孩子（父母越年長越可能有，0～3 個；性別隨機、年齡由大到小）。</summary>
+    private static List<Kin> OlderChildren(Draws draw, int parentAge)
+    {
+        var count = draw.Next(Math.Min(4, (parentAge - ParentMinAge) / 4 + 1));
+        var room = Math.Max(1, parentAge - ParentMinAge);
+        return Enumerable.Range(0, count)
+            .Select(i => new Kin(draw.Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male, Math.Max(1, room - i * 2 - draw.Next(2)), Array.Empty<Kin>()))
+            .ToList();
+    }
+
+    /// <summary>權-3：依繼承法排出繼承人順序，回傳玩家的順位（1 起算；沒有繼承權＝null）。</summary>
+    private static int? RankOf(DemoSuccessionLaw law, IReadOnlyList<Kin> heirs)
+    {
+        // 限男／限女：另一性別的人與他的後代都沒有繼承權。
+        IEnumerable<Kin> Eligible(IEnumerable<Kin> kin) => kin.Where(k => law.Allows(k.Sex));
+        var order = new List<Kin>();
+        if (law.Order == DemoSuccessionOrder.Seniority)
+        {
+            var all = new List<Kin>();
+            void Collect(IEnumerable<Kin> kin)
+            {
+                foreach (var k in Eligible(kin))
+                {
+                    all.Add(k);
+                    Collect(k.Children);
+                }
+            }
+            Collect(heirs);
+            order.AddRange(all.OrderBy(k => law.SexRank(k.Sex)).ThenByDescending(k => k.Age));
+        }
+        else
+        {
+            void Walk(IEnumerable<Kin> kin)
+            {
+                var sorted = Eligible(kin).OrderBy(k => law.SexRank(k.Sex));
+                foreach (var k in law.Order == DemoSuccessionOrder.Youngest ? sorted.ThenBy(k => k.Age) : sorted.ThenByDescending(k => k.Age))
+                {
+                    order.Add(k);
+                    Walk(k.Children);
+                }
+            }
+            Walk(heirs);
+        }
+        var index = order.FindIndex(k => k.IsPlayer);
+        return index < 0 ? null : index + 1;
+    }
 
     private static string Describe(BirthParent parent)
         => $"{parent.Name}（{parent.Age} 歲，{parent.Description}{(parent.PersonId != 0 ? "，史書人物" : "")}）";
