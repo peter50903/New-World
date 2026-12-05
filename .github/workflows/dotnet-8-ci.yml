@@ -1,5 +1,6 @@
 name: .NET 8 environment and project CI
 
+# New-World（2026-12-05 自 World-Library 萃取）。
 # CI does not call Claude. It only checks the .NET SDK and any future solution.
 # 2026-10-22：GitHub Actions 免費額度快用完——
 # ① 只在 PR 上跑（同一 head 已在 PR 驗過，合併到 main 不再重跑）；② 同一 PR 有新推送就取消舊的；
