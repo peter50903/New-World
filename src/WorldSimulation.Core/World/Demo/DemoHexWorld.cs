@@ -171,7 +171,7 @@ public sealed class DemoHexWorld
     private readonly HashSet<DemoCellRef> _nearWater; // 第 08-11 章：離水 2 格內（可挑水）
 
     // 第 07-1 章 c 節：每個起點的陸路廣度優先樹（地圖不可變，算一次就能重複用；與逐次搜尋結果完全相同）。
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<DemoCellRef, IReadOnlyDictionary<DemoCellRef, DemoCellRef?>> _landTrees = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<DemoCellRef, LandReach> _landTrees = new();
 
     private DemoHexWorld(ulong seed, DemoMapSize size, IReadOnlyList<DemoHexCell> cells, DemoRouteNetwork routes)
     {
@@ -239,12 +239,24 @@ public sealed class DemoHexWorld
     /// 鄰格依固定方向順序展開，與 <see cref="DemoMigrationRoutes.FindRoute"/> 原本逐次搜尋的結果相同。
     /// </summary>
     internal IReadOnlyDictionary<DemoCellRef, DemoCellRef?> LandTree(DemoCellRef origin)
-        => _landTrees.GetOrAdd(origin, o => BuildLandTree(o));
+        => LandReachOf(origin).Previous;
 
-    private IReadOnlyDictionary<DemoCellRef, DemoCellRef?> BuildLandTree(DemoCellRef origin)
+    /// <summary>
+    /// New-World 第 02-3 步（效能）：從 <paramref name="origin"/> 走陸路到 <paramref name="destination"/> 的步數（＝FindRoute 路線格數－1），
+    /// 走不到為 null。與廣度優先樹一起快取，不必為了比較遠近而重建整條路線。
+    /// </summary>
+    internal int? LandSteps(DemoCellRef origin, DemoCellRef destination)
+        => LandReachOf(origin).Steps.TryGetValue(destination, out var steps) ? steps : null;
+
+    private sealed record LandReach(IReadOnlyDictionary<DemoCellRef, DemoCellRef?> Previous, IReadOnlyDictionary<DemoCellRef, int> Steps);
+
+    private LandReach LandReachOf(DemoCellRef origin) => _landTrees.GetOrAdd(origin, o => BuildLandTree(o));
+
+    private LandReach BuildLandTree(DemoCellRef origin)
     {
         var start = GetCell(origin.Column, origin.Row);
         var previous = new Dictionary<DemoCellRef, DemoCellRef?> { [origin] = null };
+        var steps = new Dictionary<DemoCellRef, int> { [origin] = 0 };
         var queue = new Queue<DemoHexCell>();
         queue.Enqueue(start);
         while (queue.Count > 0)
@@ -257,10 +269,11 @@ public sealed class DemoHexWorld
                 if (previous.ContainsKey(key) || !Routes.IsLandPassable(here, key))
                     continue;
                 previous[key] = here;
+                steps[key] = steps[here] + 1;
                 queue.Enqueue(next);
             }
         }
-        return previous;
+        return new LandReach(previous, steps);
     }
 
     public ulong Seed { get; }

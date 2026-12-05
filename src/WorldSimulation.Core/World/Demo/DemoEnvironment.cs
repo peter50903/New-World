@@ -220,6 +220,48 @@ public static class DemoEnvironment
         return p;
     }
 
+    /// <summary>
+    /// New-World 第 02-3 步（效能）：本週生效的熱浪、野火、伐木先依格建索引，回傳每個來源的減產百分比
+    /// （與逐一呼叫 <see cref="SourcePercent"/> 結果相同；原本每個來源都要掃過歷來全部效果）。
+    /// </summary>
+    public static Func<DemoCatchmentFoodSource, long> SourcePercentForWeek(IReadOnlyList<DemoEnvironmentSpell> spells, int week)
+    {
+        ArgumentNullException.ThrowIfNull(spells);
+        const int heat = 1, fire = 2, logged = 4;
+        var flags = new Dictionary<DemoCellRef, int>();
+        foreach (var spell in spells)
+        {
+            if (week <= spell.FromWeek || week > spell.ToWeek)
+                continue;
+            var bit = spell.Kind switch
+            {
+                DemoSettlementEventKind.Heatwave => heat,
+                DemoSettlementEventKind.Wildfire => fire,
+                DemoSettlementEventKind.Logging => logged,
+                _ => 0,
+            };
+            if (bit == 0)
+                continue;
+            foreach (var cell in spell.Cells)
+                flags[cell] = flags.GetValueOrDefault(cell) | bit;
+        }
+        if (flags.Count == 0)
+            return _ => 0;
+        return source =>
+        {
+            if (!flags.TryGetValue(new DemoCellRef(source.Column, source.Row), out var f))
+                return 0;
+            long p = 0;
+            if ((f & heat) != 0 && source.Kind is DemoCatchmentSourceKind.GrasslandForage or DemoCatchmentSourceKind.Farmland)
+                p = Math.Min(p, TempHeatwaveSourcePercent);
+            if ((f & fire) != 0 && source.Kind is DemoCatchmentSourceKind.Forest or DemoCatchmentSourceKind.GrasslandForage)
+                p = Math.Min(p, TempWildfireSourcePercent);
+            if ((f & logged) != 0 && source.Kind == DemoCatchmentSourceKind.Forest)
+                p = Math.Min(p, TempLoggedSourcePercent);
+            return p;
+        };
+    }
+
     /// <summary>本週某聚落正處於熱浪範圍內時，熱浪開始事件的編號（缺糧的原因）；否則 0。</summary>
     public static long HeatwaveCause(IReadOnlyList<DemoEnvironmentSpell> spells, DemoSettlement s, int week)
         => spells.Where(x => x.Kind == DemoSettlementEventKind.Heatwave && week > x.FromWeek && week <= x.ToWeek
