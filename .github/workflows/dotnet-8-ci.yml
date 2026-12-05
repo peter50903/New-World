@@ -308,7 +308,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          cli() { timeout 1200 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --new-life "$@"; }
+          cli() { timeout 1200 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --new-life "$@" || true; }
           note() { echo "::notice title=$1::$(head -c 3000 "$2" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"; }
           cli --seed 1 --map small --years 100 > /tmp/life-random.txt 2>&1; note "新的一生 隨機（小地圖 100 年）" /tmp/life-random.txt
           cli --seed 1 --map small --years 100 --status 王族 --sex 女 > /tmp/life-royal.txt 2>&1; note "新的一生 自選王族女" /tmp/life-royal.txt
