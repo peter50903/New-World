@@ -1,0 +1,128 @@
+using WorldSimulation.Core.World.Demo;
+
+namespace NewWorld.Rpg;
+
+/// <summary>企劃書 生-4：出身。</summary>
+public enum BirthStatus
+{
+    Peasant,
+    Artisan,
+    Soldier,
+    Clergy,
+    Merchant,
+    Noble,
+    Royal,
+}
+
+public static class BirthStatuses
+{
+    public static string Name(BirthStatus status) => status switch
+    {
+        BirthStatus.Peasant => "農民",
+        BirthStatus.Artisan => "工匠",
+        BirthStatus.Soldier => "士兵",
+        BirthStatus.Clergy => "神職",
+        BirthStatus.Merchant => "商人",
+        BirthStatus.Noble => "貴族",
+        BirthStatus.Royal => "王族",
+        _ => throw new ArgumentOutOfRangeException(nameof(status)),
+    };
+
+    /// <summary>接受中文名稱（農民…王族）或英文識別名稱。</summary>
+    public static bool TryParse(string text, out BirthStatus status)
+    {
+        foreach (var s in Enum.GetValues<BirthStatus>())
+        {
+            if (text == Name(s) || string.Equals(text, s.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                status = s;
+                return true;
+            }
+        }
+        status = default;
+        return false;
+    }
+
+    /// <summary>【TEMP】全隨機開局時各出身的權重（只在至少有一個可出生的聚落時參與抽選）。</summary>
+    public static int RandomWeight(BirthStatus status) => status switch
+    {
+        BirthStatus.Peasant => 50,
+        BirthStatus.Artisan => 12,
+        BirthStatus.Soldier => 12,
+        BirthStatus.Clergy => 6,
+        BirthStatus.Merchant => 8,
+        BirthStatus.Noble => 8,
+        BirthStatus.Royal => 4,
+        _ => 0,
+    };
+
+    /// <summary>企劃書 生-4：這種出身至少要出生在哪一級聚落。</summary>
+    public static DemoSettlementTier MinimumTier(BirthStatus status) => status switch
+    {
+        BirthStatus.Peasant => DemoSettlementTier.Camp,
+        BirthStatus.Merchant => DemoSettlementTier.Town,
+        BirthStatus.Noble or BirthStatus.Royal => DemoSettlementTier.Camp,
+        _ => DemoSettlementTier.Village,
+    };
+
+    public static string TierName(DemoSettlementTier tier) => tier switch
+    {
+        DemoSettlementTier.Camp => "營地",
+        DemoSettlementTier.Village => "村莊",
+        DemoSettlementTier.Town => "城鎮",
+        DemoSettlementTier.City => "城市",
+        DemoSettlementTier.Capital => "首都",
+        _ => "聚落",
+    };
+}
+
+/// <summary>
+/// 開局設定（企劃書 生-2、世-4、世-6）。<see cref="Status"/>、<see cref="Sex"/>、<see cref="SettlementId"/>、<see cref="GivenName"/>
+/// 都不指定＝全部隨機；指定的項目照玩家選的，沒指定的仍然隨機。
+/// </summary>
+public sealed record NewLifeOptions
+{
+    public ulong Seed { get; init; } = 1;
+
+    /// <summary>【TEMP】世-6：預設中地圖。</summary>
+    public DemoMapSize MapSize { get; init; } = DemoMapSize.Medium;
+
+    /// <summary>【TEMP】世-4：預設前史 150 年。</summary>
+    public int PrehistoryYears { get; init; } = 150;
+
+    public BirthStatus? Status { get; init; }
+
+    public DemoTempSex? Sex { get; init; }
+
+    public int? SettlementId { get; init; }
+
+    /// <summary>自選的名（不含姓；姓依 生-6 決定）。</summary>
+    public string? GivenName { get; init; }
+}
+
+/// <summary>父或母。<see cref="PersonId"/>＝0 表示不是歷史引擎登記的人物（一般人）。</summary>
+public sealed record BirthParent(string Name, DemoTempSex Sex, int Age, long PersonId, string Description);
+
+/// <summary>玩家角色（第 02 步：只有出生資料）。</summary>
+public sealed record PlayerCharacter(
+    string Name,
+    DemoTempSex Sex,
+    string Race,
+    BirthStatus Status,
+    int BirthYear,
+    int BirthMonth,
+    int BirthDayOfMonth,
+    int SettlementId,
+    string SettlementName,
+    BirthParent Father,
+    BirthParent Mother);
+
+/// <summary>可以出生的聚落（有人、不是遺跡）。</summary>
+public sealed record BirthPlace(
+    int SettlementId,
+    string Name,
+    DemoSettlementTier Tier,
+    long Population,
+    DemoRepresentative? Leader,
+    int LeaderAge,
+    bool RealmHead);

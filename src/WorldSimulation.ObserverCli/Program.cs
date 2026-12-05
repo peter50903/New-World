@@ -21,6 +21,10 @@ if (args.Length > 0 && args[0] == "--change-report")
     return ChangeReport.Run(args.Skip(1).ToArray(), Console.Out, WorldCalendarConfig.LoadDefault().DaysPerYear);
 
 // 第 08-10e 章：文字史書（跑 N 年，印出一頁歷史）。
+// New-World 第 02 步：開一段新人生（出生與開場）。
+if (args.Length > 0 && args[0] == "--new-life")
+    return NewLifeCommand.Run(args.Skip(1).ToArray(), Console.Out);
+
 if (args.Length > 0 && args[0] == "--saga")
     return Saga.Run(args.Skip(1).ToArray(), Console.Out, WorldCalendarConfig.LoadDefault().DaysPerYear);
 

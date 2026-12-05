@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\WorldSimulation.Core\WorldSimulation.Core.csproj" />
+    <ProjectReference Include="..\NewWorld.Rpg\NewWorld.Rpg.csproj" />
   </ItemGroup>
 </Project>

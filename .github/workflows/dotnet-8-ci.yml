@@ -303,6 +303,18 @@ jobs:
             done < "$f"
           done
 
+      - name: 新的一生（New-World 第 02 步：隨機與自選開局的開場，並量測前史耗時）
+        if: hashFiles('WorldSimulation.sln') != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          cli() { timeout 1200 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --new-life "$@" || true; }
+          note() { echo "::notice title=$1::$(head -c 3000 "$2" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"; }
+          cli --seed 1 --map small --years 100 > /tmp/life-random.txt 2>&1; note "新的一生 隨機（小地圖 100 年）" /tmp/life-random.txt
+          cli --seed 1 --map small --years 100 --status 王族 --sex 女 > /tmp/life-royal.txt 2>&1; note "新的一生 自選王族女" /tmp/life-royal.txt
+          cli --seed 2 --map medium --years 150 > /tmp/life-medium.txt 2>&1; note "新的一生 中地圖 150 年（量測耗時）" /tmp/life-medium.txt
+          grep -q '你出生了' /tmp/life-random.txt
+
       - name: 文字史書（第 08-10e 章：小地圖種子 1 的一百年，全文貼在註記）
         if: hashFiles('WorldSimulation.sln') != ''
         shell: bash
