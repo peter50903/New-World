@@ -62,7 +62,7 @@ public sealed record DemoSuccessionLaw(DemoGenderLaw Gender, DemoSuccessionOrder
     {
         DemoSuccessionOrder.Eldest => "長嗣",
         DemoSuccessionOrder.Youngest => "幼嗣",
-        DemoSuccessionOrder.Seniority => "年長宗親",
+        DemoSuccessionOrder.Seniority => "家族年長",
         _ => throw new ArgumentOutOfRangeException(nameof(order)),
     };
 
