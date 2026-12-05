@@ -575,7 +575,7 @@ public sealed partial class DemoObserverWorld
                 _oreCacheEarlier = _earlierEvents.Count;
                 _oreCacheWeek = firstWeek - 1;
             }
-            foreach (var w in _weeks.Where(w => w.Week > _oreCacheWeek))
+            foreach (var w in WeeksAfter(_oreCacheWeek))
             {
                 _oreCache.UnionWith(DemoDisasters.OreCells(w.Events, Map));
                 _oreCacheWeek = w.Week;
@@ -604,7 +604,7 @@ public sealed partial class DemoObserverWorld
                 _dungeonCacheEarlier = _earlierEvents.Count;
                 _dungeonCacheWeek = firstWeek - 1;
             }
-            foreach (var w in _weeks.Where(w => w.Week > _dungeonCacheWeek))
+            foreach (var w in WeeksAfter(_dungeonCacheWeek))
             {
                 DemoDungeons.Collect(w.Events, Map, _rng, _dungeonCache);
                 _dungeonCacheWeek = w.Week;
@@ -814,6 +814,21 @@ public sealed partial class DemoObserverWorld
     /// <summary>
     /// 第 08-19b 章：目前的隸屬、進行中的脫離鬥爭與冷卻（由已提交的事件推得、不另存）。快取方式同 <see cref="MonsterNests"/>。
     /// </summary>
+    /// <summary>
+    /// New-World 第 02-3 步（效能）：週次大於 <paramref name="week"/> 的週報（依序）。週報依週次連續排列，直接從索引開始，
+    /// 不必每次從頭掃過整段歷史（原本 <c>_weeks.Where(w => w.Week &gt; week)</c>，歷史越長越慢；結果相同）。
+    /// </summary>
+    private IEnumerable<DemoWeekReport> WeeksAfter(int week)
+    {
+        var start = Math.Clamp(week - _weekBase, 0, _weeks.Count);
+        while (start > 0 && _weeks[start - 1].Week > week)
+            start--;
+        while (start < _weeks.Count && _weeks[start].Week <= week)
+            start++;
+        for (var i = start; i < _weeks.Count; i++)
+            yield return _weeks[i];
+    }
+
     public DemoRealms.Fold Realms()
     {
         var firstWeek = FirstRetainedWeek;
@@ -825,7 +840,7 @@ public sealed partial class DemoObserverWorld
             _realmFoldEarlier = _earlierEvents;
             _realmFoldWeek = firstWeek - 1;
         }
-        foreach (var w in _weeks.Where(w => w.Week > _realmFoldWeek))
+        foreach (var w in WeeksAfter(_realmFoldWeek))
         {
             foreach (var e in w.Events)
                 _realmFold.Apply(e);
@@ -862,7 +877,7 @@ public sealed partial class DemoObserverWorld
             _monsterFoldEarlier = _earlierEvents;
             _monsterFoldWeek = firstWeek - 1;
         }
-        foreach (var w in _weeks.Where(w => w.Week > _monsterFoldWeek))
+        foreach (var w in WeeksAfter(_monsterFoldWeek))
         {
             foreach (var e in w.Events)
                 _monsterFold.Apply(e, At);
@@ -1057,9 +1072,11 @@ public sealed partial class DemoObserverWorld
                     _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).Select(s => s.Id), _rng,
                     DemoAges.DisasterPercent(AgeAtWeek(checked(CommittedWeeks + 1)))); // 第 08-98 章：征服時代天災減半
             // 第 12-2 章：地下城的怪物襲擊與聚落討伐（天災優先；與天災同一欄週帳）。
+            DemoPerf.Mark("細項：天災");
             var nestsNow = _demography is null || _knowledge.Era == DemoEra.Hope || !laws.Monsters ? Array.Empty<DemoMonsterNest>() : MonsterNests(CommittedWeeks);
             // 第 08-96 章：本週開始時的魔王國（王座、成員地下城）。
             var demonNow = nestsNow.Count == 0 ? null : DemonRealm(nestsNow);
+            DemoPerf.Mark("細項：巢穴與魔王");
             var demonContext = DemoDemonRealms.Context(demonNow, nestsNow, Map);
             var monsters = nestsNow.Count == 0
                 ? DemoMonsters.Plan.Empty
@@ -1071,6 +1088,7 @@ public sealed partial class DemoObserverWorld
                     healPercent: id => BuildingBonus(id).HealPercent, // 第 08-37 章：診療所、醫院
                     sails: CanSail, // 第 08-42 章：海戰
                     demon: demonContext); // 第 08-96 章：魔王軍
+            DemoPerf.Mark("細項：怪物出擊");
             // 第 12-2a 節：怪物佔據的格與地下城所在格不能建村（討伐完畢、範圍消失後才可以）。
             var monsterLand = nestsNow.SelectMany(n => n.Cells.Append(n.Dungeon.Cell)).ToHashSet();
             // 第 08-96 章：魔王國的國土不能建村；魔物佔領地（被魔王軍攻破的遺跡）在魔王國存在時不能重建。
@@ -1082,6 +1100,7 @@ public sealed partial class DemoObserverWorld
             }
             var strikes = monsters.Strikes.Count == 0 ? natural
                 : natural.Concat(monsters.Strikes.Where(kv => !natural.ContainsKey(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
+            DemoPerf.Mark("細項：佔地");
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
             if (_demography is not null && _knowledge.Era != DemoEra.Hope)
             {
@@ -1216,6 +1235,7 @@ public sealed partial class DemoObserverWorld
                 // 第 12-2 章：擊殺怪物、地下城沉寂與再生（接在最後）。
                 var monsterEvents = DemoMonsters.Events(monsters, report.Week, report.WorldTime, lifecycle.Outcome.Sites,
                     checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count));
+                DemoPerf.Mark("細項：怪物事件");
                 // 第 08-96 章：魔王國的興起與覆滅（接在怪物事件之後）。
                 if (laws.Monsters && (demonNow is not null || nestsNow.Count > 0))
                 {
@@ -1227,6 +1247,7 @@ public sealed partial class DemoObserverWorld
                     if (demonEvents.Count > 0)
                         monsterEvents = monsterEvents.Concat(demonEvents).ToList();
                 }
+                DemoPerf.Mark("細項：魔王國");
                 // 第 08-19b 章：歸附、脫離鬥爭與獨立（接在最後；希望時代沒有）。
                 var realmEvents = _knowledge.Era == DemoEra.Hope ? (IReadOnlyList<DemoSettlementEvent>)Array.Empty<DemoSettlementEvent>()
                     : DemoRealms.Advance(report.Week, report.WorldTime, Realms(),
@@ -1234,6 +1255,7 @@ public sealed partial class DemoObserverWorld
                         DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier, DemoTerritory.MapScalePercent(Map)), _rng, laws.Rebellions, // 第 08-100 章：大地圖影響範圍放大
                         checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count),
                         conquestEra: knowledge.Era == DemoEra.Conquest, wars: laws.Wars, cityWars: true); // 第 08-19e 章：征服時代的王國戰爭
+                DemoPerf.Mark("細項：勢力");
                 // 第 08-98 章：征服時代的天下歸心、一統稱帝；帝國分崩離析（接在勢力事件之後，同一串編號）。
                 if (_knowledge.Era != DemoEra.Hope && (Realms().EmpireHead is not null || AgeAtWeek(report.Week) == DemoAge.Conquest))
                 {
@@ -1249,6 +1271,7 @@ public sealed partial class DemoObserverWorld
                     if (unify.Count > 0)
                         realmEvents = realmEvents.Concat(unify).ToList();
                 }
+                DemoPerf.Mark("細項：一統");
                 // 第 08-19d 章：第一個王國成立（文明里程碑；第 08-97 章起不叫紀元）（接在最後）。
                 var eraEvents = new List<DemoSettlementEvent>();
                 if (knowledge.Era == DemoEra.Pioneer)
@@ -1270,6 +1293,7 @@ public sealed partial class DemoObserverWorld
                 // 第 08-32 章：正式建築——本週的破壞（怪物、戰爭、天災、成為遺跡）與施工（接在最後；只讀本週結果）。
                 var buildings = DemoBuildings.Advance(_buildings, BuildingWeek(withKnowledge.Report, lifecycle.Outcome.Sites, lifecycle.Population,
                     knowledge, land, CombatForces(nestsNow)));
+                DemoPerf.Mark("細項：建築推進");
                 // 第 08-35 章：建設大事（重要建築建成、毀損）接在本週事件最後。
                 var milestones = DemoBuildings.Milestones(_buildings, buildings, report.Week, report.WorldTime, lifecycle.Outcome.Sites.Settlements,
                     id => ChronicleOf(id).Tier, withKnowledge.Report.Events,
