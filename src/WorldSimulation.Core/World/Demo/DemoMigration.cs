@@ -256,20 +256,21 @@ public static class DemoMigrationRoutes
             var here = new DemoCellRef(cell.Column, cell.Row);
             if (depth[here] > 0 && cell.Terrain != DemoTerrain.Water && isFree(here) && Habitable(map, here, wells)) // 第 08-11 章：離水 2 格內；會掘井則任何陸地
             {
-                var path = new List<DemoCellRef>();
-                DemoCellRef? at = here;
-                while (at is { } current)
+                // New-World 第 02-3 步（效能）：先算分數，只有更好的才建路線（原本每個合格空地都建一次；結果相同）。
+                var value = score is null ? 0 : score(here);
+                if (score is null || value > bestScore)
                 {
-                    path.Add(current);
-                    at = previous[current];
-                }
+                    var path = new List<DemoCellRef>();
+                    DemoCellRef? at = here;
+                    while (at is { } current)
+                    {
+                        path.Add(current);
+                        at = previous[current];
+                    }
 
-                path.Reverse();
-                if (score is null)
-                    return path.ToImmutableArray();
-                var value = score(here);
-                if (value > bestScore)
-                {
+                    path.Reverse();
+                    if (score is null)
+                        return path.ToImmutableArray();
                     bestScore = value;
                     best = path.ToImmutableArray();
                 }

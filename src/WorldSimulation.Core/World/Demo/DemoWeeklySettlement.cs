@@ -1224,12 +1224,15 @@ internal static class DemoWeeklySettlement
                 // 第 08-1 章：人類採集世界的開拓隊只選可持續餘量養得起預計人數的空地，並挑餘量最大者。
                 var partyLimit = crowded ? survivors / DemoCrowding.TempCrowdingShareDivisor : survivors / config.EmigrationShareDivisor;
                 var scoreSites = config.SharedCatchmentEnabled && config.HumanLifecycleEnabled;
+                // New-World 第 02-3 步（效能）：別支開拓隊的目的格先建集合；條件都是純判斷，便宜的先查（結果相同）。
+                var foundingTargets = nextMigrations.Where(b => b.Founding).Select(b => b.Destination).ToHashSet();
+                var partyNeed = checked(partyLimit * config.FoodPerPersonPerWeek);
                 bool SiteOk(DemoCellRef c) => weekSites.SettlementAt(c.Column, c.Row) is null or { IsRuin: true }
+                        && (!scoreSites || spareMap.Value.GetValueOrDefault(c) >= partyNeed)
                         && (land is null || land.StateOf(c) == DemoLandDevelopment.Undeveloped) // 第 08-6 章 c 節：不在開墾地建村
-                        && !nextMigrations.Any(b => b.Founding && b.Destination == c)
+                        && !foundingTargets.Contains(c)
                         && (forbiddenSite is null || !forbiddenSite(c)) // 第 12-2a 節：怪物佔據的地不能建村
-                        && (!config.SharedCatchmentEnabled || DemoForagingWorld.ReachesFreeSource(map!, occupiedNow, c))
-                        && (!scoreSites || spareMap.Value.GetValueOrDefault(c) >= checked(partyLimit * config.FoodPerPersonPerWeek));
+                        && (!config.SharedCatchmentEnabled || DemoForagingWorld.ReachesFreeSource(map!, occupiedNow, c));
                 // 第 12-2i 章【TEMP】：人們偏好回到故地重建（舊屋、舊田、舊路還在）——遺跡格的選址分數 ×TempRebuildScorePercent%。
                 long Score(DemoCellRef c) => weekSites.SettlementAt(c.Column, c.Row) is { IsRuin: true }
                     ? spareMap.Value.GetValueOrDefault(c) * DemoRuins.TempRebuildScorePercent / 100
