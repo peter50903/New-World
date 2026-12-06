@@ -288,6 +288,7 @@ public partial class Main : Control
         ["屬性"] = "#9be38a",
         ["人物"] = "#e3a6ff",
         ["地點"] = "#ffb07a",
+        ["部屬"] = "#c9b27a",
     };
 
     /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
@@ -336,6 +337,9 @@ public partial class Main : Control
         lines.Add("");
         lines.Add("【專長】");
         lines.Add(c.Feats.Count == 0 ? "（尚無）" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))));
+        lines.Add("");
+        lines.Add("【部屬】");
+        lines.Add(c.Followers.Count == 0 ? "（尚無）" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))));
         lines.Add("");
         lines.Add("【道具】");
         if (c.Items.Count == 0)

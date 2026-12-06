@@ -334,6 +334,9 @@ public sealed class LifeSession
         AdvanceDays(PeriodDays);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
         income += SocialRank.Stipend(Character.Rank);
+        // 態-16【TEMP】：奴隸商人手上的奴隸存貨，每 5 個每半年多賺 1 金幣。
+        if (Character.Rank == "奴隸商人")
+            income += Math.Max(0, Character.Counters.GetValueOrDefault("奴隸存貨")) / 5;
         var cost = SocialRank.LivingCost(Character.Rank);
         Character.Gold += income;
         result.Add($"這半年你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
@@ -490,6 +493,17 @@ public sealed class LifeSession
             case "計數":
                 c.Counters[effect.Target] = c.Counters.GetValueOrDefault(effect.Target) + effect.Amount;
                 break;
+            case "部屬":
+                if (!c.Followers.Contains(effect.Target))
+                {
+                    c.Followers.Add(effect.Target);
+                    result.Add($"{LifeText.Mark("部屬", effect.Target)}成了你的部屬。");
+                }
+                break;
+            case "失去部屬":
+                if (c.Followers.Remove(effect.Target))
+                    result.Add($"{LifeText.Mark("部屬", effect.Target)}離開了你。");
+                break;
             case "失去道具":
                 if (c.Items.Remove(effect.Target))
                     result.Add($"失去了{LifeText.Mark("道具", effect.Target)}。");
@@ -584,6 +598,8 @@ public sealed class LifeSession
             "專長" => c.Feats.Contains(condition.Value),
             "無專長" => !c.Feats.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
+            "部屬" => c.Followers.Contains(condition.Value),
+            "無部屬" => !c.Followers.Contains(condition.Value),
             "熟練" => c.Proficiencies.Contains(condition.Value),
             "專精" => c.Expertise.Contains(condition.Value),
             "世界" => _worldFlags.Contains(condition.Value),
@@ -634,6 +650,7 @@ public sealed class LifeSession
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
             $"專長：{(c.Feats.Count == 0 ? "無" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))))}",
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
+            $"部屬：{(c.Followers.Count == 0 ? "無" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))))}",
             "",
             "── 生平 ──",
         };

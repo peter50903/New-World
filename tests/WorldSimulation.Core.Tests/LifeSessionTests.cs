@@ -194,6 +194,11 @@ public sealed class LifeSessionTests
         c.Items.Add("火精暖石");
         Assert.Equal(4, c.GearBonus("每年回復", LifeCatalog.Default));
         Assert.Contains("每年回復 +4", LifeCatalog.Default.Describe("道具", "火精暖石"), StringComparison.Ordinal);
+        // 態-16：部屬的加成和道具一樣常駐。
+        c.Followers.Add("鬥士斷牙");
+        Assert.Equal(10, c.GearBonus("運動", LifeCatalog.Default));
+        Assert.Equal(new LifeEffect("部屬", "鬥士斷牙", 0), LifeEffect.Parse("部屬:鬥士斷牙", "測試"));
+        Assert.Equal(new LifeCondition("無部屬", "", "刺客無聲"), LifeCondition.Parse("無部屬:刺客無聲", "測試"));
     }
 
     [Fact]
