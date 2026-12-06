@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -48,6 +48,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 // 態-13：身分條件只接受身分或群組名稱（平民、上流）。
                 if (key == "奴隸制" && value.Split('|').FirstOrDefault(v => !Slavery.Stances.Contains(v)) is { } badStance)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
+                if (key == "種族" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badRace)
+                    throw new InvalidDataException($"{where}：條件「{text}」的種族「{badRace}」不存在，可用：{string.Join("、", RaceProfile.Names)}。");
                 if (key == "身分" && value.Split('|').FirstOrDefault(v => !SocialRank.IsRankOrGroup(v)) is { } bad)
                     throw new InvalidDataException($"{where}：條件「{text}」的身分「{bad}」不存在，可用：{string.Join("、", SocialRank.All)}、{string.Join("、", SocialRank.Groups.Keys)}。");
                 return new LifeCondition(key, op, value);
@@ -299,6 +301,9 @@ public sealed class LifeCatalog
             var texts = new[] { e["內容"] }.Concat(opts.SelectMany(o => new[] { o.Text, o.SuccessText, o.FailureText }));
             if (texts.SelectMany(RankText.KeysIn).FirstOrDefault(k => !RankText.Keys.Contains(k)) is { } missingKey)
                 throw new InvalidDataException($"{where}：文字用了「{{爵:{missingKey}}}」，但 rank_text.csv 沒有這個鍵。");
+            // 族-12：{族:鍵} 必須在 race_text.csv 裡。
+            if (texts.SelectMany(RaceText.KeysIn).FirstOrDefault(k => !RaceText.Keys.Contains(k)) is { } missingRaceKey)
+                throw new InvalidDataException($"{where}：文字用了「{{族:{missingRaceKey}}}」，但 race_text.csv 沒有這個鍵。");
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
                 LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts));
         }

@@ -102,6 +102,9 @@ public sealed record NewLifeOptions
 
     public int? SettlementId { get; init; }
 
+    /// <summary>族-10：自選的種族（中文名稱）；null＝依出生地決定。</summary>
+    public string? Race { get; init; }
+
     /// <summary>自選的名（不含姓；姓依 生-6 決定）。</summary>
     public string? GivenName { get; init; }
 
@@ -151,4 +154,10 @@ public sealed record BirthPlace(
 {
     /// <summary>態-15：當地的奴隸制（合法、受限、禁止）。</summary>
     public string Slavery { get; init; } = "受限";
+
+    /// <summary>族-6：聚落的主要種族（中文名稱）。</summary>
+    public string Race { get; init; } = "人類";
+
+    /// <summary>族-10：可以出生的各種族與機率（千分比；城鎮以上才有外族少數文化）。</summary>
+    public IReadOnlyDictionary<string, int> RaceOdds { get; init; } = new Dictionary<string, int> { ["人類"] = 1000 };
 }
