@@ -21,6 +21,25 @@ public sealed class Character
     public DemoTempSex Sex => Birth.Sex;
     public int[] Abilities { get; }
     public HashSet<string> Proficiencies { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>判-6：專精的技能（必定也在熟練裡），熟練加值算兩倍。</summary>
+    public HashSet<string> Expertise { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>判-6：技能的熟練程度加值（不熟練 0、熟練 +2、專精 +4）。</summary>
+    public int SkillTrainingBonus(string skill)
+        => !Proficiencies.Contains(skill) ? 0 : Expertise.Contains(skill) ? 2 * Rules.TempProficiencyBonus : Rules.TempProficiencyBonus;
+
+    /// <summary>判-6：事件給「熟練:技能」時提升一階；回傳提升後的名稱（熟練／專精），已到專精回傳 null。</summary>
+    public string? RaiseSkill(string skill)
+    {
+        if (Proficiencies.Add(skill))
+            return "熟練";
+        return Expertise.Add(skill) ? "專精" : null;
+    }
+
+    /// <summary>判-6：熟練技能的顯示文字，專精的加註「（專精）」。</summary>
+    public IEnumerable<string> TrainedSkillLabels(Func<string, string> mark)
+        => Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => mark(x) + (Expertise.Contains(x) ? "（專精）" : ""));
     public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
     public HashSet<string> SeenEvents { get; } = new(StringComparer.Ordinal);
 
@@ -66,11 +85,11 @@ public sealed class Character
     /// <summary>屬性值（含道具與專長的屬性加成，上限 20）。</summary>
     public int EffectiveScore(Ability a, LifeCatalog? catalog) => Math.Min(20, Score(a) + GearBonus(Rules.Name(a), catalog));
 
-    /// <summary>判-4、態-11、參-1：檢定加值＝屬性調整值（＋熟練加值）（＋道具與專長的技能加成）。檢定可以是技能或直接用屬性。</summary>
+    /// <summary>判-4、態-11、參-1：檢定加值＝屬性調整值（＋熟練加值，專精兩倍，判-6）（＋道具與專長的技能加成）。檢定可以是技能或直接用屬性。</summary>
     public int Bonus(string check, LifeCatalog? catalog = null)
     {
         if (Rules.Skill(check) is { } skill)
-            return Rules.Modifier(EffectiveScore(skill.Ability, catalog)) + (Proficiencies.Contains(skill.Name) ? Rules.TempProficiencyBonus : 0)
+            return Rules.Modifier(EffectiveScore(skill.Ability, catalog)) + SkillTrainingBonus(skill.Name)
                 + GearBonus(skill.Name, catalog);
         if (Rules.ParseAbility(check) is { } ability)
             return Rules.Modifier(EffectiveScore(ability, catalog));

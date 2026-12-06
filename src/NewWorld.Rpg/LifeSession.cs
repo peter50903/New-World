@@ -432,8 +432,8 @@ public sealed class LifeSession
                 }
                 break;
             case "熟練":
-                if (c.Proficiencies.Add(effect.Target))
-                    result.Add($"你熟練了{LifeText.Mark("技能", effect.Target)}。");
+                if (c.RaiseSkill(effect.Target) is { } level)
+                    result.Add($"你的{LifeText.Mark("技能", effect.Target)}提升到{level}。");
                 break;
             case "道具":
                 c.Items.Add(effect.Target);
@@ -545,7 +545,7 @@ public sealed class LifeSession
             $"第 {Year} 年，{c.Name}因{c.CauseOfDeath}離開人世，享年 {Age} 歲。",
             $"世人記得你是{Remembered(c)}。",
             $"遺產 {c.Gold} 金幣",
-            $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => LifeText.Mark("技能", x))))}",
+            $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
             $"專長：{(c.Feats.Count == 0 ? "無" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))))}",
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
             "",

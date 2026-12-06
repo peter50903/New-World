@@ -332,7 +332,7 @@ public partial class Main : Control
         }
         lines.Add("");
         lines.Add("【熟練技能】");
-        lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => LifeText.Mark("技能", x))));
+        lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))));
         lines.Add("");
         lines.Add("【專長】");
         lines.Add(c.Feats.Count == 0 ? "（尚無）" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))));
