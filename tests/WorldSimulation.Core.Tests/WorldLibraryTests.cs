@@ -63,4 +63,23 @@ public sealed class WorldLibraryTests
         Assert.All(snapshot.Pregnancies, p => Assert.True(p.BatchId == 0 || live.Contains(p.BatchId)));
         Assert.All(snapshot.Groups, g => Assert.True(g.BatchId == 0 || live.Contains(g.BatchId)));
     }
+
+    [Fact]
+    public void PreverifiedLoadMatchesFullLoadAndTamperingFallsBackToFullVerification()
+    {
+        // 世-13：雜湊一致走快速讀檔，結果與完整驗證相同；雜湊不符就完整驗證（竄改過的內容會被拒）。
+        var world = WorldLibrary.Generate(7, DemoMapSize.Small, 20);
+        var path = Path.Combine(Path.GetTempPath(), $"nw-fast-{Guid.NewGuid():N}.json.gz");
+        try
+        {
+            WorldLibrary.Save(world, path);
+            var entry = WorldLibrary.Describe(world, 7, DemoMapSize.Small, 20) with { Sha256 = WorldLibrary.Sha256Of(path) };
+            Assert.Equal(world.ExportTempSave(), WorldLibrary.LoadFromLibrary(path, entry).ExportTempSave());
+            Assert.Equal(world.ExportTempSave(), WorldLibrary.LoadFromLibrary(path, entry with { Sha256 = "00" }).ExportTempSave());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

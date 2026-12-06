@@ -81,9 +81,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          dotnet run --project src/WorldSimulation.ObserverCli --configuration Release -- --world-index worlds | tee /tmp/index.txt
           version=$(grep -oE 'TempSaveVersion = [0-9]+' src/WorldSimulation.Core/World/DemoObserverWorld.Save.cs | grep -oE '[0-9]+$')
           tag="world-library-v${version}"
+          # 重跑部分種子時，先拿 Release 上既有的索引來合併（新生成的同種子世界蓋過舊的）。
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern index.json --dir worlds 2>/dev/null || true
+          dotnet run --project src/WorldSimulation.ObserverCli --configuration Release -- --world-index worlds | tee /tmp/index.txt
           notes="大地圖世界庫（存檔版本 ${version}、程式 ${GITHUB_SHA::7}）。$(cat /tmp/index.txt)"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
             || gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "世界庫（存檔版本 ${version}）" --notes "$notes" --target "$GITHUB_SHA"

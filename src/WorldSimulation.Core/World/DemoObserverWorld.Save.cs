@@ -145,7 +145,16 @@ public sealed partial class DemoObserverWorld
     /// Version 2 restores directly after verification; version 1 replays from the saved seed,
     /// comparing every saved state component (schedules, RNG, ledger, new settlements) before accepting.
     /// </summary>
-    public static DemoObserverWorld ImportTempSave(string json)
+    /// <summary>
+    /// New-World 第 02-5 步（企劃書 世-13）：讀取「內容已完整驗證過」的存檔——只用於世界庫：呼叫端必須先確認檔案雜湊
+    /// 與世界庫索引記錄的一致（索引是在生成時完整讀回驗證後才寫的）。略過純驗證的步驟（週帳守恆、來源帳重算比對、
+    /// 不變量、重新匯出比對），重建狀態的步驟照做；讀出的世界與完整驗證讀出的相同。
+    /// </summary>
+    public static DemoObserverWorld ImportPreverifiedTempSave(string json) => ImportTempSave(json, preverified: true);
+
+    public static DemoObserverWorld ImportTempSave(string json) => ImportTempSave(json, preverified: false);
+
+    private static DemoObserverWorld ImportTempSave(string json, bool preverified)
     {
         if (string.IsNullOrWhiteSpace(json) || Encoding.UTF8.GetByteCount(json) > TempMaxSaveBytes)
             throw new InvalidDataException("TEMP 存檔為空白或超過大小限制。");
@@ -168,7 +177,7 @@ public sealed partial class DemoObserverWorld
             var (manifest, weekly, days, warning) = CheckHeader(root, version);
 
             // Current version restores directly (seed-determined parts re-derived, weekly state verified).
-            var world = ImportDirectSnapshot(json, root, manifest.Recipe, weekly, days);
+            var world = ImportDirectSnapshot(json, root, manifest.Recipe, weekly, days, preverified);
             world.LoadWarning = warning;
             return world;
         }

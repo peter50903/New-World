@@ -18,7 +18,11 @@ public sealed record WorldLibraryEntry(
     string Age,
     string? LargestRealm,
     int LargestRealmSettlements,
-    string FileName);
+    string FileName)
+{
+    /// <summary>世-13：存檔檔案（壓縮後）的 SHA-256，生成時完整讀回驗證後才寫入；遊戲讀檔時一致就走快速讀檔。</summary>
+    public string Sha256 { get; init; } = "";
+}
 
 /// <summary>
 /// 第 02-4 步：預製世界庫（企劃書 世-7～世-12）。世界存成 gzip 壓縮的歷史引擎存檔；讀回後與直接跑出來的世界完全相同
@@ -56,12 +60,34 @@ public static class WorldLibrary
         gzip.Write(bytes, 0, bytes.Length);
     }
 
-    public static DemoObserverWorld Load(string path)
+    /// <summary>完整驗證讀檔。</summary>
+    public static DemoObserverWorld Load(string path) => DemoObserverWorld.ImportTempSave(ReadJson(path));
+
+    /// <summary>
+    /// 世-13：從世界庫讀檔。檔案雜湊與索引記錄相同＝與生成時驗證過的內容逐位元組相同，略過重複驗證；
+    /// 不同（或索引沒有雜湊）就完整驗證。
+    /// </summary>
+    public static DemoObserverWorld LoadFromLibrary(string path, WorldLibraryEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var json = ReadJson(path);
+        return entry.Sha256.Length > 0 && string.Equals(Sha256Of(path), entry.Sha256, StringComparison.OrdinalIgnoreCase)
+            ? DemoObserverWorld.ImportPreverifiedTempSave(json)
+            : DemoObserverWorld.ImportTempSave(json);
+    }
+
+    public static string Sha256Of(string path)
+    {
+        using var file = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file)).ToLowerInvariant();
+    }
+
+    private static string ReadJson(string path)
     {
         using var file = File.OpenRead(path);
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         using var reader = new StreamReader(gzip, Encoding.UTF8);
-        return DemoObserverWorld.ImportTempSave(reader.ReadToEnd());
+        return reader.ReadToEnd();
     }
 
     /// <summary>世-8：世界簡介。</summary>
