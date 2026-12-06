@@ -37,13 +37,14 @@ public static class PlayCommand
             output.WriteLine();
             output.WriteLine($"【{prompt.Title}】");
             foreach (var line in prompt.Lines)
-                output.WriteLine(line);
+                output.WriteLine(LifeText.Plain(line));
             if (prompt.Choices.Count == 0)
                 break;
             for (var i = 0; i < prompt.Choices.Count; i++)
             {
                 var c = prompt.Choices[i];
-                output.WriteLine(c.Check is null ? $"  {i + 1}. {c.Text}" : $"  {i + 1}. {c.Text}　〔{c.Check}，成功率 {c.Chance:P0}〕");
+                var text = LifeText.Plain(c.Text);
+                output.WriteLine(c.Check is null ? $"  {i + 1}. {text}" : $"  {i + 1}. {text}　〔{LifeText.Plain(c.Check)}，成功率 {c.Chance:P0}〕");
             }
             if (session.ChoicesMade >= max)
             {
@@ -71,7 +72,7 @@ public static class PlayCommand
             }
             output.WriteLine($"→ 選擇 {choice + 1}");
             foreach (var line in session.Choose(choice))
-                output.WriteLine(line);
+                output.WriteLine(LifeText.Plain(line));
         }
         output.WriteLine();
         output.WriteLine($"（共 {session.ChoicesMade} 個選擇）");

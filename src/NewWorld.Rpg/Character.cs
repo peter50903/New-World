@@ -24,6 +24,9 @@ public sealed class Character
     public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
     public HashSet<string> SeenEvents { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>態-11：持有的道具。</summary>
+    public List<string> Items { get; } = new();
+
     /// <summary>態-2：健康 0～上限。</summary>
     public int Health { get; set; } = 100;
     public int MaxHealth { get; set; } = 100;
@@ -44,11 +47,14 @@ public sealed class Character
 
     public int Score(Ability a) => Abilities[(int)a];
 
-    /// <summary>判-4：檢定加值＝屬性調整值（＋熟練加值）。檢定可以是技能或直接用屬性。</summary>
-    public int Bonus(string check)
+    /// <summary>判-4、態-11：檢定加值＝屬性調整值（＋熟練加值）（＋持有道具的技能加成）。檢定可以是技能或直接用屬性。</summary>
+    public int Bonus(string check, LifeCatalog? catalog = null)
     {
         if (Rules.Skill(check) is { } skill)
-            return Rules.Modifier(Score(skill.Ability)) + (Proficiencies.Contains(skill.Name) ? Rules.TempProficiencyBonus : 0);
+        {
+            var items = catalog is null ? 0 : Items.Distinct().Sum(i => catalog.Glossary.TryGetValue(("道具", i), out var g) ? g.Bonuses.GetValueOrDefault(skill.Name) : 0);
+            return Rules.Modifier(Score(skill.Ability)) + (Proficiencies.Contains(skill.Name) ? Rules.TempProficiencyBonus : 0) + items;
+        }
         if (Rules.ParseAbility(check) is { } ability)
             return Rules.Modifier(Score(ability));
         throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));

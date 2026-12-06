@@ -84,4 +84,37 @@ public sealed class LifeSessionTests
         Assert.Equal(plain.Character.Biography, ahead.Character.Biography);
         Assert.Equal(plainLog, aheadLog);
     }
+
+    [Fact]
+    public void MarkedTermsParseAndEveryItemHasADescription()
+    {
+        // 介-8：[[類別:名稱]] 標註；命令列只留名稱；道具、技能、屬性都有說明。
+        var segs = LifeText.Parse("你拿到了[[道具:精鋼長劍]]，練了[[技能:運動]]。");
+        Assert.Equal(new[] { null, "道具", null, "技能", null }, segs.Select(x => x.Category).ToArray());
+        Assert.Equal("你拿到了精鋼長劍，練了運動。", LifeText.Plain("你拿到了[[道具:精鋼長劍]]，練了[[技能:運動]]。"));
+        var catalog = LifeCatalog.Default;
+        Assert.Contains("運動 +2", catalog.Describe("道具", "精鋼長劍"), StringComparison.Ordinal);
+        Assert.NotNull(catalog.Describe("技能", "說服"));
+        Assert.NotNull(catalog.Describe("屬性", "魅力"));
+        Assert.True(catalog.Events.Count >= 90);
+        // 態-10：有些事件只在前面的選擇之後才會出現。
+        Assert.True(catalog.Events.Count(e => e.Conditions.Any(c => c.Key == "標記")) >= 10);
+        // 態-6：有只給好人／壞人的選項。
+        Assert.Contains(catalog.Events.SelectMany(e => e.Options), o => o.Conditions.Any(c => c.Key == "善惡" && c.Op == "<="));
+    }
+
+    [Fact]
+    public void ItemsAddTheirSkillBonusToChecks()
+    {
+        // 態-11：持有道具時，檢定自動加上道具的技能加成。
+        var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
+            new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
+        var c = new Character(birth, new[] { 14, 10, 10, 10, 10, 10 }, 0);
+        var catalog = LifeCatalog.Default;
+        Assert.Equal(2, c.Bonus("運動", catalog));
+        c.Items.Add("精鋼長劍");
+        Assert.Equal(4, c.Bonus("運動", catalog));
+        c.Proficiencies.Add("運動");
+        Assert.Equal(6, c.Bonus("運動", catalog));
+    }
 }

@@ -22,6 +22,7 @@ public partial class Main : Control
     private VBoxContainer _root = null!;
     private Label _status = null!;
     private RichTextLabel _log = null!;
+    private RichTextLabel _sheet = null!;
     private VBoxContainer _choices = null!;
     private LifeSession? _session;
     private Task? _prepare;
@@ -173,18 +174,30 @@ public partial class Main : Control
     {
         Clear();
         _session = LifeSession.Start(life, options);
+        // 介-4、介-9：左邊故事與選項，右邊常駐角色欄（能力值、熟練技能、道具）。
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation", 16);
+        _root.AddChild(columns);
+        var main = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        main.AddThemeConstantOverride("separation", 10);
+        columns.AddChild(main);
         _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _root.AddChild(_status);
+        main.AddChild(_status);
         _log = new RichTextLabel
         {
             ScrollFollowing = true,
+            BbcodeEnabled = true,
             SelectionEnabled = true,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        _root.AddChild(_log);
+        main.AddChild(_log);
         _choices = new VBoxContainer();
         _choices.AddThemeConstantOverride("separation", 6);
-        _root.AddChild(_choices);
+        main.AddChild(_choices);
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(300, 0) };
+        columns.AddChild(panel);
+        _sheet = new RichTextLabel { BbcodeEnabled = true, SizeFlagsVertical = SizeFlags.ExpandFill, FitContent = false };
+        panel.AddChild(_sheet);
         ShowPrompt();
     }
 
@@ -192,13 +205,16 @@ public partial class Main : Control
     {
         var session = _session!;
         var c = session.Character;
-        _status.Text = $"{c.Name}｜{session.Age} 歲｜健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}｜本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}";
+        // 介-4、態-9：善惡與名聲是隱藏的道德指標，不顯示。
+        _status.Text = $"{c.Name}｜{session.Age} 歲｜健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}"
+            + (c.Items.Count == 0 ? "" : $"｜道具 {c.Items.Distinct().Count()} 件");
+        RefreshSheet();
         var prompt = session.Prompt;
         _log.PushColor(new Color(0.95f, 0.8f, 0.45f));
         _log.AddText($"\n【{prompt.Title}】\n");
         _log.Pop();
         foreach (var line in prompt.Lines)
-            _log.AddText(line + "\n");
+            _log.AppendText(Rich(line) + "\n");
 
         foreach (var child in _choices.GetChildren())
             child.QueueFree();
@@ -213,11 +229,13 @@ public partial class Main : Control
         {
             var choice = prompt.Choices[i];
             var index = i;
+            var text = LifeText.Plain(choice.Text);
             var button = new Button
             {
-                Text = choice.Check is null ? $"{i + 1}. {choice.Text}" : $"{i + 1}. {choice.Text}　〔{choice.Check}，成功率 {choice.Chance:P0}〕",
+                Text = choice.Check is null ? $"{i + 1}. {text}" : $"{i + 1}. {text}　〔{LifeText.Plain(choice.Check)}，成功率 {choice.Chance:P0}〕",
                 Alignment = HorizontalAlignment.Left,
                 CustomMinimumSize = new Vector2(0, 40),
+                TooltipText = Tooltip(choice.Text + (choice.Check ?? "")),
             };
             button.Pressed += () => _ = Choose(index);
             _choices.AddChild(button);
@@ -248,16 +266,82 @@ public partial class Main : Control
             var chosen = session.Prompt.Choices[index].Text;
             var result = await Task.Run(() => session.Choose(index));
             _log.PushColor(new Color(0.6f, 0.8f, 1f));
-            _log.AddText($"→ {chosen}\n");
+            _log.AddText($"→ {LifeText.Plain(chosen)}\n");
             _log.Pop();
             foreach (var line in result)
-                _log.AddText(line + "\n");
+                _log.AppendText(Rich(line) + "\n");
             ShowPrompt();
         }
         finally
         {
             _busy = false;
         }
+    }
+
+    // ── 介-8：重要詞上色與說明 ──
+
+    private static readonly Dictionary<string, string> CategoryColors = new()
+    {
+        ["道具"] = "#f2c35b",
+        ["技能"] = "#7ec8ff",
+        ["屬性"] = "#9be38a",
+        ["人物"] = "#e3a6ff",
+        ["地點"] = "#ffb07a",
+    };
+
+    /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
+    private static string Rich(string line)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var seg in LifeText.Parse(line))
+        {
+            var text = seg.Text.Replace("[", "[lb]");
+            if (seg.Category is null)
+            {
+                sb.Append(text);
+                continue;
+            }
+            var hint = Describe(seg.Category, seg.Text).Replace("[", "(").Replace("]", ")").Replace("\"", "'");
+            sb.Append($"[hint=\"{hint}\"][color={CategoryColors[seg.Category]}]{text}[/color][/hint]");
+        }
+        return sb.ToString();
+    }
+
+    private static string Describe(string category, string name)
+        => LifeCatalog.Default.Describe(category, name) ?? category switch
+        {
+            "人物" => $"人物：{name}",
+            "地點" => $"地點：{name}",
+            _ => $"{category}：{name}",
+        };
+
+    /// <summary>按鈕不能上色，標註的詞說明放在按鈕的提示框。</summary>
+    private static string Tooltip(string text)
+        => string.Join("\n\n", LifeText.Terms(text).Distinct().Select(t => $"【{t.Name}】{Describe(t.Category, t.Name)}"));
+
+    /// <summary>介-9：常駐角色欄。</summary>
+    private void RefreshSheet()
+    {
+        var c = _session!.Character;
+        var lines = new List<string> { "【能力值】" };
+        foreach (var a in Enum.GetValues<Ability>())
+            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{c.Score(a),2}（{Rules.Modifier(c.Score(a)):+0;-0;+0}）");
+        lines.Add("");
+        lines.Add("【熟練技能】");
+        lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => LifeText.Mark("技能", x))));
+        lines.Add("");
+        lines.Add("【道具】");
+        if (c.Items.Count == 0)
+            lines.Add("（尚無）");
+        foreach (var item in c.Items.Distinct())
+        {
+            var bonus = LifeCatalog.Default.Glossary.TryGetValue(("道具", item), out var g) && g.Bonuses.Count > 0
+                ? "　" + string.Join("、", g.Bonuses.Select(b => $"{b.Key}{b.Value:+0;-0}"))
+                : "";
+            lines.Add($"{LifeText.Mark("道具", item)}{bonus}");
+        }
+        _sheet.Clear();
+        _sheet.AppendText(string.Join("\n", lines.Select(Rich)));
     }
 
     private void Clear()
