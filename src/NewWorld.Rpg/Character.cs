@@ -52,6 +52,9 @@ public sealed class Character
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
     public Dictionary<string, int> Counters { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>態-12：目前身分，出生時等於出身，之後會隨人生改變。</summary>
+    public string Rank { get; set; } = "";
+
     /// <summary>態-2：健康 0～上限。</summary>
     public int Health { get; set; } = 100;
     public int MaxHealth { get; set; } = 100;

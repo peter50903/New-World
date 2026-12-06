@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -44,7 +44,12 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 return new LifeCondition(key, op, value);
             }
             if (TextKeys.Contains(key) && op is "=" or "!=")
+            {
+                // 態-13：身分條件只接受身分或群組名稱（平民、上流）。
+                if (key == "身分" && value.Split('|').FirstOrDefault(v => !SocialRank.IsRankOrGroup(v)) is { } bad)
+                    throw new InvalidDataException($"{where}：條件「{text}」的身分「{bad}」不存在，可用：{string.Join("、", SocialRank.All)}、{string.Join("、", SocialRank.Groups.Keys)}。");
                 return new LifeCondition(key, op, value);
+            }
             throw new InvalidDataException($"{where}：不認得的條件「{text}」。");
         }
         throw new InvalidDataException($"{where}：不認得的條件「{text}」。");
@@ -70,6 +75,15 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             if (Rules.Skill(skill) is null)
                 throw new InvalidDataException($"{where}：「{text}」不是 SRD 技能。");
             return new LifeEffect("熟練", skill, 0);
+        }
+        foreach (var prefix in new[] { "身分:", "降為:" })
+        {
+            // 態-12：身分:騎士＝提升到騎士（已經更高就不變）；降為:流民＝跌落到流民（已經更低就不變）。
+            if (!text.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+            if (!SocialRank.IsRank(text[3..]))
+                throw new InvalidDataException($"{where}：「{text}」的身分不存在，可用：{string.Join("、", SocialRank.All)}。");
+            return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         foreach (var prefix in new[] { "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:" })
         {

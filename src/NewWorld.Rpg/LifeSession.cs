@@ -63,7 +63,10 @@ public sealed class LifeSession
         _random = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, life.Player.SettlementId))),
             RngStreams.Character, $"{RngNamespace}#{options.StartNumber}");
         var abilities = Enumerable.Range(0, 6).Select(_ => RollAbility()).ToArray();
-        Character = new Character(life.Player, abilities, StartingGold(life.Player.Status));
+        Character = new Character(life.Player, abilities, StartingGold(life.Player.Status))
+        {
+            Rank = BirthStatuses.Name(life.Player.Status),
+        };
         Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{BirthStatuses.Name(life.Player.Status)}出身。");
         _ruler = RulerId();
         _lastNewsWeek = World.CommittedWeeks;
@@ -308,8 +311,8 @@ public sealed class LifeSession
         var focus = _catalog.Focuses.First(f => f.Name == _focus);
         AdvanceDays(PeriodDays);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
-        income += Stipend(Character.Birth.Status);
-        var cost = LivingCost(Character.Birth.Status);
+        income += SocialRank.Stipend(Character.Rank);
+        var cost = SocialRank.LivingCost(Character.Rank);
         Character.Gold += income;
         result.Add($"這半年你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
         if (Character.Gold < cost)
@@ -468,6 +471,15 @@ public sealed class LifeSession
                 c.Abilities[a] = Math.Clamp(c.Abilities[a] + effect.Amount, 1, c.ScoreCap(_catalog));
                 result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
+            case "身分" or "降為":
+                var level = SocialRank.Level(effect.Target);
+                if (effect.Key == "身分" ? level > SocialRank.Level(c.Rank) : level < SocialRank.Level(c.Rank))
+                {
+                    c.Rank = effect.Target;
+                    c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");
+                    result.Add($"你的身分成了{effect.Target}。");
+                }
+                break;
             case "死亡":
                 Die(effect.Target);
                 break;
@@ -507,13 +519,14 @@ public sealed class LifeSession
         string? text = condition.Key switch
         {
             "出身" => BirthStatuses.Name(c.Birth.Status),
+            "身分" => c.Rank,
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,
         };
         if (text is not null)
         {
-            var match = condition.Value.Split('|').Contains(text);
+            var match = (condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|')).Contains(text);
             return condition.Op == "=" ? match : !match;
         }
         return condition.Key switch
@@ -539,7 +552,7 @@ public sealed class LifeSession
         var lines = new[]
         {
             $"第 {Year} 年，你 {Age} 歲。",
-            $"健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}",
+            $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}",
             "接下來的半年，你要把心力放在哪裡？",
         };
         return new LifePrompt("人生重心", lines, _catalog.Focuses.Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
@@ -658,22 +671,4 @@ public sealed class LifeSession
         _ => 8,
     };
 
-    /// <summary>【TEMP】時-13：每半年的生活開銷。</summary>
-    private static int LivingCost(BirthStatus status) => status switch
-    {
-        BirthStatus.Peasant or BirthStatus.Clergy => 2,
-        BirthStatus.Artisan or BirthStatus.Soldier => 3,
-        BirthStatus.Merchant => 5,
-        BirthStatus.Noble => 10,
-        BirthStatus.Royal => 15,
-        _ => 3,
-    };
-
-    /// <summary>【TEMP】時-13：貴族、王族每半年的封地收入。</summary>
-    private static int Stipend(BirthStatus status) => status switch
-    {
-        BirthStatus.Noble => 10,
-        BirthStatus.Royal => 20,
-        _ => 0,
-    };
 }
