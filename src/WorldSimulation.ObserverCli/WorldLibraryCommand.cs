@@ -101,6 +101,34 @@ public static class WorldLibraryCommand
         return 0;
     }
 
+    /// <summary>
+    /// 第 03 步（企劃書 時-10）：--advance-world 世界庫存檔 年數：讀檔後往後推進，逐年印耗時與各階段剖析
+    /// （玩家活著時世界要跟著推進，這是每個時段要等多久的依據）。
+    /// </summary>
+    public static int AdvanceProfile(IReadOnlyList<string> args, TextWriter output)
+    {
+        if (args.Count != 2 || !File.Exists(args[0]) || !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var years) || years is < 1 or > 50)
+        {
+            output.WriteLine("用法：--advance-world 世界庫存檔 年數（1～50）");
+            return 2;
+        }
+        var path = args[0];
+        var world = WorldLibrary.LoadFromLibrary(path, new WorldLibraryEntry(0, "", 0, 0, 0, 0, 0, "", null, 0, "") { Sha256 = WorldLibrary.Sha256Of(path) });
+        DemoPerf.Enabled = true;
+        DemoPerf.Reset();
+        var total = Stopwatch.StartNew();
+        for (var y = 1; y <= years; y++)
+        {
+            var clock = Stopwatch.StartNew();
+            for (var d = 0; d < DemoSettlementHistory.DaysPerYear; d++)
+                world.AdvanceOneDay();
+            output.WriteLine($"第 {NewLifeStarter.CurrentYear(world)} 年：{clock.Elapsed.TotalSeconds:0.0} 秒｜人口 {world.WorldPopulation}");
+        }
+        output.WriteLine($"推進 {years} 年共 {total.Elapsed.TotalSeconds:0.0} 秒");
+        output.WriteLine($"剖析：{DemoPerf.Describe()}");
+        return 0;
+    }
+
     /// <summary>--index 資料夾：把各世界的 meta 合成 index.json。</summary>
     public static int Index(IReadOnlyList<string> args, TextWriter output)
     {
