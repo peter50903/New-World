@@ -164,4 +164,18 @@ public sealed class LifeSessionTests
         Assert.Contains("不存在的寶劍", badItem.Message, StringComparison.Ordinal);
         Assert.Contains("國度開戰", LifeSession.WorldFlags);
     }
+
+    [Fact]
+    public void Style_check_flags_wuxia_and_chinese_words()
+    {
+        // 參-7：中世紀魔法奇幻，草稿不可出現中式、武俠用詞。
+        const string head = "編號,階段,重心,權重,只發生一次,條件,標題,內容\n";
+        var bad = EventStyle.Problems(new[] { ("events_t.csv", head + "T_009,成年,,10,否,,江湖郎中,客棧掌櫃說他練過內功。\n") });
+        Assert.Contains(bad, p => p.Contains("「江湖」", StringComparison.Ordinal));
+        Assert.Contains(bad, p => p.Contains("「客棧」", StringComparison.Ordinal));
+        Assert.Contains(bad, p => p.Contains("「內功」", StringComparison.Ordinal));
+        Assert.Empty(EventStyle.Problems(new[] { ("events_t.csv", head + "T_010,成年,,10,否,,旅店,旅店老闆說北方的山裡有龍。\n") }));
+        // 內建事件也要守風格；G1_ 正在逐一審核（參-8），審完後這個例外拿掉。
+        Assert.All(EventStyle.BuiltInProblems(), p => Assert.StartsWith("G1_", p, StringComparison.Ordinal));
+    }
 }
