@@ -12,6 +12,8 @@ public enum BirthStatus
     Merchant,
     Noble,
     Royal,
+    Slave,
+    SlaveTrader,
 }
 
 public static class BirthStatuses
@@ -25,6 +27,8 @@ public static class BirthStatuses
         BirthStatus.Merchant => "商人",
         BirthStatus.Noble => "貴族",
         BirthStatus.Royal => "王族",
+        BirthStatus.Slave => "奴隸",
+        BirthStatus.SlaveTrader => "奴隸商人",
         _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };
 
@@ -53,6 +57,8 @@ public static class BirthStatuses
         BirthStatus.Merchant => 8,
         BirthStatus.Noble => 8,
         BirthStatus.Royal => 4,
+        BirthStatus.Slave => 5,
+        BirthStatus.SlaveTrader => 2,
         _ => 0,
     };
 
@@ -60,7 +66,7 @@ public static class BirthStatuses
     public static DemoSettlementTier MinimumTier(BirthStatus status) => status switch
     {
         BirthStatus.Peasant => DemoSettlementTier.Camp,
-        BirthStatus.Merchant => DemoSettlementTier.Town,
+        BirthStatus.Merchant or BirthStatus.SlaveTrader => DemoSettlementTier.Town,
         BirthStatus.Noble or BirthStatus.Royal => DemoSettlementTier.Camp,
         _ => DemoSettlementTier.Village,
     };
@@ -141,4 +147,8 @@ public sealed record BirthPlace(
     long Population,
     DemoRepresentative? Leader,
     int LeaderAge,
-    bool RealmHead);
+    bool RealmHead)
+{
+    /// <summary>態-15：當地的奴隸制（合法、受限、禁止）。</summary>
+    public string Slavery { get; init; } = "受限";
+}

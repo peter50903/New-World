@@ -12,7 +12,8 @@ public sealed class LifeSessionTests
     {
         var catalog = LifeCatalog.Default;
         Assert.True(catalog.Events.Count >= 30);
-        Assert.Equal(8, catalog.Focuses.Count);
+        Assert.Equal(8, catalog.Focuses.Count(f => f.Ranks.Length == 0));   // 自由人 8 種；態-15：奴隸另有 5 種
+        Assert.Equal(5, catalog.Focuses.Count(f => f.Ranks == "奴隸"));
         foreach (var focus in catalog.Focuses)
             Assert.True(catalog.Events.Count(e => e.Focus == focus.Name) >= 2, focus.Name);
         Assert.All(new[] { "幼年", "少年" }, stage => Assert.True(catalog.Events.Count(e => e.Stage == stage) >= 4));
@@ -172,6 +173,14 @@ public sealed class LifeSessionTests
         Assert.Equal("王族", SocialRank.Promote("王族", 2));
         Assert.Equal(new LifeEffect("晉爵", "", 1), LifeEffect.Parse("晉爵+1", "測試"));
         Assert.Equal("鄰近貴族家的繼承人", RankText.Fill("{爵:聯姻對象}", "騎士"));
+        // 態-15：奴隸最低、奴隸商人屬於平民；奴隸制條件；奴隸的人生重心。
+        Assert.Equal(0, SocialRank.Level("奴隸"));
+        Assert.Contains("奴隸商人", SocialRank.Expand("平民"));
+        Assert.DoesNotContain("奴隸", SocialRank.Expand("平民"));
+        Assert.Equal(new LifeCondition("奴隸制", "=", "合法|受限"), LifeCondition.Parse("奴隸制=合法|受限", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("奴隸制=也許", "測試"));
+        Assert.Contains(LifeCatalog.Default.Focuses, f => f.Name == "策劃逃跑" && f.Ranks == "奴隸");
+        Assert.Equal("奴隸", BirthStatuses.Name(BirthStatus.Slave));
         Assert.Equal("鄰領伯爵家的繼承人", RankText.Fill("{爵:聯姻對象}", "伯爵"));
     }
 
@@ -186,6 +195,11 @@ public sealed class LifeSessionTests
         c.Items.Add("火精暖石");
         Assert.Equal(4, c.GearBonus("每年回復", LifeCatalog.Default));
         Assert.Contains("每年回復 +4", LifeCatalog.Default.Describe("道具", "火精暖石"), StringComparison.Ordinal);
+        // 態-16：部屬的加成和道具一樣常駐。
+        c.Followers.Add("鬥士斷牙");
+        Assert.Equal(10, c.GearBonus("運動", LifeCatalog.Default));
+        Assert.Equal(new LifeEffect("部屬", "鬥士斷牙", 0), LifeEffect.Parse("部屬:鬥士斷牙", "測試"));
+        Assert.Equal(new LifeCondition("無部屬", "", "刺客無聲"), LifeCondition.Parse("無部屬:刺客無聲", "測試"));
     }
 
     [Fact]

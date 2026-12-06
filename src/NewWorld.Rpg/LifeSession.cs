@@ -130,7 +130,7 @@ public sealed class LifeSession
         if (_choosingFocus)
         {
             _choosingFocus = false;
-            _focus = _catalog.Focuses[index].Name;
+            _focus = AvailableFocuses()[index].Name;
             RunPeriod(result);
         }
         else if (_current is { } e)
@@ -334,6 +334,9 @@ public sealed class LifeSession
         AdvanceDays(PeriodDays);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
         income += SocialRank.Stipend(Character.Rank);
+        // 態-16【TEMP】：奴隸商人手上的奴隸存貨，每 5 個每半年多賺 1 金幣。
+        if (Character.Rank == "奴隸商人")
+            income += Math.Max(0, Character.Counters.GetValueOrDefault("奴隸存貨")) / 5;
         var cost = SocialRank.LivingCost(Character.Rank);
         Character.Gold += income;
         result.Add($"這半年你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
@@ -363,7 +366,7 @@ public sealed class LifeSession
 
     private void QueueEvents(string stage, int count)
     {
-        var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && (e.Focus is null || e.Focus == _focus)
+        var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(e.Id, out var seen)
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays))
@@ -490,6 +493,17 @@ public sealed class LifeSession
             case "計數":
                 c.Counters[effect.Target] = c.Counters.GetValueOrDefault(effect.Target) + effect.Amount;
                 break;
+            case "部屬":
+                if (!c.Followers.Contains(effect.Target))
+                {
+                    c.Followers.Add(effect.Target);
+                    result.Add($"{LifeText.Mark("部屬", effect.Target)}成了你的部屬。");
+                }
+                break;
+            case "失去部屬":
+                if (c.Followers.Remove(effect.Target))
+                    result.Add($"{LifeText.Mark("部屬", effect.Target)}離開了你。");
+                break;
             case "失去道具":
                 if (c.Items.Remove(effect.Target))
                     result.Add($"失去了{LifeText.Mark("道具", effect.Target)}。");
@@ -566,6 +580,7 @@ public sealed class LifeSession
         {
             "出身" => BirthStatuses.Name(c.Birth.Status),
             "身分" => c.Rank,
+            "奴隸制" => Slavery.StanceAt(World, c.Birth.SettlementId),
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,
@@ -583,6 +598,8 @@ public sealed class LifeSession
             "專長" => c.Feats.Contains(condition.Value),
             "無專長" => !c.Feats.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
+            "部屬" => c.Followers.Contains(condition.Value),
+            "無部屬" => !c.Followers.Contains(condition.Value),
             "熟練" => c.Proficiencies.Contains(condition.Value),
             "專精" => c.Expertise.Contains(condition.Value),
             "世界" => _worldFlags.Contains(condition.Value),
@@ -601,7 +618,25 @@ public sealed class LifeSession
             $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}",
             "接下來的半年，你要把心力放在哪裡？",
         };
-        return new LifePrompt("人生重心", lines, _catalog.Focuses.Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
+        return new LifePrompt("人生重心", lines, AvailableFocuses().Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
+    }
+
+    /// <summary>態-15：可選的人生重心——沒寫適用身分的給自由人；奴隸只能選寫了「奴隸」的。</summary>
+    private IReadOnlyList<LifeFocus> AvailableFocuses()
+        => _catalog.Focuses.Where(f => f.Ranks.Length == 0 ? Character.Rank != SocialRank.Slave : SocialRank.Expand(f.Ranks).Contains(Character.Rank)).ToList();
+
+    /// <summary>
+    /// 態-15：奴隸在少年以後，只會遇到明寫適用於奴隸的事件（身分條件含奴隸、或重心是奴隸的重心）與世界事件；童年事件照常。
+    /// </summary>
+    private bool SlaveMaySee(LifeEvent e, string stage)
+    {
+        if (Character.Rank != SocialRank.Slave || (stage is "幼年" or "少年" && e.Stage != "少年起"))
+            return true;
+        if (e.Conditions.Any(c => c.Key == "世界"))
+            return true;
+        if (e.Focus is { } f && _catalog.Focuses.FirstOrDefault(x => x.Name == f) is { Ranks.Length: > 0 })
+            return true;
+        return e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).Contains(SocialRank.Slave));
     }
 
     private LifePrompt DeathPrompt()
@@ -615,6 +650,7 @@ public sealed class LifeSession
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
             $"專長：{(c.Feats.Count == 0 ? "無" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))))}",
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
+            $"部屬：{(c.Followers.Count == 0 ? "無" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))))}",
             "",
             "── 生平 ──",
         };
@@ -713,6 +749,8 @@ public sealed class LifeSession
     private static long StartingGold(BirthStatus status) => status switch
     {
         BirthStatus.Merchant => 30,
+        BirthStatus.SlaveTrader => 40,
+        BirthStatus.Slave => 0,
         BirthStatus.Noble => 100,
         BirthStatus.Royal => 300,
         BirthStatus.Artisan => 10,
