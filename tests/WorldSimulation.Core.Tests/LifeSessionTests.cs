@@ -100,7 +100,7 @@ public sealed class LifeSessionTests
         Assert.Equal(new[] { null, "道具", null, "技能", null }, segs.Select(x => x.Category).ToArray());
         Assert.Equal("你拿到了精鋼長劍，練了運動。", LifeText.Plain("你拿到了[[道具:精鋼長劍]]，練了[[技能:運動]]。"));
         var catalog = LifeCatalog.Default;
-        Assert.Contains("運動 +2", catalog.Describe("道具", "精鋼長劍"), StringComparison.Ordinal);
+        Assert.Contains("運動 +10", catalog.Describe("道具", "精鋼長劍"), StringComparison.Ordinal);
         Assert.NotNull(catalog.Describe("技能", "說服"));
         Assert.NotNull(catalog.Describe("屬性", "魅力"));
         Assert.True(catalog.Events.Count >= 130);
