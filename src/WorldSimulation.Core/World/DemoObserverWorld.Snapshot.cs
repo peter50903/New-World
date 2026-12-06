@@ -35,6 +35,7 @@ public sealed partial class DemoObserverWorld
         for (var i = 0; i < days; i++)
             candidate.AdvanceOneDayCore(settleWeekly: false);
 
+        DemoPerf.Mark("讀檔：① 種子重算");
         // ② 近期週報與較早的年帳、事件。
         var weekCount = days / 7;
         var weekBase = state.GetProperty("WeekBase").GetInt32();
@@ -61,6 +62,7 @@ public sealed partial class DemoObserverWorld
         var chronicle = state.GetProperty("Chronicle").Deserialize<Dictionary<int, DemoSettlementChronicle>>()
             ?? throw new InvalidDataException("TEMP 存檔缺少聚落小史。");
 
+        DemoPerf.Mark("讀檔：② 週報驗證");
         // 聚落：開局聚落＝種子產生的結果；之後的新聚落依序套用建立（ID 遞增、空格、非水域）。
         var settlements = ReadArray<DemoSettlement>(state, "Settlements");
         var points = ReadArray<DemoResourcePoint>(state, "ResourcePoints");
@@ -72,6 +74,7 @@ public sealed partial class DemoObserverWorld
             Reject("聚落小史指向不存在的聚落");
         foreach (var report in reports)
             CheckEvents(report, sites);
+        DemoPerf.Mark("讀檔：聚落重建");
         // 第 04 章 c 節：近期週報的來源帳對照地圖重算（來源清單、再生、份額只給可及聚落、需求與勞力上限、取水與腐敗）。
         // 存量從保留的第一週期初起逐週銜接。
         var stocks = reports.Count == 0 ? new Dictionary<int, long>()
@@ -114,6 +117,7 @@ public sealed partial class DemoObserverWorld
                     : DemoKnowledge.SourcePercent(waterKnowledge, sites, map, s, week, cultureHistory.MainHistory is null ? null : cultureHistory.TraitsAt,
                         wildlife.Hunting is null ? null : wildlife.HuntingAt, wildlife.Spells))
                     + DemoAges.SourcePercent(candidate.AgeAtWeek(week), s.Kind)); // 第 08-6c 章：霜雪時代減產；第 08-101 章：烈日時代農田減產
+        DemoPerf.Mark("讀檔：來源帳與加成");
         // C04：近期週報的配號區間逐週銜接，且每週恰好被本週新實體填滿。
         long? entityNext = reports.Count == 0 ? null : reports[0].EntityIdNextOpening;
         foreach (var report in reports)
@@ -158,6 +162,7 @@ public sealed partial class DemoObserverWorld
             Reject("途中隊伍的出發週不在近期週報內");
         CheckBatchesInTransit(batches, transit, departedWeek, sites, map, weekCount);
 
+        DemoPerf.Mark("讀檔：存量與隊伍");
         // 安裝到尚未交給呼叫端的候選世界。
         // 第 08-19c 章：世界法則（加入前的存檔沒有這一欄＝全開）。
         candidate._laws = state.TryGetProperty("Laws", out var laws) && laws.ValueKind == JsonValueKind.Object
@@ -371,6 +376,7 @@ public sealed partial class DemoObserverWorld
         candidate._people = ReadPeople(state, candidate._demography?.Representatives ?? (IReadOnlyList<DemoRepresentative>)Array.Empty<DemoRepresentative>(),
             sites, weekCount);
 
+        DemoPerf.Mark("讀檔：狀態驗證與安裝");
         // 第 04-2 章：正式史庫不另存——由較早事件與近期週報經提交時同一個轉換器重建，並逐筆驗證
         // （編號連續、時間不倒退、原因指向既有事件）。
         var cells = state.GetProperty("EarlierEventCells").Deserialize<Dictionary<long, int[]>>()
@@ -386,18 +392,22 @@ public sealed partial class DemoObserverWorld
         {
             throw new InvalidDataException($"TEMP 存檔被拒絕：正式史庫無法由事件重建（{ex.Message}）。", ex);
         }
+        DemoPerf.Mark("讀檔：正式史庫重建");
         // #88／#97：近期週報的事件與週帳雙向核對、直接原因合法（較早事件只建索引）。
         var causal = candidate.BuildCausalIndex();
         if (causal.Problems.Count > 0)
             Reject($"事件因果證據不合法（{causal.Problems[0]}；共 {causal.Problems.Count} 項）");
 
+        DemoPerf.Mark("讀檔：事件與週帳核對");
         // 第 08 章 c 節：讀檔與長測共用同一份不變量註冊表（第 04-1 章起從近期週報第一週檢查）。
         if (DemoInvariants.Check(candidate).FirstOrDefault(r => !r.Ok) is { } broken)
             Reject($"不變量 {broken.Id}（{broken.Name}）不成立：{broken.Problems[0]}");
 
+        DemoPerf.Mark("讀檔：不變量");
         // ③ 安裝後重新匯出必須與檔案完全相同（含重算的時鐘、排程、亂數與世界指紋）。
         if (!JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(candidate.ExportTempSave())))
             Reject("存檔內容與種子重算或驗證後的狀態不一致");
+        DemoPerf.Mark("讀檔：③ 重新匯出比對");
         return candidate;
     }
 

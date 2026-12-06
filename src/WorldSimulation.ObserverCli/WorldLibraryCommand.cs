@@ -75,6 +75,24 @@ public static class WorldLibraryCommand
         return 0;
     }
 
+    /// <summary>第 02-5 步：--load-world 世界庫存檔：讀一次並印出各階段耗時（讀檔加速用）。</summary>
+    public static int LoadProfile(IReadOnlyList<string> args, TextWriter output)
+    {
+        if (args.Count != 1 || !File.Exists(args[0]))
+        {
+            output.WriteLine("用法：--load-world 世界庫存檔");
+            return 2;
+        }
+        DemoPerf.Enabled = true;
+        DemoPerf.Reset();
+        DemoPerf.Begin();
+        var clock = Stopwatch.StartNew();
+        var world = WorldLibrary.Load(args[0]);
+        output.WriteLine($"讀檔 {clock.Elapsed.TotalSeconds:0.0} 秒｜第 {NewLifeStarter.CurrentYear(world)} 年｜人口 {world.WorldPopulation}");
+        output.WriteLine($"剖析：{DemoPerf.Describe()}");
+        return 0;
+    }
+
     /// <summary>--index 資料夾：把各世界的 meta 合成 index.json。</summary>
     public static int Index(IReadOnlyList<string> args, TextWriter output)
     {
