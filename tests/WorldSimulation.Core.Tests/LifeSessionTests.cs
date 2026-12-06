@@ -41,7 +41,7 @@ public sealed class LifeSessionTests
         Assert.Equal(new LifeEffect("屬性", "力量", 1), LifeEffect.Parse("屬性:力量+1", "測試"));
     }
 
-    private static (LifeSession Session, List<string> Log) PlayWholeLife(ulong start)
+    private static (LifeSession Session, List<string> Log) PlayWholeLife(ulong start, bool prepare = false)
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
         var session = LifeSession.Start(NewLifeStarter.Start(options), options);
@@ -49,6 +49,8 @@ public sealed class LifeSessionTests
         var n = 0UL;
         while (!session.Ended && session.ChoicesMade < 3000)
         {
+            if (prepare && session.CanPrepareWorld)
+                session.PrepareWorld();
             var pick = (int)((n++ * 2654435761UL + 7UL) % (ulong)session.Prompt.Choices.Count);
             log.AddRange(session.Choose(pick));
         }
@@ -71,5 +73,15 @@ public sealed class LifeSessionTests
         var (again, logAgain) = PlayWholeLife(1);
         Assert.Equal(life.Character.Biography, again.Character.Biography);
         Assert.Equal(log, logAgain);
+    }
+
+    [Fact]
+    public void PreparingTheWorldAheadGivesTheSameLife()
+    {
+        // 時-10：背景先算下一段世界，結果與當場算完全相同（人生與世界都一樣）。
+        var (plain, plainLog) = PlayWholeLife(2);
+        var (ahead, aheadLog) = PlayWholeLife(2, prepare: true);
+        Assert.Equal(plain.Character.Biography, ahead.Character.Biography);
+        Assert.Equal(plainLog, aheadLog);
     }
 }
