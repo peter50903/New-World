@@ -30,6 +30,9 @@ public sealed class LifeSession
     public const int PeriodDays = 182;
     public const int EventsPerPeriod = 2;
 
+    /// <summary>【TEMP】時-14：可重複的事件，同一個事件至少隔幾天才會再出現（4 年）。</summary>
+    public const int TempRepeatCooldownDays = 4 * 365;
+
     /// <summary>【TEMP】態-5：暗中惡行曝光成惡名的機率（百分比）。</summary>
     public const int TempExposurePercent = 30;
 
@@ -38,6 +41,7 @@ public sealed class LifeSession
     private readonly Queue<(int Age, string Stage)> _childhood = new(ChildhoodSlots);
     private readonly Queue<LifeEvent> _pending = new();
     private readonly HashSet<string> _worldFlags = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lastSeenDay = new(StringComparer.Ordinal);
     private ulong _draws;
     private int _days;
     private LifeEvent? _current;
@@ -212,7 +216,9 @@ public sealed class LifeSession
     private void QueueEvents(string stage, int count)
     {
         var candidates = _catalog.Events.Where(e => e.Stage == stage && (e.Focus is null || e.Focus == _focus)
-            && !(e.Once && Character.SeenEvents.Contains(e.Id)) && e.Conditions.All(Holds)).ToList();
+            && !(e.Once && Character.SeenEvents.Contains(e.Id))
+            && !(_lastSeenDay.TryGetValue(e.Id, out var seen) && _days - seen < TempRepeatCooldownDays && e.Conditions.All(c => c.Key != "世界"))
+            && e.Conditions.All(Holds)).ToList();
         // 世界事件優先（時-7），其餘依權重抽，不重複。
         foreach (var e in candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")))
             _pending.Enqueue(e);
@@ -229,6 +235,7 @@ public sealed class LifeSession
     private void Present(LifeEvent e)
     {
         Character.SeenEvents.Add(e.Id);
+        _lastSeenDay[e.Id] = _days;
         _current = e;
         _currentOptions = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
@@ -250,9 +257,10 @@ public sealed class LifeSession
         var text = success ? option.SuccessText : option.FailureText;
         if (text.Length > 0)
             result.Add(Format(text));
+        // 傳記先記下這件事，再套用效果（效果可能讓角色死亡，死因要記在後面）。
+        Character.Biography.Add($"{Age} 歲：{e.Title}——{Format(option.Text)}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
-        Character.Biography.Add($"{Age} 歲：{e.Title}——{Format(option.Text)}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
     }
 
     private void Apply(LifeEffect effect, List<string> result)
