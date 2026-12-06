@@ -12,8 +12,28 @@ public sealed class Character
         if (abilities.Length != 6)
             throw new ArgumentException("六屬性必須剛好六個。", nameof(abilities));
         Birth = birth;
+        Talent = (int[])abilities.Clone();
         Abilities = abilities;
         Gold = gold;
+    }
+
+    /// <summary>判-3：天賦（出生時擲出，成年時的基準）。</summary>
+    public int[] Talent { get; }
+
+    /// <summary>判-7：事件給的鍛鍊（一輩子保留）。</summary>
+    public int[] Trained { get; } = new int[6];
+
+    /// <summary>判-7：衰老累積的損失。</summary>
+    public int[] Aging { get; } = new int[6];
+
+    /// <summary>判-7：成長比例，幼年約 0.4，成年 1.0。</summary>
+    public static double Growth(int age, int adultAge) => age >= adultAge ? 1.0 : 0.3 + 0.7 * Math.Max(0, age) / adultAge;
+
+    /// <summary>判-7、判-8：依年齡重算目前屬性＝天賦×成長比例＋鍛鍊－衰老（0～位階上限）。</summary>
+    public void Recompute(int age, int adultAge, LifeCatalog? catalog)
+    {
+        for (var a = 0; a < 6; a++)
+            Abilities[a] = Math.Clamp((int)Math.Round(Talent[a] * Growth(age, adultAge)) + Trained[a] - Aging[a], 0, ScoreCap(catalog));
     }
 
     public PlayerCharacter Birth { get; }
@@ -25,7 +45,7 @@ public sealed class Character
     /// <summary>判-6：專精的技能（必定也在熟練裡），熟練加值算兩倍。</summary>
     public HashSet<string> Expertise { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>判-6：技能的熟練程度加值（不熟練 0、熟練 +2、專精 +4）。</summary>
+    /// <summary>判-6：技能等級加成（不熟練 0、熟練 +10、專精 +20）。</summary>
     public int SkillTrainingBonus(string skill)
         => !Proficiencies.Contains(skill) ? 0 : Expertise.Contains(skill) ? 2 * Rules.TempProficiencyBonus : Rules.TempProficiencyBonus;
 
@@ -75,7 +95,17 @@ public sealed class Character
 
     public int Score(Ability a) => Abilities[(int)a];
 
-    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復、屬性上限）的加成總和。</summary>
+    /// <summary>判-8：道具與專長對某個鍵的最高加成（用於「超凡」位階，不累加）。</summary>
+    public int GearMax(string key, LifeCatalog? catalog)
+    {
+        if (catalog is null)
+            return 0;
+        int Max(string category, IEnumerable<string> names)
+            => names.Select(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Max();
+        return Math.Max(Max("道具", Items), Max("專長", Feats));
+    }
+
+    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
     public int GearBonus(string key, LifeCatalog? catalog)
     {
         if (catalog is null)
@@ -85,20 +115,19 @@ public sealed class Character
         return Sum("道具", Items) + Sum("專長", Feats);
     }
 
-    /// <summary>屬性值（含道具與專長的屬性加成，上限 20）。</summary>
+    /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>
     public int EffectiveScore(Ability a, LifeCatalog? catalog) => Math.Min(ScoreCap(catalog), Score(a) + GearBonus(Rules.Name(a), catalog));
 
-    /// <summary>參-10：屬性上限，凡人 20；「屬性上限」加成（例：使徒）可以突破。</summary>
-    public int ScoreCap(LifeCatalog? catalog) => 20 + Math.Max(0, GearBonus("屬性上限", catalog));
+    /// <summary>判-8：屬性上限依位階：凡人 99、英雄 119、傳說 149、半神 無上限（「超凡+N」取最高）。</summary>
+    public int ScoreCap(LifeCatalog? catalog) => Rules.ScoreCap(GearMax("超凡", catalog));
 
-    /// <summary>判-4、態-11、參-1：檢定加值＝屬性調整值（＋熟練加值，專精兩倍，判-6）（＋道具與專長的技能加成）。檢定可以是技能或直接用屬性。</summary>
-    public int Bonus(string check, LifeCatalog? catalog = null)
+    /// <summary>判-4、判-9：檢定的目標值（未含難度修正）＝屬性＋技能等級＋道具與專長的技能加成。檢定可以是技能或直接用屬性。</summary>
+    public int Target(string check, LifeCatalog? catalog = null)
     {
         if (Rules.Skill(check) is { } skill)
-            return Rules.Modifier(EffectiveScore(skill.Ability, catalog)) + SkillTrainingBonus(skill.Name)
-                + GearBonus(skill.Name, catalog);
+            return EffectiveScore(skill.Ability, catalog) + SkillTrainingBonus(skill.Name) + GearBonus(skill.Name, catalog);
         if (Rules.ParseAbility(check) is { } ability)
-            return Rules.Modifier(EffectiveScore(ability, catalog));
+            return EffectiveScore(ability, catalog);
         throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));
     }
 }

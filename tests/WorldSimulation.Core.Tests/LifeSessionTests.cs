@@ -19,16 +19,23 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
-    public void ChanceFollowsTheD20Rule()
+    public void ChanceFollowsThePercentileRule()
     {
-        Assert.Equal(0.45, Rules.Chance(3, 15), 6);   // 需要擲 12 以上：9 面
-        Assert.Equal(1.0, Rules.Chance(0, 1), 6);
-        Assert.Equal(0.05, Rules.Chance(0, 20), 6);    // 技能檢定擲 20 不自動成功，但 20 正好達標
-        Assert.Equal(0.0, Rules.Chance(0, 25), 6);
-        Assert.Equal(1 - 0.55 * 0.55, Rules.Chance(3, 15, 1), 6);
-        Assert.Equal(0.45 * 0.45, Rules.Chance(3, 15, -1), 6);
-        Assert.Equal(-1, Rules.Modifier(9));
-        Assert.Equal(2, Rules.Modifier(15));
+        // 判-4、判-5：百分骰，目標＝屬性＋加成＋5×(11－難度)；擲 1 必成、擲 100 必敗。
+        Assert.Equal(0.55, Rules.Chance(50, 10), 6);
+        Assert.Equal(0.30, Rules.Chance(50, 15), 6);
+        Assert.Equal(0.05, Rules.Chance(50, 20), 6);
+        Assert.Equal(0.01, Rules.Chance(0, 30), 6);
+        Assert.Equal(0.99, Rules.Chance(200, 1), 6);
+        Assert.Equal(1 - 0.7 * 0.7, Rules.Chance(50, 15, 1), 6);
+        Assert.Equal(0.3 * 0.3, Rules.Chance(50, 15, -1), 6);
+        Assert.Equal(20, Rules.Talent(3));
+        Assert.Equal(80, Rules.Talent(18));
+        Assert.Equal(99, Rules.ScoreCap(0));
+        Assert.Equal(119, Rules.ScoreCap(1));
+        Assert.Equal(149, Rules.ScoreCap(2));
+        Assert.Equal(0.4, Character.Growth(3, 16), 1);
+        Assert.Equal(1.0, Character.Growth(30, 16), 6);
     }
 
     [Fact]
@@ -68,7 +75,7 @@ public sealed class LifeSessionTests
         Assert.True(life.ChoicesMade > 10);
         Assert.StartsWith("0 歲：出生於", life.Character.Biography[0], StringComparison.Ordinal);
         Assert.Contains(life.Prompt.Lines, l => l.Contains("享年", StringComparison.Ordinal));
-        Assert.All(life.Character.Abilities, a => Assert.InRange(a, 1, 20));
+        Assert.All(life.Character.Abilities, a => Assert.InRange(a, 0, 99));
 
         var (again, logAgain) = PlayWholeLife(1);
         Assert.Equal(life.Character.Biography, again.Character.Biography);
@@ -93,7 +100,7 @@ public sealed class LifeSessionTests
         Assert.Equal(new[] { null, "道具", null, "技能", null }, segs.Select(x => x.Category).ToArray());
         Assert.Equal("你拿到了精鋼長劍，練了運動。", LifeText.Plain("你拿到了[[道具:精鋼長劍]]，練了[[技能:運動]]。"));
         var catalog = LifeCatalog.Default;
-        Assert.Contains("運動 +2", catalog.Describe("道具", "精鋼長劍"), StringComparison.Ordinal);
+        Assert.Contains("運動 +10", catalog.Describe("道具", "精鋼長劍"), StringComparison.Ordinal);
         Assert.NotNull(catalog.Describe("技能", "說服"));
         Assert.NotNull(catalog.Describe("屬性", "魅力"));
         Assert.True(catalog.Events.Count >= 130);
@@ -109,13 +116,13 @@ public sealed class LifeSessionTests
         // 態-11：持有道具時，檢定自動加上道具的技能加成。
         var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
             new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
-        var c = new Character(birth, new[] { 14, 10, 10, 10, 10, 10 }, 0);
+        var c = new Character(birth, new[] { 60, 50, 50, 50, 50, 50 }, 0);
         var catalog = LifeCatalog.Default;
-        Assert.Equal(2, c.Bonus("運動", catalog));
+        Assert.Equal(60, c.Target("運動", catalog));
         c.Items.Add("精鋼長劍");
-        Assert.Equal(4, c.Bonus("運動", catalog));
+        Assert.Equal(70, c.Target("運動", catalog));
         c.Proficiencies.Add("運動");
-        Assert.Equal(6, c.Bonus("運動", catalog));
+        Assert.Equal(80, c.Target("運動", catalog));
     }
 
     [Fact]
@@ -132,10 +139,13 @@ public sealed class LifeSessionTests
         Assert.False(LifeCatalog.StageCovers("成年", "少年"));
         var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
             new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
-        var c = new Character(birth, new[] { 20, 10, 10, 10, 10, 10 }, 0);
+        var c = new Character(birth, new[] { 95, 50, 50, 50, 50, 50 }, 0);
         c.Items.Add("食人魔力量護手");
-        Assert.Equal(20, c.ScoreCap(LifeCatalog.Default));
-        Assert.Equal(20, c.EffectiveScore(Ability.Strength, LifeCatalog.Default));
+        Assert.Equal(99, c.ScoreCap(LifeCatalog.Default));
+        Assert.Equal(99, c.EffectiveScore(Ability.Strength, LifeCatalog.Default));
+        c.Feats.Add("神之騎士");   // 判-8：超凡+1＝英雄位階，上限 119
+        Assert.Equal(119, c.ScoreCap(LifeCatalog.Default));
+        Assert.Equal(115, c.EffectiveScore(Ability.Strength, LifeCatalog.Default));
     }
 
     [Fact]
@@ -170,15 +180,15 @@ public sealed class LifeSessionTests
     [Fact]
     public void SkillsRaiseFromProficientToExpert()
     {
-        // 判-6：「熟練:技能」第一次提升到熟練（+2），第二次提升到專精（+4），之後不再提升。
+        // 判-6：「熟練:技能」第一次提升到熟練（+10），第二次提升到專精（+20），之後不再提升。
         var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
             new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
-        var c = new Character(birth, new[] { 10, 10, 10, 10, 10, 10 }, 0);
-        Assert.Equal(0, c.Bonus("察覺"));
+        var c = new Character(birth, new[] { 50, 50, 50, 50, 50, 50 }, 0);
+        Assert.Equal(50, c.Target("察覺"));
         Assert.Equal("熟練", c.RaiseSkill("察覺"));
-        Assert.Equal(2, c.Bonus("察覺"));
+        Assert.Equal(60, c.Target("察覺"));
         Assert.Equal("專精", c.RaiseSkill("察覺"));
-        Assert.Equal(4, c.Bonus("察覺"));
+        Assert.Equal(70, c.Target("察覺"));
         Assert.Null(c.RaiseSkill("察覺"));
         Assert.Equal(new[] { "察覺（專精）" }, c.TrainedSkillLabels(x => x));
     }
@@ -194,13 +204,13 @@ public sealed class LifeSessionTests
 
         var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
             new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
-        var c = new Character(birth, new[] { 10, 10, 10, 10, 10, 10 }, 0);
+        var c = new Character(birth, new[] { 50, 50, 50, 50, 50, 50 }, 0);
         var catalog = LifeCatalog.Default;
         c.Items.Add("食人魔力量護手");
-        Assert.Equal(14, c.EffectiveScore(Ability.Strength, catalog));
-        Assert.Equal(2, c.Bonus("運動", catalog));
+        Assert.Equal(70, c.EffectiveScore(Ability.Strength, catalog));
+        Assert.Equal(70, c.Target("運動", catalog));
         c.Feats.Add("擒抱者");
-        Assert.Equal(4, c.Bonus("運動", catalog));
+        Assert.Equal(80, c.Target("運動", catalog));
         c.Items.Add("強健護符");
         Assert.Equal(10, c.GearBonus("健康上限", catalog));
         Assert.NotEmpty(catalog.Glossary[("道具", "治療藥水")].Consume);
