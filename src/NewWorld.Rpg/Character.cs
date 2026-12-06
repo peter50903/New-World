@@ -72,7 +72,7 @@ public sealed class Character
 
     public int Score(Ability a) => Abilities[(int)a];
 
-    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
+    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復、屬性上限）的加成總和。</summary>
     public int GearBonus(string key, LifeCatalog? catalog)
     {
         if (catalog is null)
@@ -83,7 +83,10 @@ public sealed class Character
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，上限 20）。</summary>
-    public int EffectiveScore(Ability a, LifeCatalog? catalog) => Math.Min(20, Score(a) + GearBonus(Rules.Name(a), catalog));
+    public int EffectiveScore(Ability a, LifeCatalog? catalog) => Math.Min(ScoreCap(catalog), Score(a) + GearBonus(Rules.Name(a), catalog));
+
+    /// <summary>參-10：屬性上限，凡人 20；「屬性上限」加成（例：使徒）可以突破。</summary>
+    public int ScoreCap(LifeCatalog? catalog) => 20 + Math.Max(0, GearBonus("屬性上限", catalog));
 
     /// <summary>判-4、態-11、參-1：檢定加值＝屬性調整值（＋熟練加值，專精兩倍，判-6）（＋道具與專長的技能加成）。檢定可以是技能或直接用屬性。</summary>
     public int Bonus(string check, LifeCatalog? catalog = null)

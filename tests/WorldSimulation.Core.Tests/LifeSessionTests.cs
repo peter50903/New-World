@@ -119,6 +119,26 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
+    public void AbilityConditionsAndYouthStage()
+    {
+        // 參-10：能力條件（屬性、熟練、專精）；「少年起」在少年與成年都會出現；屬性上限加成。
+        Assert.Equal(new LifeCondition("力量", ">=", "14"), LifeCondition.Parse("力量>=14", "測試"));
+        Assert.Equal(new LifeCondition("熟練", "", "運動"), LifeCondition.Parse("熟練:運動", "測試"));
+        Assert.Equal(new LifeCondition("專精", "", "宗教"), LifeCondition.Parse("專精:宗教", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("熟練:飛行", "測試"));
+        Assert.True(LifeCatalog.StageCovers("少年起", "少年"));
+        Assert.True(LifeCatalog.StageCovers("少年起", "成年"));
+        Assert.False(LifeCatalog.StageCovers("少年起", "幼年"));
+        Assert.False(LifeCatalog.StageCovers("成年", "少年"));
+        var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
+            new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
+        var c = new Character(birth, new[] { 20, 10, 10, 10, 10, 10 }, 0);
+        c.Items.Add("食人魔力量護手");
+        Assert.Equal(20, c.ScoreCap(LifeCatalog.Default));
+        Assert.Equal(20, c.EffectiveScore(Ability.Strength, LifeCatalog.Default));
+    }
+
+    [Fact]
     public void RegenItemsHealSlowly()
     {
         // 參-9：「每年回復」加成；火精暖石每年回復 4 點健康。

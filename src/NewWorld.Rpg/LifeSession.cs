@@ -338,7 +338,7 @@ public sealed class LifeSession
 
     private void QueueEvents(string stage, int count)
     {
-        var candidates = _catalog.Events.Where(e => e.Stage == stage && (e.Focus is null || e.Focus == _focus)
+        var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(e.Id, out var seen)
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays))
@@ -465,7 +465,7 @@ public sealed class LifeSession
                 break;
             case "屬性":
                 var a = (int)Rules.ParseAbility(effect.Target)!.Value;
-                c.Abilities[a] = Math.Clamp(c.Abilities[a] + effect.Amount, 1, 20);
+                c.Abilities[a] = Math.Clamp(c.Abilities[a] + effect.Amount, 1, c.ScoreCap(_catalog));
                 result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
             case "死亡":
@@ -486,6 +486,8 @@ public sealed class LifeSession
             "善名" => c.GoodFame,
             "惡名" => c.BadFame,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
+            // 參-10：能力條件，用含道具與專長加成的屬性值。
+            _ when Rules.ParseAbility(condition.Key) is { } ability => c.EffectiveScore(ability, _catalog),
             _ => null,
         };
         if (number is { } n)
@@ -522,6 +524,8 @@ public sealed class LifeSession
             "專長" => c.Feats.Contains(condition.Value),
             "無專長" => !c.Feats.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
+            "熟練" => c.Proficiencies.Contains(condition.Value),
+            "專精" => c.Expertise.Contains(condition.Value),
             "世界" => _worldFlags.Contains(condition.Value),
             _ => false,
         };
