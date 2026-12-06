@@ -76,6 +76,31 @@ public static class WorldLibraryCommand
         return 0;
     }
 
+    /// <summary>第 02-5 步：--load-world 世界庫存檔：讀一次並印出各階段耗時（讀檔加速用）。</summary>
+    public static int LoadProfile(IReadOnlyList<string> args, TextWriter output)
+    {
+        if (args.Count != 1 || !File.Exists(args[0]))
+        {
+            output.WriteLine("用法：--load-world 世界庫存檔");
+            return 2;
+        }
+        DemoPerf.Enabled = true;
+        DemoPerf.Reset();
+        DemoPerf.Begin();
+        var clock = Stopwatch.StartNew();
+        var world = WorldLibrary.Load(args[0]);
+        output.WriteLine($"完整驗證讀檔 {clock.Elapsed.TotalSeconds:0.0} 秒｜第 {NewLifeStarter.CurrentYear(world)} 年｜人口 {world.WorldPopulation}");
+        output.WriteLine($"剖析：{DemoPerf.Describe()}");
+        DemoPerf.Reset();
+        DemoPerf.Begin();
+        clock.Restart();
+        var entry = new WorldLibraryEntry(0, "", 0, 0, 0, 0, 0, "", null, 0, "") { Sha256 = WorldLibrary.Sha256Of(args[0]) };
+        var fast = WorldLibrary.LoadFromLibrary(args[0], entry);
+        output.WriteLine($"世界庫快速讀檔 {clock.Elapsed.TotalSeconds:0.0} 秒｜與完整驗證結果相同：{fast.ExportTempSave() == world.ExportTempSave()}");
+        output.WriteLine($"剖析：{DemoPerf.Describe()}");
+        return 0;
+    }
+
     /// <summary>--index 資料夾：把各世界的 meta 合成 index.json。</summary>
     public static int Index(IReadOnlyList<string> args, TextWriter output)
     {
