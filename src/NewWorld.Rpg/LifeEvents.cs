@@ -6,7 +6,7 @@ namespace NewWorld.Rpg;
 public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
-    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名" };
+    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
     private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)

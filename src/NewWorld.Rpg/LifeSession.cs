@@ -541,6 +541,8 @@ public sealed class LifeSession
             "善惡" => c.Morality,
             "善名" => c.GoodFame,
             "惡名" => c.BadFame,
+            // 判-8：目前位階（凡人 0、英雄 1、傳說 2、半神 3）。
+            "超凡" => c.GearMax("超凡", _catalog),
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
             // 參-10：能力條件，用含道具與專長加成的屬性值。
             _ when Rules.ParseAbility(condition.Key) is { } ability => c.EffectiveScore(ability, _catalog),
