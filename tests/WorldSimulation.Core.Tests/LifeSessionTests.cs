@@ -139,6 +139,22 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
+    public void SocialRankConditionsAndEffects()
+    {
+        // 態-12、態-13：目前身分可以改變；條件接受身分與群組。
+        Assert.Equal(new LifeCondition("身分", "=", "平民|神職"), LifeCondition.Parse("身分=平民|神職", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("身分=皇帝", "測試"));
+        Assert.Equal(new LifeEffect("身分", "騎士", 0), LifeEffect.Parse("身分:騎士", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("身分:神仙", "測試"));
+        Assert.Equal(new LifeEffect("降為", "流民", 0), LifeEffect.Parse("降為:流民", "測試"));
+        Assert.True(SocialRank.Level("騎士") > SocialRank.Level("神職"));
+        Assert.Contains("騎士", SocialRank.Expand("上流"));
+        Assert.Contains("流民", SocialRank.Expand("平民|神職"));
+        Assert.DoesNotContain("貴族", SocialRank.Expand("平民|神職"));
+        Assert.True(SocialRank.Stipend("騎士") > 0);
+    }
+
+    [Fact]
     public void RegenItemsHealSlowly()
     {
         // 參-9：「每年回復」加成；火精暖石每年回復 4 點健康。
