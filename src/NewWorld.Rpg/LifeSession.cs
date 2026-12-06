@@ -67,7 +67,7 @@ public sealed class LifeSession
         {
             "",
             "── 天賦 ──",
-            string.Join("　", Enum.GetValues<Ability>().Select(a => $"{Rules.Name(a)} {Character.Score(a)}")),
+            string.Join("　", Enum.GetValues<Ability>().Select(a => $"{LifeText.Mark("屬性", Rules.Name(a))} {Character.Score(a)}")),
         }).ToArray(), new[] { new LifeChoice("開始這一生", null, null) });
     }
 
@@ -270,7 +270,7 @@ public sealed class LifeSession
         Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
             _currentOptions.Select(o => o.Check is null
                 ? new LifeChoice(Format(o.Text), null, null)
-                : new LifeChoice(Format(o.Text), $"{o.Check} 難度 {o.Dc}", Rules.Chance(Character.Bonus(o.Check), o.Dc))).ToArray());
+                : new LifeChoice(Format(o.Text), $"{CheckTerm(o.Check)} 難度 {o.Dc}", Rules.Chance(Character.Bonus(o.Check, _catalog), o.Dc))).ToArray());
     }
 
     private void Resolve(LifeEvent e, LifeEventOption option, List<string> result)
@@ -278,16 +278,16 @@ public sealed class LifeSession
         var success = true;
         if (option.Check is { } check)
         {
-            var bonus = Character.Bonus(check);
+            var bonus = Character.Bonus(check, _catalog);
             var roll = Next(20) + 1;
             success = roll + bonus >= option.Dc;
-            result.Add($"{check}檢定：擲出 {roll}{bonus:+0;-0;+0}＝{roll + bonus}，難度 {option.Dc}，{(success ? "成功" : "失敗")}。");
+            result.Add($"{CheckTerm(check)}檢定：擲出 {roll}{bonus:+0;-0;+0}＝{roll + bonus}，難度 {option.Dc}，{(success ? "成功" : "失敗")}。");
         }
         var text = success ? option.SuccessText : option.FailureText;
         if (text.Length > 0)
             result.Add(Format(text));
         // 傳記先記下這件事，再套用效果（效果可能讓角色死亡，死因要記在後面）。
-        Character.Biography.Add($"{Age} 歲：{e.Title}——{Format(option.Text)}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
+        Character.Biography.Add($"{Age} 歲：{e.Title}——{LifeText.Plain(Format(option.Text))}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
     }
@@ -329,7 +329,16 @@ public sealed class LifeSession
                 }
                 break;
             case "熟練":
-                c.Proficiencies.Add(effect.Target);
+                if (c.Proficiencies.Add(effect.Target))
+                    result.Add($"你熟練了{LifeText.Mark("技能", effect.Target)}。");
+                break;
+            case "道具":
+                c.Items.Add(effect.Target);
+                result.Add($"獲得{LifeText.Mark("道具", effect.Target)}。");
+                break;
+            case "失去道具":
+                if (c.Items.Remove(effect.Target))
+                    result.Add($"失去了{LifeText.Mark("道具", effect.Target)}。");
                 break;
             case "標記":
                 c.Flags.Add(effect.Target);
@@ -340,6 +349,7 @@ public sealed class LifeSession
             case "屬性":
                 var a = (int)Rules.ParseAbility(effect.Target)!.Value;
                 c.Abilities[a] = Math.Clamp(c.Abilities[a] + effect.Amount, 1, 20);
+                result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
             case "死亡":
                 Die(effect.Target);
@@ -390,6 +400,8 @@ public sealed class LifeSession
         {
             "標記" => c.Flags.Contains(condition.Value),
             "無標記" => !c.Flags.Contains(condition.Value),
+            "道具" => c.Items.Contains(condition.Value),
+            "無道具" => !c.Items.Contains(condition.Value),
             "世界" => _worldFlags.Contains(condition.Value),
             _ => false,
         };
@@ -403,7 +415,7 @@ public sealed class LifeSession
         var lines = new[]
         {
             $"第 {Year} 年，你 {Age} 歲。",
-            $"健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}｜本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}",
+            $"健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}",
             "接下來的半年，你要把心力放在哪裡？",
         };
         return new LifePrompt("人生重心", lines, _catalog.Focuses.Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
@@ -415,8 +427,10 @@ public sealed class LifeSession
         var lines = new List<string>
         {
             $"第 {Year} 年，{c.Name}因{c.CauseOfDeath}離開人世，享年 {Age} 歲。",
-            $"本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}｜遺產 {c.Gold} 金幣",
-            $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal)))}",
+            $"世人記得你是{Remembered(c)}。",
+            $"遺產 {c.Gold} 金幣",
+            $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => LifeText.Mark("技能", x))))}",
+            $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
             "",
             "── 生平 ──",
         };
@@ -424,11 +438,24 @@ public sealed class LifeSession
         return new LifePrompt("這一生", lines, Array.Empty<LifeChoice>());
     }
 
+    /// <summary>【TEMP】態-9：結算時以文字描述世人怎麼記得你（不給數字）。</summary>
+    private static string Remembered(Character c) => (c.GoodFame - c.BadFame) switch
+    {
+        > 5 when c.Morality <= -20 => "一位受人敬重的人——只有少數人知道你不為人知的另一面",
+        > 5 => "一位仁義之士",
+        < -5 => "一個惡名昭彰的人",
+        _ when c.Morality >= 40 => "一個默默行善的好人",
+        _ when c.Morality <= -40 => "一個沒人看清的人",
+        _ => "一個平凡的人",
+    };
+
+    private static string CheckTerm(string check) => LifeText.Mark(Rules.Skill(check) is null ? "屬性" : "技能", check);
+
     private string Format(string text)
     {
         var c = Character;
-        return text.Replace("{名字}", c.Name).Replace("{父親}", c.Birth.Father.Name).Replace("{母親}", c.Birth.Mother.Name)
-            .Replace("{聚落}", c.Birth.SettlementName).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        return text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
+            .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。");
     }
 

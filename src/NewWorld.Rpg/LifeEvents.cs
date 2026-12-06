@@ -14,7 +14,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 
     public static LifeCondition Parse(string text, string where)
     {
-        foreach (var prefix in new[] { "無標記:", "標記:", "世界:" })
+        foreach (var prefix in new[] { "無標記:", "標記:", "世界:", "無道具:", "道具:" })
         {
             if (text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length)
                 return new LifeCondition(prefix.TrimEnd(':'), "", text[prefix.Length..]);
@@ -60,7 +60,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」不是 SRD 技能。");
             return new LifeEffect("熟練", skill, 0);
         }
-        foreach (var prefix in new[] { "移除標記:", "標記:", "死亡:" })
+        foreach (var prefix in new[] { "移除標記:", "標記:", "死亡:", "失去道具:", "道具:" })
         {
             if (text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length)
                 return new LifeEffect(prefix.TrimEnd(':'), text[prefix.Length..], 0);
@@ -111,6 +111,9 @@ public sealed record LifeEvent(
     string Text,
     IReadOnlyList<LifeEventOption> Options);
 
+/// <summary>名詞說明（企劃書 介-8、態-11）：類別、名稱、說明，道具可帶技能加成。</summary>
+public sealed record GlossaryEntry(string Category, string Name, string Description, IReadOnlyDictionary<string, int> Bonuses);
+
 /// <summary>人生重心（企劃書 時-5、時-13）。</summary>
 public sealed record LifeFocus(string Name, string Description, int IncomeMin, int IncomeMax);
 
@@ -121,24 +124,66 @@ public sealed class LifeCatalog
 
     public IReadOnlyList<LifeEvent> Events { get; }
     public IReadOnlyList<LifeFocus> Focuses { get; }
+    public IReadOnlyDictionary<(string Category, string Name), GlossaryEntry> Glossary { get; }
 
-    private LifeCatalog(IReadOnlyList<LifeEvent> events, IReadOnlyList<LifeFocus> focuses)
+    private LifeCatalog(IReadOnlyList<LifeEvent> events, IReadOnlyList<LifeFocus> focuses, IReadOnlyDictionary<(string, string), GlossaryEntry> glossary)
     {
         Events = events;
         Focuses = focuses;
+        Glossary = glossary;
     }
 
     private static readonly Lazy<LifeCatalog> Loaded = new(() => Load(
-        Csv.ReadEmbedded("events.csv"), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv")));
+        Csv.ReadEmbedded("events.csv"), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv")));
+
+    /// <summary>介-8：名詞說明；人物、地點等沒有登錄的回傳 null。</summary>
+    public string? Describe(string category, string name)
+    {
+        if (!Glossary.TryGetValue((category, name), out var entry))
+            return null;
+        return entry.Bonuses.Count == 0
+            ? entry.Description
+            : $"{entry.Description}\n持有時：{string.Join("、", entry.Bonuses.Select(b => $"{b.Key} {b.Value:+0;-0}"))}";
+    }
 
     public static LifeCatalog Default => Loaded.Value;
 
     public static LifeCatalog Load(IReadOnlyList<Dictionary<string, string>> events, IReadOnlyList<Dictionary<string, string>> options,
-        IReadOnlyList<Dictionary<string, string>> focuses)
+        IReadOnlyList<Dictionary<string, string>> focuses, IReadOnlyList<Dictionary<string, string>> glossary)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(focuses);
+        ArgumentNullException.ThrowIfNull(glossary);
+        var terms = new Dictionary<(string, string), GlossaryEntry>();
+        foreach (var g in glossary)
+        {
+            var where = $"glossary.csv {g["類別"]}:{g["名稱"]}";
+            if (!LifeText.Categories.Contains(g["類別"]))
+                throw new InvalidDataException($"{where}：類別須是 {string.Join("、", LifeText.Categories)}。");
+            var bonuses = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var b in LifeCondition.Split(g["加成"]))
+            {
+                var i = b.IndexOfAny(new[] { '+', '-' });
+                if (i <= 0 || Rules.Skill(b[..i]) is null || !int.TryParse(b[i..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
+                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能±數字」。");
+                bonuses[b[..i]] = n;
+            }
+            if (!terms.TryAdd((g["類別"], g["名稱"]), new GlossaryEntry(g["類別"], g["名稱"], g["說明"], bonuses)))
+                throw new InvalidDataException($"{where}：重複。");
+        }
+        foreach (var skill in Rules.Skills)
+            if (!terms.ContainsKey(("技能", skill.Name)))
+                throw new InvalidDataException($"glossary.csv 缺少技能「{skill.Name}」的說明。");
+        foreach (var a in Enum.GetValues<Ability>())
+            if (!terms.ContainsKey(("屬性", Rules.Name(a))))
+                throw new InvalidDataException($"glossary.csv 缺少屬性「{Rules.Name(a)}」的說明。");
+        void CheckTerms(string text, string where)
+        {
+            foreach (var (category, name) in LifeText.Terms(text))
+                if (category is "道具" or "技能" or "屬性" && !terms.ContainsKey((category, name)))
+                    throw new InvalidDataException($"{where}：標註的{category}「{name}」不在 glossary.csv。");
+        }
         var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"))).ToArray();
         var focusNames = focusList.Select(f => f.Name).ToHashSet();
         var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>
@@ -150,8 +195,15 @@ public sealed class LifeCatalog
             var dc = o["難度"].Length == 0 ? 0 : Int(o["難度"], where);
             if (check is not null && dc is < 1 or > 30)
                 throw new InvalidDataException($"{where}：難度須在 1～30。");
-            return new LifeEventOption(Int(o["序號"], where), o["選項"], LifeCondition.ParseList(o["條件"], where), check, dc,
+            var option = new LifeEventOption(Int(o["序號"], where), o["選項"], LifeCondition.ParseList(o["條件"], where), check, dc,
                 LifeEffect.ParseList(o["成功效果"], where), o["成功文字"], LifeEffect.ParseList(o["失敗效果"], where), o["失敗文字"]);
+            foreach (var text in new[] { option.Text, option.SuccessText, option.FailureText })
+                CheckTerms(text, where);
+            foreach (var item in option.Success.Concat(option.Failure).Where(x => x.Key is "道具" or "失去道具").Select(x => x.Target)
+                .Concat(option.Conditions.Where(c => c.Key is "道具" or "無道具").Select(c => c.Value)))
+                if (!terms.ContainsKey(("道具", item)))
+                    throw new InvalidDataException($"{where}：道具「{item}」不在 glossary.csv。");
+            return option;
         }).OrderBy(x => x.No).ToArray());
         var list = new List<LifeEvent>();
         foreach (var e in events)
@@ -165,6 +217,7 @@ public sealed class LifeCatalog
                 throw new InvalidDataException($"{where}：人生重心「{focus}」不在 focus.csv。");
             if (!optionsByEvent.TryGetValue(id, out var opts) || !opts.Any(o => o.Conditions.Count == 0))
                 throw new InvalidDataException($"{where}：至少要有一個沒有條件的選項。");
+            CheckTerms(e["內容"], where);
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
                 LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts));
         }
@@ -173,7 +226,7 @@ public sealed class LifeCatalog
         var orphan = optionsByEvent.Keys.Except(list.Select(x => x.Id)).FirstOrDefault();
         if (orphan is not null)
             throw new InvalidDataException($"event_options.csv 的事件 {orphan} 不在 events.csv。");
-        return new LifeCatalog(list, focusList);
+        return new LifeCatalog(list, focusList, terms);
     }
 
     private static int Int(string text, string where)
