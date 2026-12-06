@@ -119,6 +119,22 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
+    public void SkillsRaiseFromProficientToExpert()
+    {
+        // 判-6：「熟練:技能」第一次提升到熟練（+2），第二次提升到專精（+4），之後不再提升。
+        var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
+            new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
+        var c = new Character(birth, new[] { 10, 10, 10, 10, 10, 10 }, 0);
+        Assert.Equal(0, c.Bonus("察覺"));
+        Assert.Equal("熟練", c.RaiseSkill("察覺"));
+        Assert.Equal(2, c.Bonus("察覺"));
+        Assert.Equal("專精", c.RaiseSkill("察覺"));
+        Assert.Equal(4, c.Bonus("察覺"));
+        Assert.Null(c.RaiseSkill("察覺"));
+        Assert.Equal(new[] { "察覺（專精）" }, c.TrainedSkillLabels(x => x));
+    }
+
+    [Fact]
     public void FeatsCountersAndMagicItemsWork()
     {
         // 參-1～參-5：專長、計數、會加屬性的道具、消耗品。
