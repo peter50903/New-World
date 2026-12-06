@@ -66,6 +66,9 @@ jobs:
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern world-1.json.gz --dir /tmp/lib || exit 0
           dotnet run --project head/src/WorldSimulation.ObserverCli --configuration Release --no-build -- --load-world /tmp/lib/world-1.json.gz > /tmp/load.txt 2>&1 || true
           echo "::notice title=世界庫讀檔剖析（$tag）::$(cut -c1-1500 /tmp/load.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          # 第 03 步（時-10）：世界庫世界往後推進 2 年的耗時與剖析（玩家活著時世界要跟著推進）。
+          dotnet run --project head/src/WorldSimulation.ObserverCli --configuration Release --no-build -- --advance-world /tmp/lib/world-1.json.gz 2 > /tmp/advance.txt 2>&1 || true
+          echo "::notice title=世界庫世界推進 2 年::$(cut -c1-1500 /tmp/advance.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
       - name: 史書逐字比對（PR 與基準版，中地圖 100 年）
         if: github.event_name == 'pull_request'
         shell: bash

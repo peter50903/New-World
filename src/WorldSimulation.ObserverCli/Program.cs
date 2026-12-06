@@ -24,6 +24,8 @@ if (args.Length > 0 && args[0] == "--change-report")
 // New-World 第 02-4 步：生成世界庫的世界、合成索引。
 if (args.Length > 0 && args[0] == "--build-world")
     return WorldLibraryCommand.Run(args.Skip(1).ToArray(), Console.Out);
+if (args.Length > 0 && args[0] == "--advance-world")
+    return WorldLibraryCommand.AdvanceProfile(args.Skip(1).ToArray(), Console.Out);
 if (args.Length > 0 && args[0] == "--load-world")
     return WorldLibraryCommand.LoadProfile(args.Skip(1).ToArray(), Console.Out);
 if (args.Length > 0 && args[0] == "--world-index")
