@@ -206,7 +206,7 @@ public partial class Main : Control
         var session = _session!;
         var c = session.Character;
         // 介-4、態-9：善惡與名聲是隱藏的道德指標，不顯示。
-        _status.Text = $"{c.Name}｜{session.Age} 歲｜健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}"
+        _status.Text = $"{c.Name}｜{session.Age} 歲｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
             + (c.Items.Count == 0 ? "" : $"｜道具 {c.Items.Distinct().Count()} 件");
         RefreshSheet();
         var prompt = session.Prompt;
@@ -283,6 +283,7 @@ public partial class Main : Control
     private static readonly Dictionary<string, string> CategoryColors = new()
     {
         ["道具"] = "#f2c35b",
+        ["專長"] = "#ff8fa3",
         ["技能"] = "#7ec8ff",
         ["屬性"] = "#9be38a",
         ["人物"] = "#e3a6ff",
@@ -325,10 +326,16 @@ public partial class Main : Control
         var c = _session!.Character;
         var lines = new List<string> { "【能力值】" };
         foreach (var a in Enum.GetValues<Ability>())
-            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{c.Score(a),2}（{Rules.Modifier(c.Score(a)):+0;-0;+0}）");
+        {
+            var score = c.EffectiveScore(a, LifeCatalog.Default);
+            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{score,2}（{Rules.Modifier(score):+0;-0;+0}）{(score != c.Score(a) ? "＊" : "")}");
+        }
         lines.Add("");
         lines.Add("【熟練技能】");
         lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => LifeText.Mark("技能", x))));
+        lines.Add("");
+        lines.Add("【專長】");
+        lines.Add(c.Feats.Count == 0 ? "（尚無）" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))));
         lines.Add("");
         lines.Add("【道具】");
         if (c.Items.Count == 0)
