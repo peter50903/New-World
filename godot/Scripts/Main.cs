@@ -76,7 +76,7 @@ public partial class Main : Control
         _root.AddChild(world);
         _root.AddChild(new Label
         {
-            Text = $"世界庫資料夾：{LibraryFolder}\n（從 GitHub Release「world-library-v121」下載 index.json 與 world-*.json.gz 放進這個資料夾）",
+            Text = $"世界庫資料夾：{LibraryFolder}\n（從 GitHub Release「world-library-v122」下載 index.json 與 world-*.json.gz 放進這個資料夾）",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
 
@@ -86,6 +86,10 @@ public partial class Main : Control
         mode.AddItem("自選");
         _root.AddChild(mode);
         var custom = new HBoxContainer();
+        var race = new OptionButton();
+        race.AddItem("種族隨機");
+        foreach (var r in RaceProfile.Names)
+            race.AddItem(r);
         var status = new OptionButton();
         status.AddItem("出身隨機");
         foreach (var s in Enum.GetValues<BirthStatus>())
@@ -95,6 +99,7 @@ public partial class Main : Control
         sex.AddItem("男");
         sex.AddItem("女");
         var name = new LineEdit { PlaceholderText = "名字（留空隨機）", CustomMinimumSize = new Vector2(220, 0) };
+        custom.AddChild(race);
         custom.AddChild(status);
         custom.AddChild(sex);
         custom.AddChild(name);
@@ -110,6 +115,7 @@ public partial class Main : Control
             {
                 options = options with
                 {
+                    Race = race.Selected == 0 ? null : RaceProfile.Names[race.Selected - 1],
                     Status = status.Selected == 0 ? null : (BirthStatus)(status.Selected - 1),
                     Sex = sex.Selected switch { 1 => DemoTempSex.Male, 2 => DemoTempSex.Female, _ => null },
                     GivenName = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim(),
@@ -206,7 +212,7 @@ public partial class Main : Control
         var session = _session!;
         var c = session.Character;
         // 介-4、態-9：善惡與名聲是隱藏的道德指標，不顯示。
-        _status.Text = $"{c.Name}｜{session.Age} 歲｜{c.Rank}｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
+        _status.Text = $"{c.Name}｜{c.Birth.Race}｜{session.Age} 歲｜{c.Rank}｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
             + (c.Items.Count == 0 ? "" : $"｜道具 {c.Items.Distinct().Count()} 件");
         RefreshSheet();
         var prompt = session.Prompt;

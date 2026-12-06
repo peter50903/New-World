@@ -20,10 +20,37 @@ public sealed class NewLifeTests
         Assert.Equal(life.Player, again.Player);
         var place = Assert.Single(NewLifeStarter.BirthPlaces(life.World), p => p.SettlementId == life.Player.SettlementId);
         Assert.True(NewLifeStarter.Allows(life.Player.Status, place));
-        Assert.Equal("人類", life.Player.Race);
+        Assert.True(place.RaceOdds.GetValueOrDefault(life.Player.Race) > 0); // 族-10：生為當地有的種族
         Assert.Equal(NewLifeStarter.CurrentYear(life.World), life.Player.BirthYear);
         Assert.StartsWith($"第 {life.Player.BirthYear} 年", life.Opening[0], StringComparison.Ordinal);
         Assert.Contains("── 世界近況 ──", life.Opening);
+    }
+
+    [Fact]
+    public void ChosenRaceIsBornWhereThatRaceLives()
+    {
+        var world = Shared.Value.World;
+        var places = NewLifeStarter.BirthPlaces(world);
+        foreach (var race in RaceProfile.Names)
+        {
+            if (!places.Any(p => p.RaceOdds.GetValueOrDefault(race) > 0))
+            {
+                Assert.Throws<InvalidOperationException>(() => NewLifeStarter.Born(world, Small with { Race = race }));
+                continue;
+            }
+            var life = NewLifeStarter.Born(world, Small with { Race = race });
+            Assert.Equal(race, life.Player.Race);
+            Assert.True(places.Single(p => p.SettlementId == life.Player.SettlementId).RaceOdds[race] > 0);
+            Assert.Contains(life.Opening, l => l.Contains($"，{race}，", StringComparison.Ordinal));
+        }
+        // 族-10：主要種族的比例＋外族比例＝千分之一千；只有城鎮以上才有外族。
+        foreach (var p in places)
+        {
+            Assert.Equal(1000, p.RaceOdds.Values.Sum());
+            if (p.Tier < DemoSettlementTier.Town)
+                Assert.Equal(p.Race, Assert.Single(p.RaceOdds).Key);
+        }
+        Assert.Throws<InvalidOperationException>(() => NewLifeStarter.Born(world, Small with { Race = "半身人" }));
     }
 
     [Fact]
@@ -74,11 +101,14 @@ public sealed class NewLifeTests
                 // 生-6：孩子跟著統治家族的姓。
                 Assert.Equal(DemoNames.FamilyOf(leader.Name), DemoNames.FamilyOf(player.Name));
                 var blood = new[] { player.Father, player.Mother }.Single(p => p.Description != "配偶");
-                if (place.LeaderAge >= NewLifeStarter.ParentMinAge && place.LeaderAge <= NewLifeStarter.ParentMaxAge(leader.Sex))
+                // 族-4、族-10：王族、貴族是統治家族的種族，當父母的年齡照種族換算。
+                var race = RaceProfile.Of(place.Race);
+                Assert.Equal(place.Race, player.Race);
+                if (place.LeaderAge >= NewLifeStarter.ParentMinAgeOf(race) && place.LeaderAge <= NewLifeStarter.ParentMaxAgeOf(race, leader.Sex))
                     Assert.Equal(leader.Id, blood.PersonId);
                 else
                     Assert.Contains(leader.Name, blood.Description, StringComparison.Ordinal);
-                Assert.InRange(blood.Age, NewLifeStarter.ParentMinAge, NewLifeStarter.ParentMaxAge(blood.Sex));
+                Assert.InRange(blood.Age, NewLifeStarter.ParentMinAgeOf(race), NewLifeStarter.ParentMaxAgeOf(race, blood.Sex));
                 // 生-10、生-11：依領地的繼承法有（或沒有）繼承權，開場會說出來。
                 var law = world.SuccessionLawOf(place.SettlementId);
                 Assert.Equal(law.Name, player.SuccessionLaw);

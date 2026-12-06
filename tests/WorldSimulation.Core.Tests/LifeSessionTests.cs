@@ -84,6 +84,65 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
+    public void RacesScaleAgesPeriodsAndAbilities()
+    {
+        // 族-4、族-9：年齡換算與一段的長度。
+        Assert.Equal(16, RaceProfile.Human.Years(16));
+        Assert.Equal(1, RaceProfile.Human.HalfYearsPerPeriod);
+        Assert.Equal("半年", RaceProfile.Human.PeriodName);
+        var elf = RaceProfile.Of("精靈");
+        Assert.Equal(27, elf.Years(16, roundUp: true));
+        Assert.Equal(16, elf.HumanAge(27));
+        Assert.Equal((6, "三年"), (elf.HalfYearsPerPeriod, elf.PeriodName));
+        Assert.Equal((2, "一年"), (RaceProfile.Of("矮人").HalfYearsPerPeriod, RaceProfile.Of("矮人").PeriodName));
+        Assert.Equal((3, "一年半"), (RaceProfile.Of("魔族").HalfYearsPerPeriod, RaceProfile.Of("魔族").PeriodName));
+        Assert.Equal(1, RaceProfile.Of("獸人").HalfYearsPerPeriod);
+        // 族-7、族-8：每族都有特長，而且特長在詞彙表裡；加值總和照壽命排。
+        Assert.All(RaceProfile.All, r => Assert.True(LifeCatalog.Default.Glossary.ContainsKey(("專長", r.Feat)), r.Name));
+        Assert.Equal(0, RaceProfile.Human.Bonuses.Values.Sum());
+        Assert.Equal(30, elf.Bonuses.Values.Sum());
+
+        // 族-10、族-4：自選種族出生，成年年齡、種族特長、第一次選人生重心時的說法都照種族。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 9 };
+        var world = NewLifeStarter.Start(options).World;
+        var places = NewLifeStarter.BirthPlaces(world);
+        foreach (var race in RaceProfile.All.Where(r => places.Any(p => p.RaceOdds.GetValueOrDefault(r.Name) > 0)))
+        {
+            var o = options with { Race = race.Name };
+            var session = LifeSession.Start(NewLifeStarter.Born(world, o), o);
+            Assert.Same(race, session.Race);
+            Assert.Contains(race.Feat, session.Character.Feats);
+            var n = 0;
+            while (session.Prompt.Title != "人生重心" && !session.Ended && n++ < 200)
+                session.Choose(0);
+            if (session.Ended)
+                continue;
+            Assert.Equal(session.AdultYears, session.Age);
+            Assert.True(session.HumanAge >= LifeSession.AdultAge);
+            Assert.Contains(session.Prompt.Lines, l => l.Contains($"接下來的{race.PeriodName}", StringComparison.Ordinal));
+            Assert.Equal(LifeSession.PeriodDays * race.HalfYearsPerPeriod, session.PeriodLength);
+            break; // 世界只推進一次就好（同一個世界物件會被 Born 共用）
+        }
+    }
+
+    [Fact]
+    public void RaceConditionsAndTextWork()
+    {
+        // 族-12：種族條件、{種族}、{族:鍵}。
+        Assert.Equal(new LifeCondition("種族", "=", "精靈|矮人"), LifeCondition.Parse("種族=精靈|矮人", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("種族=半身人", "測試"));
+        Assert.Equal("森林長老", RaceText.Lookup("精靈", "長者"));
+        Assert.Equal("麥酒", RaceText.Lookup("人類", "酒"));   // 沒有專屬文字時用「任何」
+        Assert.Equal("氏族長端來了烈性黑啤。", RaceText.Fill("{族:長者}端來了{族:酒}。", "矮人"));
+        const string head = "編號,階段,重心,權重,只發生一次,條件,標題,內容\n";
+        const string optHead = "事件,序號,選項,條件,檢定,難度,成功效果,成功文字,失敗效果,失敗文字\n";
+        var bad = Assert.Throws<InvalidDataException>(() => LifeCatalog.LoadWithExtra(
+            new[] { ("events_t.csv", head + "T_009,成年,,10,否,,測試,{族:不存在}來了。\n") },
+            new[] { ("event_options_t.csv", optHead + "T_009,1,看看,,說服,12,,好。,,不好。\n") }));
+        Assert.Contains("race_text.csv", bad.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PreparingTheWorldAheadGivesTheSameLife()
     {
         // 時-10：背景先算下一段世界，結果與當場算完全相同（人生與世界都一樣）。

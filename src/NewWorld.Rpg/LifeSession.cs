@@ -19,14 +19,14 @@ public sealed class LifeSession
 {
     public const string RngNamespace = "NEWWORLD-LIFE-v1";
 
-    /// <summary>【TEMP】時-11：成年年齡、童年事件的年齡與階段。</summary>
+    /// <summary>【TEMP】時-11：成年年齡、童年事件的年齡與階段（人類年齡；其他種族照 族-4 換算，見 <see cref="AdultYears"/>）。</summary>
     public const int AdultAge = 16;
     private static readonly (int Age, string Stage)[] ChildhoodSlots =
     {
         (3, "幼年"), (5, "幼年"), (7, "幼年"), (8, "少年"), (10, "少年"), (12, "少年"), (14, "少年"),
     };
 
-    /// <summary>【TEMP】時-5、時-11：一個時段半年、每段 2 個事件。</summary>
+    /// <summary>【TEMP】時-5、時-11：人類一個時段半年、每段 2 個事件（族-9：長壽的種族一段比較長，見 <see cref="PeriodLength"/>）。</summary>
     public const int PeriodDays = 182;
     public const int EventsPerPeriod = 2;
 
@@ -38,7 +38,7 @@ public sealed class LifeSession
 
     private readonly LifeCatalog _catalog;
     private readonly EntityLocalRandom _random;
-    private readonly Queue<(int Age, string Stage)> _childhood = new(ChildhoodSlots);
+    private readonly Queue<(int Age, string Stage)> _childhood;
     private readonly Queue<LifeEvent> _pending = new();
     private readonly HashSet<string> _worldFlags = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastSeenDay = new(StringComparer.Ordinal);
@@ -54,21 +54,30 @@ public sealed class LifeSession
     private long _ruler;
     private int _worldAheadDays;
     private readonly int _birthWorldDay;
+    private int _agedHumanYears;
 
     private LifeSession(NewLife life, NewLifeOptions options, LifeCatalog catalog)
     {
         World = life.World;
         _birthWorldDay = checked(life.World.CommittedWeeks * 7);
         _catalog = catalog;
+        Race = RaceProfile.Of(life.Player.Race);
+        AdultYears = Race.Years(AdultAge, roundUp: true); // 向上取整：成年時相當的人類年齡一定滿 16
+        // 族-4：童年事件的年齡照種族換算（換算後同一年的只留一個）。
+        _childhood = new Queue<(int Age, string Stage)>(ChildhoodSlots.Select(x => (Age: Race.Years(x.Age), x.Stage)).DistinctBy(x => x.Age).Where(x => x.Age > 0 && x.Age < AdultYears));
         _random = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, life.Player.SettlementId))),
             RngStreams.Character, $"{RngNamespace}#{options.StartNumber}");
-        var abilities = Enumerable.Range(0, 6).Select(_ => RollAbility()).ToArray();
+        // 族-7：天賦加上種族加值（0～99）。
+        var abilities = Enum.GetValues<Ability>().Select(a => Math.Clamp(RollAbility() + Race.Bonuses.GetValueOrDefault(Rules.Name(a)), 0, 99)).ToArray();
         Character = new Character(life.Player, abilities, StartingGold(life.Player.Status))
         {
             Rank = SocialRank.AtBirth(life.Player),
         };
-        Character.Recompute(0, AdultAge, _catalog);
-        Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{BirthStatuses.Name(life.Player.Status)}出身。");
+        // 族-8：出生就有種族特長。
+        if (Race.Feat.Length > 0)
+            Character.Feats.Add(Race.Feat);
+        Character.Recompute(0, AdultYears, _catalog);
+        Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{life.Player.Race}，{BirthStatuses.Name(life.Player.Status)}出身。");
         _ruler = RulerId();
         _lastNewsWeek = World.CommittedWeeks;
         Prompt = new LifePrompt("新的一生", life.Opening.Concat(new[]
@@ -76,10 +85,23 @@ public sealed class LifeSession
             "",
             "── 天賦 ──",
             string.Join("　", Enum.GetValues<Ability>().Select(a => $"{LifeText.Mark("屬性", Rules.Name(a))} {Character.Score(a)}")),
+            $"{Race.Name}的種族特長：{LifeText.Mark("專長", Race.Feat)}；{AdultYears} 歲成年，一般能活到 {Race.Lifespan} 歲。",
         }).ToArray(), new[] { new LifeChoice("開始這一生", null, null) });
     }
 
     public DemoObserverWorld World { get; }
+
+    /// <summary>族-3：玩家的種族。</summary>
+    public RaceProfile Race { get; }
+
+    /// <summary>族-4：這個種族的成年年齡（人類 16）。</summary>
+    public int AdultYears { get; }
+
+    /// <summary>族-9：成年後一個時段的天數（人類半年）。</summary>
+    public int PeriodLength => PeriodDays * Race.HalfYearsPerPeriod;
+
+    /// <summary>族-4：相當於人類幾歲（事件的年齡條件、老化、老死看這個）。</summary>
+    public int HumanAge => Race.HumanAge(Age);
     public Character Character { get; }
     public LifePrompt Prompt { get; private set; }
     public bool Ended => !Character.Alive;
@@ -96,7 +118,7 @@ public sealed class LifeSession
     /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
     /// 玩家的選擇目前不會改動世界，所以先算與當場算的結果完全相同。
     /// </summary>
-    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultAge;
+    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultYears;
 
     /// <summary>
     /// 先把下一段的世界推進好（介面在背景執行緒呼叫；呼叫期間不得同時呼叫 <see cref="Choose"/> 或讀取 <see cref="World"/>）。
@@ -106,9 +128,9 @@ public sealed class LifeSession
     {
         if (!CanPrepareWorld)
             return;
-        for (var d = 0; d < PeriodDays; d++)
+        for (var d = 0; d < PeriodLength; d++)
             World.AdvanceOneDay();
-        _worldAheadDays = PeriodDays;
+        _worldAheadDays = PeriodLength;
     }
 
     public static LifeSession Start(NewLife life, NewLifeOptions options, LifeCatalog? catalog = null)
@@ -163,9 +185,9 @@ public sealed class LifeSession
                 QueueEvents(stage, 1);
                 continue;
             }
-            if (Age < AdultAge)
+            if (Age < AdultYears)
             {
-                AdvanceTo(AdultAge);
+                AdvanceTo(AdultYears);
                 Character.Biography.Add($"{Age} 歲：成年。");
                 continue;
             }
@@ -179,22 +201,34 @@ public sealed class LifeSession
 
     private void AdvanceTo(int age) => AdvanceDays(age * DemoSettlementHistory.DaysPerYear - _days);
 
-    /// <summary>【TEMP】判-7：人類 50 歲起力量、敏捷、體質每年 −1；60 歲起智力、感知、魅力每三年 −1。</summary>
+    /// <summary>
+    /// 【TEMP】判-7：人類 50 歲起力量、敏捷、體質每年 −1；60 歲起智力、感知、魅力每三年 −1。時-12：40 歲後每年健康上限 −1。
+    /// 族-4：其他種族看相當的人類年齡，每多過一個「人類年」才算一次。
+    /// </summary>
     private void AgeAbilities()
     {
-        if (Age >= 50)
+        for (var h = _agedHumanYears + 1; h <= HumanAge; h++)
         {
-            Character.Aging[(int)Ability.Strength]++;
-            Character.Aging[(int)Ability.Dexterity]++;
-            Character.Aging[(int)Ability.Constitution]++;
+            if (h >= 50)
+            {
+                Character.Aging[(int)Ability.Strength]++;
+                Character.Aging[(int)Ability.Dexterity]++;
+                Character.Aging[(int)Ability.Constitution]++;
+            }
+            if (h >= 60 && h % 3 == 0)
+            {
+                Character.Aging[(int)Ability.Intelligence]++;
+                Character.Aging[(int)Ability.Wisdom]++;
+                Character.Aging[(int)Ability.Charisma]++;
+            }
+            if (h >= 40)
+            {
+                Character.MaxHealth = Math.Max(10, Character.MaxHealth - 1);
+                Character.Health = Math.Min(Character.Health, MaxHealth);
+            }
         }
-        if (Age >= 60 && Age % 3 == 0)
-        {
-            Character.Aging[(int)Ability.Intelligence]++;
-            Character.Aging[(int)Ability.Wisdom]++;
-            Character.Aging[(int)Ability.Charisma]++;
-        }
-        Character.Recompute(Age, AdultAge, _catalog);
+        _agedHumanYears = Math.Max(_agedHumanYears, HumanAge);
+        Character.Recompute(Age, AdultYears, _catalog);
     }
 
     private void AdvanceDays(int days)
@@ -207,15 +241,9 @@ public sealed class LifeSession
             else
                 World.AdvanceOneDay();
             _days++;
-            // 判-7：每滿一年依年齡重算屬性（成長、衰老）。
+            // 判-7、時-12：每滿一年依年齡重算屬性（成長、衰老）與健康上限。
             if (_days % DemoSettlementHistory.DaysPerYear == 0)
                 AgeAbilities();
-            // 時-12：40 歲後每年健康上限 －1。
-            if (_days % DemoSettlementHistory.DaysPerYear == 0 && Age >= 40)
-            {
-                Character.MaxHealth = Math.Max(10, Character.MaxHealth - 1);
-                Character.Health = Math.Min(Character.Health, MaxHealth);
-            }
             // 參-9：持有「每年回復」的道具或專長，每滿一年回復健康。
             if (_days % DemoSettlementHistory.DaysPerYear == 0 && Character.Health > 0
                 && Character.GearBonus("每年回復", _catalog) is var regen and > 0)
@@ -331,15 +359,18 @@ public sealed class LifeSession
     private void RunPeriod(List<string> result)
     {
         var focus = _catalog.Focuses.First(f => f.Name == _focus);
-        AdvanceDays(PeriodDays);
+        AdvanceDays(PeriodLength);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
         income += SocialRank.Stipend(Character.Rank);
         // 態-16【TEMP】：奴隸商人手上的奴隸存貨，每 5 個每半年多賺 1 金幣。
         if (Character.Rank == "奴隸商人")
             income += Math.Max(0, Character.Counters.GetValueOrDefault("奴隸存貨")) / 5;
         var cost = SocialRank.LivingCost(Character.Rank);
+        // 族-9：一段比半年長時，收支照半年的倍數算。
+        income *= Race.HalfYearsPerPeriod;
+        cost *= Race.HalfYearsPerPeriod;
         Character.Gold += income;
-        result.Add($"這半年你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
+        result.Add($"這{Race.PeriodName}你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
         if (Character.Gold < cost)
         {
             Character.Gold = 0;
@@ -350,9 +381,10 @@ public sealed class LifeSession
         {
             Character.Gold -= cost;
         }
-        if (Age >= 50 && Character.Alive)
+        // 時-13、族-4：老死看相當的人類年齡。
+        if (HumanAge >= 50 && Character.Alive)
         {
-            var p = (Age - 50) * (Age - 50) / 4000.0;
+            var p = (HumanAge - 50) * (HumanAge - 50) / 4000.0;
             if (Roll(p))
             {
                 Die("年老");
@@ -369,7 +401,7 @@ public sealed class LifeSession
         var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(e.Id, out var seen)
-                && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays))
+                && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && e.Conditions.All(Holds)).ToList();
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")).ToList();
@@ -415,7 +447,7 @@ public sealed class LifeSession
         if (e.Stage is not ("幼年" or "少年"))
             return target;
         var ability = Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check)!.Value;
-        return target + (int)Math.Round(Character.Talent[(int)ability] * (1 - Character.Growth(Age, AdultAge)));
+        return target + (int)Math.Round(Character.Talent[(int)ability] * (1 - Character.Growth(Age, AdultYears)));
     }
 
     private void Resolve(LifeEvent e, LifeEventOption option, List<string> result)
@@ -436,7 +468,7 @@ public sealed class LifeSession
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
         // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
-        Character.Recompute(Age, AdultAge, _catalog);
+        Character.Recompute(Age, AdultYears, _catalog);
     }
 
     private void Apply(LifeEffect effect, List<string> result)
@@ -517,7 +549,7 @@ public sealed class LifeSession
             case "屬性":
                 var a = (int)Rules.ParseAbility(effect.Target)!.Value;
                 c.Trained[a] += effect.Amount;
-                c.Recompute(Age, AdultAge, _catalog);
+                c.Recompute(Age, AdultYears, _catalog);
                 result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
             case "晉爵":
@@ -549,7 +581,7 @@ public sealed class LifeSession
         var c = Character;
         int? number = condition.Key switch
         {
-            "年齡" => Age,
+            "年齡" => HumanAge, // 族-4：事件的年齡條件用人類年齡寫
             "金幣" => (int)Math.Min(int.MaxValue, c.Gold),
             "健康" => c.Health,
             "善惡" => c.Morality,
@@ -580,6 +612,7 @@ public sealed class LifeSession
         {
             "出身" => BirthStatuses.Name(c.Birth.Status),
             "身分" => c.Rank,
+            "種族" => c.Birth.Race,
             "奴隸制" => Slavery.StanceAt(World, c.Birth.SettlementId),
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
@@ -616,7 +649,7 @@ public sealed class LifeSession
         {
             $"第 {Year} 年，你 {Age} 歲。",
             $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}",
-            "接下來的半年，你要把心力放在哪裡？",
+            $"接下來的{Race.PeriodName}，你要把心力放在哪裡？",
         };
         return new LifePrompt("人生重心", lines, AvailableFocuses().Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
     }
@@ -687,9 +720,9 @@ public sealed class LifeSession
             .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
             .Replace("{世界事件}", _currentNews is { } news ? NewsText(news) : "")
             .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName))
-            .Replace("{身分}", c.Rank);
-        // 態-14：依目前身分換的文字，例：{爵:聯姻對象}。
-        return RankText.Fill(text, c.Rank);
+            .Replace("{身分}", c.Rank).Replace("{種族}", c.Birth.Race);
+        // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
+        return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }
 
     // ── 規則細節 ──
