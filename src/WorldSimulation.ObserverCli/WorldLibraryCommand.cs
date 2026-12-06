@@ -67,7 +67,8 @@ public static class WorldLibraryCommand
             output.WriteLine("錯誤：存檔讀回後與原世界不同。");
             return 1;
         }
-        var entry = WorldLibrary.Describe(world, seed.Value, map, years);
+        // 世-13：讀回完整驗證通過後才記下雜湊，之後遊戲讀檔雜湊一致就走快速讀檔。
+        var entry = WorldLibrary.Describe(world, seed.Value, map, years) with { Sha256 = WorldLibrary.Sha256Of(path) };
         File.WriteAllText(Path.Combine(outDir, $"world-{seed.Value}.meta.json"), WorldLibrary.IndexJson(new[] { entry }));
         output.WriteLine($"世界 {seed.Value}：{DemoMapSizes.Name(map)}地圖、前史 {years} 年｜生成 {generated.TotalSeconds:0} 秒、讀檔 {loadTime.TotalSeconds:0.0} 秒｜"
             + $"存檔 {new FileInfo(path).Length / 1024 / 1024.0:0.0} MB｜人口 {entry.Population}、聚落 {entry.Settlements}、國度 {entry.Realms}、{entry.Age}"
@@ -83,7 +84,13 @@ public static class WorldLibraryCommand
             output.WriteLine("用法：--world-index 資料夾");
             return 2;
         }
-        var entries = Directory.GetFiles(args[0], "world-*.meta.json").SelectMany(f => WorldLibrary.ReadIndex(File.ReadAllText(f))).ToList();
+        // 既有索引（重跑部分種子時從 Release 下載的舊 index.json）先讀，新生成的同種子世界蓋過舊的。
+        var indexPath = Path.Combine(args[0], WorldLibrary.IndexFileName);
+        var merged = (File.Exists(indexPath) ? WorldLibrary.ReadIndex(File.ReadAllText(indexPath)) : Array.Empty<WorldLibraryEntry>())
+            .ToDictionary(e => e.Seed);
+        foreach (var e in Directory.GetFiles(args[0], "world-*.meta.json").SelectMany(f => WorldLibrary.ReadIndex(File.ReadAllText(f))))
+            merged[e.Seed] = e;
+        var entries = merged.Values.ToList();
         File.WriteAllText(Path.Combine(args[0], WorldLibrary.IndexFileName), WorldLibrary.IndexJson(entries));
         output.WriteLine($"世界庫索引：{entries.Count} 個世界。");
         return 0;

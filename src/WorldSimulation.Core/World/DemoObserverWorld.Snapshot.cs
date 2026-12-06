@@ -22,7 +22,7 @@ namespace WorldSimulation.Core.World;
 public sealed partial class DemoObserverWorld
 {
     private static DemoObserverWorld ImportDirectSnapshot(
-        string json, JsonElement root, WorldRecipe recipe, DemoWeeklyTempConfig weekly, int days)
+        string json, JsonElement root, WorldRecipe recipe, DemoWeeklyTempConfig weekly, int days, bool preverified = false)
     {
         var state = root.GetProperty("State");
 
@@ -49,7 +49,8 @@ public sealed partial class DemoObserverWorld
             var report = reports[i];
             if (report.Week != weekBase + i + 1 || report.WorldTime != TimeSpan.FromDays(7L * report.Week))
                 Reject($"第 {weekBase + i + 1} 份週報的週次或世界時間不符");
-            DemoWeeklySettlement.Verify(report);
+            if (!preverified) // 世-13：已驗證過的世界庫存檔略過純驗證
+                DemoWeeklySettlement.Verify(report);
         }
         var earlierYears = ReadArray<DemoYearSummary>(state, "EarlierYears");
         var expectedYears = weekBase == 0 ? 0 : YearsBeforeWeek(weekBase + 1);
@@ -108,7 +109,7 @@ public sealed partial class DemoObserverWorld
                     Reject($"第 {report.Week} 週聚落 #{ledger.SettlementId} 記的上週收入與上週帳不符");
             previousReport = report;
         }
-        foreach (var report in reports)
+        foreach (var report in preverified ? Array.Empty<DemoWeekReport>() : reports) // 世-13：純驗證
             CheckSourceLedgers(report, map, sites, weekly, stocks, FarmlandBefore, WellsAt,
                 (s, week) => (waterKnowledge.Records is null ? 0
                     : DemoKnowledge.SourcePercent(waterKnowledge, sites, map, s, week, cultureHistory.MainHistory is null ? null : cultureHistory.TraitsAt,
@@ -392,12 +393,17 @@ public sealed partial class DemoObserverWorld
             Reject($"事件因果證據不合法（{causal.Problems[0]}；共 {causal.Problems.Count} 項）");
 
         // 第 08 章 c 節：讀檔與長測共用同一份不變量註冊表（第 04-1 章起從近期週報第一週檢查）。
-        if (DemoInvariants.Check(candidate).FirstOrDefault(r => !r.Ok) is { } broken)
+        if (!preverified && DemoInvariants.Check(candidate).FirstOrDefault(r => !r.Ok) is { } broken) // 世-13：純驗證
             Reject($"不變量 {broken.Id}（{broken.Name}）不成立：{broken.Problems[0]}");
 
         // ③ 安裝後重新匯出必須與檔案完全相同（含重算的時鐘、排程、亂數與世界指紋）。
-        if (!JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(candidate.ExportTempSave())))
-            Reject("存檔內容與種子重算或驗證後的狀態不一致");
+        // 第 02-5 步（效能）：字串完全相同時免解析比對（存檔都由 ExportTempSave 寫出，通常逐字相同）；不同才做結構比對。
+        if (!preverified)
+        {
+            var again = candidate.ExportTempSave();
+            if (!string.Equals(json, again, StringComparison.Ordinal) && !JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(again)))
+                Reject("存檔內容與種子重算或驗證後的狀態不一致");
+        }
         return candidate;
     }
 
