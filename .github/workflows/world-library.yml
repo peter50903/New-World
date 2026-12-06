@@ -12,8 +12,11 @@ on:
         description: 前史年數
         default: '150'
       map:
-        description: 地圖大小（small/medium/large/huge）
-        default: 'large'
+        description: 地圖大小（程式名稱：large＝選單的「中」、vast＝選單的「大」、huge＝巨大）
+        default: 'vast'
+      seeds:
+        description: 只生成這些種子（逗號分隔；留空＝1～世界數）
+        default: ''
 
 permissions:
   contents: write
@@ -25,12 +28,12 @@ jobs:
       list: ${{ steps.s.outputs.list }}
     steps:
       - id: s
-        run: echo "list=$(python3 -c "import json;print(json.dumps(list(range(1, int('${{ github.event.inputs.count }}') + 1))))")" >> "$GITHUB_OUTPUT"
+        run: echo "list=$(python3 -c "import json;s='${{ github.event.inputs.seeds }}'.strip();print(json.dumps([int(x) for x in s.split(',')] if s else list(range(1, int('${{ github.event.inputs.count }}') + 1))))")" >> "$GITHUB_OUTPUT"
 
   build:
     needs: seeds
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       max-parallel: 20
