@@ -195,7 +195,7 @@ public sealed partial class DemoObserverWorld
             }
             _sites = _sites.WithSettlementNames(chosen);
         }
-        // New-World 族-5：開局聚落群依地形抽種族（RELIGION 流實體局部亂數，不推進計數器）。
+        // New-World 族-5：開局聚落群依地形抽種族（ECOLOGY_INIT 流實體局部亂數，不推進計數器）。
         var races = weekly.HumanLifecycleEnabled ? DemoRaces.Opening(Map, _sites, _rng) : null;
         if (weekly.HumanLifecycleEnabled)
             _demography = DemoCohortDemography.Open(

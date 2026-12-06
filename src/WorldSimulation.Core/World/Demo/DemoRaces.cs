@@ -116,7 +116,7 @@ public static class DemoRaces
 
     /// <summary>
     /// 族-5：開局每個聚落群（與開局文化相同的分群）抽一個種族；群內聚落同族。
-    /// 抽樣用 RELIGION 流的實體局部亂數（實體＝群的序號，命名空間 <see cref="Namespace"/>；不推進計數器）。
+    /// 抽樣用世界種子 ECOLOGY_INIT 流的實體局部亂數（同一個世界種子，不同歷史種子的地盤相同）（實體＝群的序號，命名空間 <see cref="Namespace"/>；不推進計數器）。
     /// </summary>
     public static ImmutableSortedDictionary<int, string> Opening(DemoHexWorld map, DemoWorldSites sites, RngRegistry registry)
     {
@@ -127,7 +127,7 @@ public static class DemoRaces
         var clusters = DemoCultures.OpeningClusters(map, sites);
         for (var i = 0; i < clusters.Count; i++)
         {
-            var raw = EntityLocalRandom.Create(registry, EntityId.From((ulong)(i + 1)), RngStreams.Religion, Namespace).GetUInt64(0);
+            var raw = EntityLocalRandom.Create(registry, EntityId.From((ulong)(i + 1)), RngStreams.EcologyInit, Namespace).GetUInt64(0);
             var race = Pick(WeightsFor(TerrainOf(map, clusters[i])), raw);
             foreach (var s in clusters[i])
                 result[s.Id] = race;
