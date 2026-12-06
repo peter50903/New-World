@@ -56,15 +56,15 @@ jobs:
             --diagnose-living --seed 1 --years "$YEARS" --map large > /tmp/profile.txt 2>&1 || true
           grep -E '耗時|剖析' /tmp/profile.txt | tail -12 > /tmp/profile-lines.txt || true
           echo "::notice title=大地圖剖析（$YEARS 年）::$(cut -c1-1500 /tmp/profile-lines.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
-      - name: 世界庫讀檔剖析（第 02-5 步：大地圖種子 2）
+      - name: 世界庫讀檔剖析（第 02-5 步：世界庫種子 1）
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           tag=$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName --jq '[.[].tagName|select(startswith("world-library-v"))]|sort|last')
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern world-2.json.gz --dir /tmp/lib || exit 0
-          dotnet run --project head/src/WorldSimulation.ObserverCli --configuration Release --no-build -- --load-world /tmp/lib/world-2.json.gz > /tmp/load.txt 2>&1 || true
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern world-1.json.gz --dir /tmp/lib || exit 0
+          dotnet run --project head/src/WorldSimulation.ObserverCli --configuration Release --no-build -- --load-world /tmp/lib/world-1.json.gz > /tmp/load.txt 2>&1 || true
           echo "::notice title=世界庫讀檔剖析（$tag）::$(cut -c1-1500 /tmp/load.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
       - name: 史書逐字比對（PR 與基準版，中地圖 100 年）
         if: github.event_name == 'pull_request'
