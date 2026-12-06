@@ -5,6 +5,7 @@ namespace WorldSimulation.ObserverCli;
 /// <summary>
 /// 參-6：事件匯入檢查。用法：--check-events 資料夾
 /// 讀資料夾裡的 events*.csv 與 event_options*.csv（例如 GPT 寫好的草稿），和內建事件庫合併後驗證，
+/// 參-7：再做風格檢查（禁用詞見 config/rpg/style_banned.csv）。
 /// 通過就列出各階段、各人生重心的事件數；不通過就用中文說明哪裡錯。
 /// </summary>
 public static class CheckEventsCommand
@@ -33,6 +34,14 @@ public static class CheckEventsCommand
         catch (InvalidDataException e)
         {
             output.WriteLine($"✗ 檢查不通過：{e.Message}");
+            return 1;
+        }
+        var style = EventStyle.Problems(events.Concat(options));
+        if (style.Count > 0)
+        {
+            output.WriteLine($"✗ 風格檢查不通過（參-7：中世紀魔法奇幻，不用中式、武俠用詞），共 {style.Count} 處：");
+            foreach (var p in style.Take(40))
+                output.WriteLine("  " + p);
             return 1;
         }
         var builtIn = LifeCatalog.Default.Events.Count;
