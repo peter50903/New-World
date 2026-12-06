@@ -21,6 +21,8 @@ public static class CheckEventsCommand
             .Select(f => (Path.GetFileName(f), File.ReadAllText(f))).ToList();
         var options = Directory.GetFiles(args[0], "event_options*.csv").OrderBy(f => f, StringComparer.Ordinal)
             .Select(f => (Path.GetFileName(f), File.ReadAllText(f))).ToList();
+        var proposals = Directory.GetFiles(args[0], "glossary_proposal*.csv").OrderBy(f => f, StringComparer.Ordinal)
+            .Select(f => (Path.GetFileName(f), File.ReadAllText(f))).ToList();
         if (events.Count == 0 && options.Count == 0)
         {
             output.WriteLine("資料夾裡沒有 events*.csv 或 event_options*.csv。");
@@ -29,14 +31,14 @@ public static class CheckEventsCommand
         LifeCatalog catalog;
         try
         {
-            catalog = LifeCatalog.LoadWithExtra(events, options);
+            catalog = LifeCatalog.LoadWithExtra(events, options, proposals);
         }
         catch (InvalidDataException e)
         {
             output.WriteLine($"✗ 檢查不通過：{e.Message}");
             return 1;
         }
-        var style = EventStyle.Problems(events.Concat(options));
+        var style = EventStyle.Problems(events.Concat(options).Concat(proposals));
         if (style.Count > 0)
         {
             output.WriteLine($"✗ 風格檢查不通過（參-7：中世紀魔法奇幻，不用中式、武俠用詞），共 {style.Count} 處：");
