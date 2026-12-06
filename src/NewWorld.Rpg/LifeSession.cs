@@ -191,6 +191,10 @@ public sealed class LifeSession
                 Character.MaxHealth = Math.Max(10, Character.MaxHealth - 1);
                 Character.Health = Math.Min(Character.Health, MaxHealth);
             }
+            // 參-9：持有「每年回復」的道具或專長，每滿一年回復健康。
+            if (_days % DemoSettlementHistory.DaysPerYear == 0 && Character.Health > 0
+                && Character.GearBonus("每年回復", _catalog) is var regen and > 0)
+                Character.Health = Math.Min(MaxHealth, Character.Health + regen);
         }
         UpdateWorldFlags();
     }

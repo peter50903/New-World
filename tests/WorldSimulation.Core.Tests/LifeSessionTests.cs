@@ -119,6 +119,19 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
+    public void RegenItemsHealSlowly()
+    {
+        // 參-9：「每年回復」加成；火精暖石每年回復 4 點健康。
+        var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
+            new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
+        var c = new Character(birth, new[] { 10, 10, 10, 10, 10, 10 }, 0);
+        Assert.Equal(0, c.GearBonus("每年回復", LifeCatalog.Default));
+        c.Items.Add("火精暖石");
+        Assert.Equal(4, c.GearBonus("每年回復", LifeCatalog.Default));
+        Assert.Contains("每年回復 +4", LifeCatalog.Default.Describe("道具", "火精暖石"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SkillsRaiseFromProficientToExpert()
     {
         // 判-6：「熟練:技能」第一次提升到熟練（+2），第二次提升到專精（+4），之後不再提升。

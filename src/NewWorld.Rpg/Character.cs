@@ -72,7 +72,7 @@ public sealed class Character
 
     public int Score(Ability a) => Abilities[(int)a];
 
-    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限）的加成總和。</summary>
+    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
     public int GearBonus(string key, LifeCatalog? catalog)
     {
         if (catalog is null)
