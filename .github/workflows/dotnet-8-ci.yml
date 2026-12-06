@@ -11,6 +11,7 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+      # inbox/events 的 CSV 不在忽略清單：草稿 PR 會觸發 CI 做事件匯入檢查
   workflow_dispatch:
 
 concurrency:
@@ -302,6 +303,21 @@ jobs:
               echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(printf '%s' "$line" | sed 's/%/%25/g;s/\r/%0D/g' | cut -c1-3900)"
             done < "$f"
           done
+
+      - name: 事件收件匣檢查（參-6：GPT／Codex 交來的事件草稿）
+        if: hashFiles('inbox/events/*/events_*.csv') != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          for d in inbox/events/*/; do
+            ls "$d"events_*.csv > /dev/null 2>&1 || continue
+            out=$(dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --check-events "$d" 2>&1)
+            code=$?
+            msg=$(printf '%s' "$out" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+            if [ $code -eq 0 ]; then echo "::notice title=事件草稿 $d::$msg"; else echo "::error title=事件草稿 $d::$msg"; fail=1; fi
+          done
+          exit $fail
 
       - name: 玩一生（New-World 第 03 步：自動選擇，小地圖）
         if: hashFiles('WorldSimulation.sln') != ''
