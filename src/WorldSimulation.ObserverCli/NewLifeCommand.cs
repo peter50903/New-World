@@ -15,12 +15,31 @@ public static class NewLifeCommand
 
     public static int Run(IReadOnlyList<string> args, TextWriter output)
     {
-        var options = new NewLifeOptions();
-        string? from = null;
+        if (!TryStart(args, output, out var life, out var options, out var from, out var seconds))
+            return life is null && seconds < 0 ? 2 : 3;
+        output.WriteLine(from is null
+            ? $"=== 新的一生｜種子 {options.Seed}｜前史 {options.PrehistoryYears} 年｜地圖 {DemoMapSizes.Name(options.MapSize)}｜耗時 {seconds:0.0} 秒 ==="
+            : $"=== 新的一生｜世界庫 {Path.GetFileName(from)}｜開局序號 {options.StartNumber}｜耗時 {seconds:0.0} 秒 ===");
+        foreach (var line in life!.Opening)
+            output.WriteLine(line);
+        var places = NewLifeStarter.BirthPlaces(life.World);
+        output.WriteLine();
+        output.WriteLine("── 這個世界可選的出身（可出生的聚落數）──");
+        output.WriteLine(string.Join("、", Enum.GetValues<BirthStatus>().Select(s => $"{BirthStatuses.Name(s)} {places.Count(p => NewLifeStarter.Allows(s, p))}")));
+        return 0;
+    }
+
+    /// <summary>解析開局參數並出生（--new-life 與 --play 共用）。失敗時 seconds＜0＝參數錯誤，否則＝無法出生。</summary>
+    internal static bool TryStart(IReadOnlyList<string> args, TextWriter output, out NewLife? life, out NewLifeOptions options, out string? from, out double seconds)
+    {
+        life = null;
+        seconds = -1;
+        options = new NewLifeOptions();
+        from = null;
         if (args.Count % 2 != 0)
         {
             output.WriteLine(Usage);
-            return 2;
+            return false;
         }
         for (var i = 0; i + 1 < args.Count; i += 2)
         {
@@ -56,31 +75,23 @@ public static class NewLifeCommand
                     break;
                 default:
                     output.WriteLine(Usage);
-                    return 2;
+                    return false;
             }
         }
 
         var clock = Stopwatch.StartNew();
-        NewLife life;
         try
         {
-            // 世-11：從世界庫開局時直接讀檔（種子取自存檔名以外的開局設定不影響世界本身）。
+            // 世-11：從世界庫開局時直接讀檔。
             life = from is null ? NewLifeStarter.Start(options) : NewLifeStarter.Born(WorldLibrary.Load(from), options);
         }
         catch (InvalidOperationException e)
         {
             output.WriteLine($"無法出生：{e.Message}");
-            return 3;
+            seconds = 0;
+            return false;
         }
-        output.WriteLine(from is null
-            ? $"=== 新的一生｜種子 {options.Seed}｜前史 {options.PrehistoryYears} 年｜地圖 {DemoMapSizes.Name(options.MapSize)}｜耗時 {clock.Elapsed.TotalSeconds:0.0} 秒 ==="
-            : $"=== 新的一生｜世界庫 {Path.GetFileName(from)}｜開局序號 {options.StartNumber}｜耗時 {clock.Elapsed.TotalSeconds:0.0} 秒 ===");
-        foreach (var line in life.Opening)
-            output.WriteLine(line);
-        var places = NewLifeStarter.BirthPlaces(life.World);
-        output.WriteLine();
-        output.WriteLine("── 這個世界可選的出身（可出生的聚落數）──");
-        output.WriteLine(string.Join("、", Enum.GetValues<BirthStatus>().Select(s => $"{BirthStatuses.Name(s)} {places.Count(p => NewLifeStarter.Allows(s, p))}")));
-        return 0;
+        seconds = clock.Elapsed.TotalSeconds;
+        return true;
     }
 }
