@@ -59,7 +59,7 @@ public static class DemoHumanRulesSource
             RaceId = raceId,
             FertileAgeMaxYears = DemoRaces.ConvertAge(settings.FertileAgeMaxYears,
                 int.Parse(human["AdultAge"], CultureInfo.InvariantCulture), int.Parse(human["TypicalLifespanYears"], CultureInfo.InvariantCulture),
-                int.Parse(race["AdultAge"], CultureInfo.InvariantCulture), int.Parse(race["TypicalLifespanYears"], CultureInfo.InvariantCulture))
+                int.Parse(race["AdultAge"], CultureInfo.InvariantCulture), int.Parse(race["TypicalLifespanYears"], CultureInfo.InvariantCulture), roundUp: true)
         };
     }
 

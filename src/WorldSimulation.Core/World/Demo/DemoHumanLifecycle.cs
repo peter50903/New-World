@@ -24,7 +24,7 @@ internal static class DemoHumanLifecycle
         var races = DemoRaces.Playable.Where(r => r != DemoRaces.Human).ToImmutableSortedDictionary(r => r, r =>
         {
             var rules = DemoHumanRulesSource.Load(r);
-            var e = DemoRaces.ConvertAge(elder, human, rules);
+            var e = DemoRaces.ConvertAge(elder, human.AdultAgeYears, human.TypicalLifespanYears, rules.AdultAgeYears, rules.TypicalLifespanYears, roundUp: true);
             return rules with { NaturalDeathMinAgeYears = e, ElderAgeYears = e };
         });
         return human with { Races = races };

@@ -21,8 +21,11 @@ public sealed class DemoRacesTests
         Assert.Equal(450, DemoRaces.ConvertAge(75, rules, elf));
         Assert.Equal(18, DemoRaces.HumanAge(30, 18, 75, 30, 450));
         // 育齡上限、老年依 族-4 換算。
-        Assert.Equal(DemoRaces.ConvertAge(45, rules, elf), elf.FertileAgeMaxYears);
-        Assert.Equal(DemoRaces.ConvertAge(rules.Elder, rules, elf), elf.Elder);
+        Assert.Equal(DemoRaces.ConvertAge(45, 18, 75, 30, 450, roundUp: true), elf.FertileAgeMaxYears);
+        Assert.Equal(DemoRaces.ConvertAge(rules.Elder, 18, 75, 30, 450, roundUp: true), elf.Elder);
+        // 未滿人類育齡上限的年齡，換算後也未滿各族的育齡上限（獸人 44 歲與 45 歲向下取整會相同）。
+        foreach (var race in DemoRaces.Playable)
+            Assert.True(DemoRaces.ConvertAge(44, rules, rules.For(race)) < rules.For(race).FertileAgeMaxYears, race);
         Assert.Same(rules, rules.For(DemoRaces.Human));
         Assert.Same(rules, rules.For("不存在"));
         foreach (var race in DemoRaces.Playable)

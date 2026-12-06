@@ -44,14 +44,18 @@ public static class DemoRaces
         return ConvertAge(humanAge, human.AdultAgeYears, human.TypicalLifespanYears, race.AdultAgeYears, race.TypicalLifespanYears);
     }
 
-    /// <summary>族-4 的換算（數字版，給 RPG 用）。</summary>
-    public static int ConvertAge(int humanAge, int humanAdult, int humanLifespan, int raceAdult, int raceLifespan)
+    /// <summary>
+    /// 族-4 的換算（數字版，給 RPG 用）。<paramref name="roundUp"/>＝向上取整（給「未滿」的上界用，例如育齡上限：
+    /// 未滿人類上界的年齡換算後一定也未滿換算後的上界）；預設向下取整。
+    /// </summary>
+    public static int ConvertAge(int humanAge, int humanAdult, int humanLifespan, int raceAdult, int raceLifespan, bool roundUp = false)
     {
         if (humanAdult == raceAdult && humanLifespan == raceLifespan)
             return humanAge;
+        long Div(long a, long b) => roundUp ? (a + b - 1) / b : a / b;
         if (humanAge < humanAdult)
-            return (int)((long)humanAge * raceAdult / humanAdult);
-        return checked(raceAdult + (int)((long)(humanAge - humanAdult) * (raceLifespan - raceAdult) / (humanLifespan - humanAdult)));
+            return (int)Div((long)humanAge * raceAdult, humanAdult);
+        return checked(raceAdult + (int)Div((long)(humanAge - humanAdult) * (raceLifespan - raceAdult), humanLifespan - humanAdult));
     }
 
     /// <summary>族-4 的反向換算：某族年齡相當於人類幾歲（向下取整）。</summary>
