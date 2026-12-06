@@ -472,8 +472,8 @@ public sealed class LifeSession
                 result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
             case "身分" or "降為":
-                var level = SocialRank.Level(effect.Target);
-                if (effect.Key == "身分" ? level > SocialRank.Level(c.Rank) : level < SocialRank.Level(c.Rank))
+                var rankLevel = SocialRank.Level(effect.Target);
+                if (effect.Key == "身分" ? rankLevel > SocialRank.Level(c.Rank) : rankLevel < SocialRank.Level(c.Rank))
                 {
                     c.Rank = effect.Target;
                     c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");
