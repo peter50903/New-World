@@ -406,7 +406,6 @@ public sealed partial class DemoObserverWorld
 
         DemoPerf.Mark("讀檔：不變量");
         // ③ 安裝後重新匯出必須與檔案完全相同（含重算的時鐘、排程、亂數與世界指紋）。
-<<<<<<< HEAD
         // 第 02-5 步（效能）：字串完全相同時免解析比對（存檔都由 ExportTempSave 寫出，通常逐字相同）；不同才做結構比對。
         if (!preverified)
         {
@@ -414,11 +413,7 @@ public sealed partial class DemoObserverWorld
             if (!string.Equals(json, again, StringComparison.Ordinal) && !JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(again)))
                 Reject("存檔內容與種子重算或驗證後的狀態不一致");
         }
-=======
-        if (!JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(candidate.ExportTempSave())))
-            Reject("存檔內容與種子重算或驗證後的狀態不一致");
         DemoPerf.Mark("讀檔：③ 重新匯出比對");
->>>>>>> origin/main
         return candidate;
     }
 
