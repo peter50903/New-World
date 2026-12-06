@@ -65,7 +65,7 @@ public sealed class LifeSession
         var abilities = Enumerable.Range(0, 6).Select(_ => RollAbility()).ToArray();
         Character = new Character(life.Player, abilities, StartingGold(life.Player.Status))
         {
-            Rank = BirthStatuses.Name(life.Player.Status),
+            Rank = SocialRank.AtBirth(life.Player),
         };
         Character.Recompute(0, AdultAge, _catalog);
         Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{BirthStatuses.Name(life.Player.Status)}出身。");
@@ -506,6 +506,15 @@ public sealed class LifeSession
                 c.Recompute(Age, AdultAge, _catalog);
                 result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
+            case "晉爵":
+                var promoted = SocialRank.Promote(c.Rank, effect.Amount);
+                if (promoted != c.Rank)
+                {
+                    c.Rank = promoted;
+                    c.Biography.Add($"{Age} 歲：受封為{promoted}。");
+                    result.Add($"你受封為{promoted}。");
+                }
+                break;
             case "身分" or "降為":
                 var rankLevel = SocialRank.Level(effect.Target);
                 if (effect.Key == "身分" ? rankLevel > SocialRank.Level(c.Rank) : rankLevel < SocialRank.Level(c.Rank))
@@ -635,11 +644,14 @@ public sealed class LifeSession
     private string Format(string text)
     {
         var c = Character;
-        return text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
+        text = text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
             .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
             .Replace("{世界事件}", _currentNews is { } news ? NewsText(news) : "")
-            .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName));
+            .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName))
+            .Replace("{身分}", c.Rank);
+        // 態-14：依目前身分換的文字，例：{爵:聯姻對象}。
+        return RankText.Fill(text, c.Rank);
     }
 
     // ── 規則細節 ──

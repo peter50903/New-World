@@ -120,6 +120,9 @@ public sealed record PlayerCharacter(
     BirthParent Father,
     BirthParent Mother)
 {
+    /// <summary>態-14：出生聚落的等級（貴族出身依此決定爵位）。</summary>
+    public DemoSettlementTier SettlementTier { get; init; }
+
     /// <summary>企劃書 生-10：繼承的位子（例如「席恩原的王位」）；一般人出身為 null。</summary>
     public string? Claim { get; init; }
 
