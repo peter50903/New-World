@@ -336,7 +336,8 @@ public sealed class LifeSession
     {
         var candidates = _catalog.Events.Where(e => e.Stage == stage && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
-            && !(_lastSeenDay.TryGetValue(e.Id, out var seen) && _days - seen < TempRepeatCooldownDays && e.Conditions.All(c => c.Key != "世界"))
+            && !(_lastSeenDay.TryGetValue(e.Id, out var seen)
+                && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays))
             && e.Conditions.All(Holds)).ToList();
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")).ToList();
@@ -355,6 +356,9 @@ public sealed class LifeSession
         }
         _worldFlags.Clear();
     }
+
+    /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>
+    public const int TempWorldCooldownDays = 2 * 365;
 
     /// <summary>【TEMP】時-15：每段最多幾個世界事件。</summary>
     public const int TempWorldEventsPerPeriod = 2;
