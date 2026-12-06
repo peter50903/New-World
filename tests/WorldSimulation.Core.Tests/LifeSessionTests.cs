@@ -162,6 +162,16 @@ public sealed class LifeSessionTests
         Assert.Contains("流民", SocialRank.Expand("平民|神職"));
         Assert.DoesNotContain("貴族", SocialRank.Expand("平民|神職"));
         Assert.True(SocialRank.Stipend("騎士") > 0);
+        // 態-14：五等爵、出生爵位、晉爵、依身分換文字。
+        Assert.Contains("伯爵", SocialRank.Expand("貴族"));
+        Assert.DoesNotContain("騎士", SocialRank.Expand("貴族"));
+        Assert.Equal("伯爵", SocialRank.BirthTitle(DemoSettlementTier.Town));
+        Assert.Equal("子爵", SocialRank.Promote("男爵", 1));
+        Assert.Equal("公爵", SocialRank.Promote("侯爵", 5));
+        Assert.Equal("騎士", SocialRank.Promote("農民", 1));
+        Assert.Equal("王族", SocialRank.Promote("王族", 2));
+        Assert.Equal(new LifeEffect("晉爵", "", 1), LifeEffect.Parse("晉爵+1", "測試"));
+        Assert.Equal("鄰近貴族家的繼承人", RankText.Fill("{爵:聯姻對象}", "伯爵"));
     }
 
     [Fact]

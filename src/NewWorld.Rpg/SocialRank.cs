@@ -1,19 +1,25 @@
+using WorldSimulation.Core.World.Demo;
+
 namespace NewWorld.Rpg;
 
 /// <summary>
-/// 態-12、態-13：目前身分。出生時等於出身，之後隨人生改變（受封、祝聖、被逐、破產）。
-/// 事件用 `身分=…` 標明適用的階層；可以寫單一身分，也可以寫群組（平民、上流）。
+/// 態-12、態-13、態-14：目前身分與爵位。出生時等於出身（貴族依家族統治的聚落大小決定爵位），之後隨人生改變。
+/// 事件用 `身分=…` 標明適用的階層；可以寫單一身分，也可以寫群組（平民、貴族、上流）。
 /// </summary>
 public static class SocialRank
 {
     /// <summary>所有身分，由低到高。</summary>
-    public static readonly string[] All = { "流民", "農民", "工匠", "士兵", "商人", "神職", "騎士", "貴族", "王族" };
+    public static readonly string[] All = { "流民", "農民", "工匠", "士兵", "商人", "神職", "騎士", "男爵", "子爵", "伯爵", "侯爵", "公爵", "王族" };
+
+    /// <summary>態-14：五等爵（男、子、伯、侯、公）。</summary>
+    public static readonly string[] Peerage = { "男爵", "子爵", "伯爵", "侯爵", "公爵" };
 
     /// <summary>條件可用的群組名稱。</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Groups = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["平民"] = new[] { "流民", "農民", "工匠", "士兵", "商人" },
-        ["上流"] = new[] { "騎士", "貴族", "王族" },
+        ["貴族"] = Peerage,
+        ["上流"] = new[] { "騎士", "男爵", "子爵", "伯爵", "侯爵", "公爵", "王族" },
     };
 
     /// <summary>身分高低（All 的位置）。</summary>
@@ -27,6 +33,33 @@ public static class SocialRank
     public static IEnumerable<string> Expand(string value)
         => value.Split('|').SelectMany(v => Groups.TryGetValue(v, out var g) ? g : new[] { v });
 
+    /// <summary>【TEMP】態-14：貴族出身的爵位依家族統治的聚落：營地 男爵、村莊 子爵、城鎮 伯爵、城市 侯爵、首都 公爵。</summary>
+    public static string BirthTitle(DemoSettlementTier tier) => tier switch
+    {
+        DemoSettlementTier.Camp => "男爵",
+        DemoSettlementTier.Village => "子爵",
+        DemoSettlementTier.Town => "伯爵",
+        DemoSettlementTier.City => "侯爵",
+        _ => "公爵",
+    };
+
+    /// <summary>態-12、態-14：出生時的身分。</summary>
+    public static string AtBirth(PlayerCharacter player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return player.Status == BirthStatus.Noble ? BirthTitle(player.SettlementTier) : BirthStatuses.Name(player.Status);
+    }
+
+    /// <summary>態-14：晉爵 N 級——騎士、男爵…公爵往上走（最高公爵）；平民晉爵 1 級成為騎士；王族不變。</summary>
+    public static string Promote(string rank, int steps)
+    {
+        if (rank == "王族" || steps <= 0)
+            return rank;
+        var ladder = new[] { "騎士" }.Concat(Peerage).ToArray();
+        var i = Array.IndexOf(ladder, rank);
+        return ladder[Math.Clamp(i + steps, 0, ladder.Length - 1)];
+    }
+
     /// <summary>【TEMP】時-13：每半年的生活開銷。</summary>
     public static int LivingCost(string rank) => rank switch
     {
@@ -35,17 +68,25 @@ public static class SocialRank
         "工匠" or "士兵" => 3,
         "商人" => 5,
         "騎士" => 6,
-        "貴族" => 10,
-        "王族" => 15,
+        "男爵" => 8,
+        "子爵" => 9,
+        "伯爵" => 11,
+        "侯爵" => 13,
+        "公爵" => 15,
+        "王族" => 20,
         _ => 3,
     };
 
-    /// <summary>【TEMP】時-13：騎士、貴族、王族每半年的封地或俸祿收入。</summary>
+    /// <summary>【TEMP】時-13：騎士與貴族每半年的封地或俸祿收入。</summary>
     public static int Stipend(string rank) => rank switch
     {
         "騎士" => 5,
-        "貴族" => 10,
-        "王族" => 20,
+        "男爵" => 8,
+        "子爵" => 10,
+        "伯爵" => 14,
+        "侯爵" => 18,
+        "公爵" => 22,
+        "王族" => 30,
         _ => 0,
     };
 }

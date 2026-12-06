@@ -149,7 +149,7 @@ public static class NewLifeStarter
             dayOfYear -= MonthDays[month++];
 
         var player = new PlayerCharacter(name, sex, Race, status, CurrentYear(world), month + 1, dayOfYear + 1,
-            place.SettlementId, place.Name, father, mother) { Claim = claim, SuccessionRank = rank, SuccessionLaw = law?.Name };
+            place.SettlementId, place.Name, father, mother) { Claim = claim, SuccessionRank = rank, SuccessionLaw = law?.Name, SettlementTier = place.Tier };
         return new NewLife(world, player, Opening(world, player, place));
     }
 

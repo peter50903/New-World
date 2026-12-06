@@ -62,7 +62,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 /// <summary>事件效果（企劃書 時-3、態-）。</summary>
 public sealed record LifeEffect(string Key, string Target, int Amount)
 {
-    private static readonly string[] AmountKeys = { "金幣", "健康", "健康上限", "善惡", "善名", "惡名", "暗中惡行" };
+    private static readonly string[] AmountKeys = { "金幣", "健康", "健康上限", "善惡", "善名", "惡名", "暗中惡行", "晉爵" };
 
     public static IReadOnlyList<LifeEffect> ParseList(string text, string where)
         => LifeCondition.Split(text).Select(t => Parse(t, where)).ToArray();
@@ -287,6 +287,10 @@ public sealed class LifeCatalog
             foreach (var w in LifeCondition.ParseList(e["條件"], where).Where(c => c.Key == "世界"))
                 if (!LifeSession.WorldFlags.Contains(w.Value))
                     throw new InvalidDataException($"{where}：世界記號「{w.Value}」不存在，可用的有：{string.Join("、", LifeSession.WorldFlags)}。");
+            // 態-14：{爵:鍵} 必須在 rank_text.csv 裡。
+            var texts = new[] { e["內容"] }.Concat(opts.SelectMany(o => new[] { o.Text, o.SuccessText, o.FailureText }));
+            if (texts.SelectMany(RankText.KeysIn).FirstOrDefault(k => !RankText.Keys.Contains(k)) is { } missingKey)
+                throw new InvalidDataException($"{where}：文字用了「{{爵:{missingKey}}}」，但 rank_text.csv 沒有這個鍵。");
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
                 LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts));
         }
