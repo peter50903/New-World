@@ -171,7 +171,8 @@ public sealed class LifeSessionTests
         Assert.Equal("騎士", SocialRank.Promote("農民", 1));
         Assert.Equal("王族", SocialRank.Promote("王族", 2));
         Assert.Equal(new LifeEffect("晉爵", "", 1), LifeEffect.Parse("晉爵+1", "測試"));
-        Assert.Equal("鄰近貴族家的繼承人", RankText.Fill("{爵:聯姻對象}", "伯爵"));
+        Assert.Equal("鄰近貴族家的繼承人", RankText.Fill("{爵:聯姻對象}", "騎士"));
+        Assert.Equal("鄰領伯爵家的繼承人", RankText.Fill("{爵:聯姻對象}", "伯爵"));
     }
 
     [Fact]
