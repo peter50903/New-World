@@ -7,6 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 企劃書的數值與清單（config/rpg/*.csv）內嵌在組件裡，命令列、測試與 Godot 讀同一份。 -->
+    <EmbeddedResource Include="..\..\config\rpg\*.csv" LogicalName="rpg.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 冒險人生核心：純 .NET，只引用歷史引擎，不得引用 Godot（總綱第 5 節）。 -->
     <ProjectReference Include="..\WorldSimulation.Core\WorldSimulation.Core.csproj" />
   </ItemGroup>

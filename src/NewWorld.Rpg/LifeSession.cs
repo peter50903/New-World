@@ -1,0 +1,478 @@
+using WorldSimulation.Core.Entity;
+using WorldSimulation.Core.Rng;
+using WorldSimulation.Core.World;
+using WorldSimulation.Core.World.Demo;
+
+namespace NewWorld.Rpg;
+
+/// <summary>畫面上的一個選項（企劃書 時-8：需要檢定時附上檢定與成功機率）。</summary>
+public sealed record LifeChoice(string Text, string? Check, double? Chance);
+
+/// <summary>要玩家選擇的一個畫面。<see cref="Choices"/> 為空表示這一生已結束。</summary>
+public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IReadOnlyList<LifeChoice> Choices);
+
+/// <summary>
+/// 第 03 步：一段人生（企劃書 時-、態-、判-）。童年依階段帶過；16 歲成年後每半年選人生重心，世界跟著推進，再觸發事件。
+/// 同一個世界存檔＋同樣的開局設定＋同樣的選擇＝同樣的人生（總綱法則 8）。
+/// </summary>
+public sealed class LifeSession
+{
+    public const string RngNamespace = "NEWWORLD-LIFE-v1";
+
+    /// <summary>【TEMP】時-11：成年年齡、童年事件的年齡與階段。</summary>
+    public const int AdultAge = 16;
+    private static readonly (int Age, string Stage)[] ChildhoodSlots =
+    {
+        (3, "幼年"), (5, "幼年"), (7, "幼年"), (8, "少年"), (10, "少年"), (12, "少年"), (14, "少年"),
+    };
+
+    /// <summary>【TEMP】時-5、時-11：一個時段半年、每段 2 個事件。</summary>
+    public const int PeriodDays = 182;
+    public const int EventsPerPeriod = 2;
+
+    /// <summary>【TEMP】時-14：可重複的事件，同一個事件至少隔幾天才會再出現（4 年）。</summary>
+    public const int TempRepeatCooldownDays = 4 * 365;
+
+    /// <summary>【TEMP】態-5：暗中惡行曝光成惡名的機率（百分比）。</summary>
+    public const int TempExposurePercent = 30;
+
+    private readonly LifeCatalog _catalog;
+    private readonly EntityLocalRandom _random;
+    private readonly Queue<(int Age, string Stage)> _childhood = new(ChildhoodSlots);
+    private readonly Queue<LifeEvent> _pending = new();
+    private readonly HashSet<string> _worldFlags = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lastSeenDay = new(StringComparer.Ordinal);
+    private ulong _draws;
+    private int _days;
+    private LifeEvent? _current;
+    private IReadOnlyList<LifeEventOption> _currentOptions = Array.Empty<LifeEventOption>();
+    private string? _focus;
+    private bool _choosingFocus;
+    private long _ruler;
+
+    private LifeSession(NewLife life, NewLifeOptions options, LifeCatalog catalog)
+    {
+        World = life.World;
+        _catalog = catalog;
+        _random = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, life.Player.SettlementId))),
+            RngStreams.Character, $"{RngNamespace}#{options.StartNumber}");
+        var abilities = Enumerable.Range(0, 6).Select(_ => RollAbility()).ToArray();
+        Character = new Character(life.Player, abilities, StartingGold(life.Player.Status));
+        Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{BirthStatuses.Name(life.Player.Status)}出身。");
+        _ruler = RulerId();
+        Prompt = new LifePrompt("新的一生", life.Opening.Concat(new[]
+        {
+            "",
+            "── 天賦 ──",
+            string.Join("　", Enum.GetValues<Ability>().Select(a => $"{Rules.Name(a)} {Character.Score(a)}")),
+        }).ToArray(), new[] { new LifeChoice("開始這一生", null, null) });
+    }
+
+    public DemoObserverWorld World { get; }
+    public Character Character { get; }
+    public LifePrompt Prompt { get; private set; }
+    public bool Ended => !Character.Alive;
+    public int Age => _days / DemoSettlementHistory.DaysPerYear;
+    public int ChoicesMade { get; private set; }
+
+    public static LifeSession Start(NewLife life, NewLifeOptions options, LifeCatalog? catalog = null)
+    {
+        ArgumentNullException.ThrowIfNull(life);
+        ArgumentNullException.ThrowIfNull(options);
+        return new LifeSession(life, options, catalog ?? LifeCatalog.Default);
+    }
+
+    /// <summary>做出選擇；回傳這個選擇的結果文字，<see cref="Prompt"/> 換成下一個畫面。</summary>
+    public IReadOnlyList<string> Choose(int index)
+    {
+        if (Ended)
+            throw new InvalidOperationException("這一生已經結束了。");
+        if (index < 0 || index >= Prompt.Choices.Count)
+            throw new ArgumentOutOfRangeException(nameof(index), $"請選 1～{Prompt.Choices.Count}。");
+        ChoicesMade++;
+        var result = new List<string>();
+        if (_choosingFocus)
+        {
+            _choosingFocus = false;
+            _focus = _catalog.Focuses[index].Name;
+            RunPeriod(result);
+        }
+        else if (_current is { } e)
+        {
+            Resolve(e, _currentOptions[index], result);
+            _current = null;
+        }
+        Proceed();
+        return result;
+    }
+
+    private void Proceed()
+    {
+        while (true)
+        {
+            if (!Character.Alive)
+            {
+                Prompt = DeathPrompt();
+                return;
+            }
+            if (_pending.Count > 0)
+            {
+                Present(_pending.Dequeue());
+                return;
+            }
+            if (_childhood.Count > 0)
+            {
+                var (age, stage) = _childhood.Dequeue();
+                AdvanceTo(age);
+                QueueEvents(stage, 1);
+                continue;
+            }
+            if (Age < AdultAge)
+            {
+                AdvanceTo(AdultAge);
+                Character.Biography.Add($"{Age} 歲：成年。");
+                continue;
+            }
+            _choosingFocus = true;
+            Prompt = FocusPrompt();
+            return;
+        }
+    }
+
+    // ── 時間 ──
+
+    private void AdvanceTo(int age) => AdvanceDays(age * DemoSettlementHistory.DaysPerYear - _days);
+
+    private void AdvanceDays(int days)
+    {
+        for (var d = 0; d < days; d++)
+        {
+            World.AdvanceOneDay();
+            _days++;
+            // 時-12：40 歲後每年健康上限 －1。
+            if (_days % DemoSettlementHistory.DaysPerYear == 0 && Age >= 40)
+            {
+                Character.MaxHealth = Math.Max(10, Character.MaxHealth - 1);
+                Character.Health = Math.Min(Character.Health, Character.MaxHealth);
+            }
+        }
+        UpdateWorldFlags();
+    }
+
+    /// <summary>時-7：世界事件找上玩家（統治者更替、家鄉成廢墟）。</summary>
+    private void UpdateWorldFlags()
+    {
+        var ruler = RulerId();
+        if (_ruler != 0 && ruler != 0 && ruler != _ruler)
+            _worldFlags.Add("統治者更替");
+        _ruler = ruler;
+        if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Character.Birth.SettlementId) is { IsRuin: true })
+            _worldFlags.Add("家鄉成遺跡");
+    }
+
+    private long RulerId()
+    {
+        var liege = World.Realms().Liege;
+        var top = Character.Birth.SettlementId;
+        for (var guard = 0; guard < 64 && liege.TryGetValue(top, out var up); guard++)
+            top = up;
+        return World.RepresentativesOf(top).Where(r => r.Role == DemoRepresentativeRole.Leader).Select(r => r.Id).DefaultIfEmpty(0).Min();
+    }
+
+    /// <summary>時-5、時-12、時-13：過完半年——世界推進、收支、壽命，再觸發這一段的事件。</summary>
+    private void RunPeriod(List<string> result)
+    {
+        var focus = _catalog.Focuses.First(f => f.Name == _focus);
+        AdvanceDays(PeriodDays);
+        var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
+        income += Stipend(Character.Birth.Status);
+        var cost = LivingCost(Character.Birth.Status);
+        Character.Gold += income;
+        result.Add($"這半年你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
+        if (Character.Gold < cost)
+        {
+            Character.Gold = 0;
+            Hurt(5, "貧病");
+            result.Add("生活拮据，你常常餓著肚子。");
+        }
+        else
+        {
+            Character.Gold -= cost;
+        }
+        if (Age >= 50 && Character.Alive)
+        {
+            var p = (Age - 50) * (Age - 50) / 4000.0;
+            if (Roll(p))
+            {
+                Die("年老");
+                return;
+            }
+        }
+        QueueEvents("成年", EventsPerPeriod);
+    }
+
+    // ── 事件 ──
+
+    private void QueueEvents(string stage, int count)
+    {
+        var candidates = _catalog.Events.Where(e => e.Stage == stage && (e.Focus is null || e.Focus == _focus)
+            && !(e.Once && Character.SeenEvents.Contains(e.Id))
+            && !(_lastSeenDay.TryGetValue(e.Id, out var seen) && _days - seen < TempRepeatCooldownDays && e.Conditions.All(c => c.Key != "世界"))
+            && e.Conditions.All(Holds)).ToList();
+        // 世界事件優先（時-7），其餘依權重抽，不重複。
+        foreach (var e in candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")))
+            _pending.Enqueue(e);
+        var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界")).ToList();
+        for (var i = 0; i < count && rest.Count > 0; i++)
+        {
+            var pick = Weighted(rest);
+            rest.Remove(pick);
+            _pending.Enqueue(pick);
+        }
+        _worldFlags.Clear();
+    }
+
+    private void Present(LifeEvent e)
+    {
+        Character.SeenEvents.Add(e.Id);
+        _lastSeenDay[e.Id] = _days;
+        _current = e;
+        _currentOptions = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
+        Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
+            _currentOptions.Select(o => o.Check is null
+                ? new LifeChoice(Format(o.Text), null, null)
+                : new LifeChoice(Format(o.Text), $"{o.Check} 難度 {o.Dc}", Rules.Chance(Character.Bonus(o.Check), o.Dc))).ToArray());
+    }
+
+    private void Resolve(LifeEvent e, LifeEventOption option, List<string> result)
+    {
+        var success = true;
+        if (option.Check is { } check)
+        {
+            var bonus = Character.Bonus(check);
+            var roll = Next(20) + 1;
+            success = roll + bonus >= option.Dc;
+            result.Add($"{check}檢定：擲出 {roll}{bonus:+0;-0;+0}＝{roll + bonus}，難度 {option.Dc}，{(success ? "成功" : "失敗")}。");
+        }
+        var text = success ? option.SuccessText : option.FailureText;
+        if (text.Length > 0)
+            result.Add(Format(text));
+        // 傳記先記下這件事，再套用效果（效果可能讓角色死亡，死因要記在後面）。
+        Character.Biography.Add($"{Age} 歲：{e.Title}——{Format(option.Text)}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
+        foreach (var effect in success ? option.Success : option.Failure)
+            Apply(effect, result);
+    }
+
+    private void Apply(LifeEffect effect, List<string> result)
+    {
+        var c = Character;
+        switch (effect.Key)
+        {
+            case "金幣":
+                c.Gold = Math.Max(0, c.Gold + effect.Amount);
+                break;
+            case "健康":
+                if (effect.Amount < 0)
+                    Hurt(-effect.Amount, "傷病");
+                else
+                    c.Health = Math.Min(c.MaxHealth, c.Health + effect.Amount);
+                break;
+            case "健康上限":
+                c.MaxHealth = Math.Clamp(c.MaxHealth + effect.Amount, 10, 100);
+                c.Health = Math.Min(c.Health, c.MaxHealth);
+                break;
+            case "善惡":
+                c.Morality = Math.Clamp(c.Morality + effect.Amount, -100, 100);
+                break;
+            case "善名":
+                c.GoodFame = Math.Max(0, c.GoodFame + effect.Amount);
+                break;
+            case "惡名":
+                c.BadFame = Math.Max(0, c.BadFame + effect.Amount);
+                break;
+            case "暗中惡行":
+                // 態-5：本心照樣沉淪；有機會被人知道，變成惡名。
+                c.Morality = Math.Clamp(c.Morality - effect.Amount, -100, 100);
+                if (Next(100) < TempExposurePercent)
+                {
+                    c.BadFame += effect.Amount;
+                    result.Add("（這件事還是傳了出去。）");
+                }
+                break;
+            case "熟練":
+                c.Proficiencies.Add(effect.Target);
+                break;
+            case "標記":
+                c.Flags.Add(effect.Target);
+                break;
+            case "移除標記":
+                c.Flags.Remove(effect.Target);
+                break;
+            case "屬性":
+                var a = (int)Rules.ParseAbility(effect.Target)!.Value;
+                c.Abilities[a] = Math.Clamp(c.Abilities[a] + effect.Amount, 1, 20);
+                break;
+            case "死亡":
+                Die(effect.Target);
+                break;
+        }
+    }
+
+    private bool Holds(LifeCondition condition)
+    {
+        var c = Character;
+        int? number = condition.Key switch
+        {
+            "年齡" => Age,
+            "金幣" => (int)Math.Min(int.MaxValue, c.Gold),
+            "健康" => c.Health,
+            "善惡" => c.Morality,
+            "善名" => c.GoodFame,
+            "惡名" => c.BadFame,
+            _ => null,
+        };
+        if (number is { } n)
+        {
+            var v = int.Parse(condition.Value, System.Globalization.CultureInfo.InvariantCulture);
+            return condition.Op switch
+            {
+                ">=" => n >= v,
+                "<=" => n <= v,
+                ">" => n > v,
+                "<" => n < v,
+                "=" => n == v,
+                "!=" => n != v,
+                _ => false,
+            };
+        }
+        string? text = condition.Key switch
+        {
+            "出身" => BirthStatuses.Name(c.Birth.Status),
+            "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
+            "重心" => _focus ?? "",
+            _ => null,
+        };
+        if (text is not null)
+        {
+            var match = condition.Value.Split('|').Contains(text);
+            return condition.Op == "=" ? match : !match;
+        }
+        return condition.Key switch
+        {
+            "標記" => c.Flags.Contains(condition.Value),
+            "無標記" => !c.Flags.Contains(condition.Value),
+            "世界" => _worldFlags.Contains(condition.Value),
+            _ => false,
+        };
+    }
+
+    // ── 畫面 ──
+
+    private LifePrompt FocusPrompt()
+    {
+        var c = Character;
+        var lines = new[]
+        {
+            $"第 {NewLifeStarter.CurrentYear(World)} 年，你 {Age} 歲。",
+            $"健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}｜本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}",
+            "接下來的半年，你要把心力放在哪裡？",
+        };
+        return new LifePrompt("人生重心", lines, _catalog.Focuses.Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
+    }
+
+    private LifePrompt DeathPrompt()
+    {
+        var c = Character;
+        var lines = new List<string>
+        {
+            $"第 {NewLifeStarter.CurrentYear(World)} 年，{c.Name}因{c.CauseOfDeath}離開人世，享年 {Age} 歲。",
+            $"本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}｜遺產 {c.Gold} 金幣",
+            $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal)))}",
+            "",
+            "── 生平 ──",
+        };
+        lines.AddRange(c.Biography);
+        return new LifePrompt("這一生", lines, Array.Empty<LifeChoice>());
+    }
+
+    private string Format(string text)
+    {
+        var c = Character;
+        return text.Replace("{名字}", c.Name).Replace("{父親}", c.Birth.Father.Name).Replace("{母親}", c.Birth.Mother.Name)
+            .Replace("{聚落}", c.Birth.SettlementName).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。");
+    }
+
+    // ── 規則細節 ──
+
+    private void Hurt(int amount, string cause)
+    {
+        Character.Health = Math.Max(0, Character.Health - amount);
+        if (Character.Health == 0)
+            Die(cause);
+    }
+
+    private void Die(string cause)
+    {
+        if (!Character.Alive)
+            return;
+        Character.Alive = false;
+        Character.CauseOfDeath = cause;
+        Character.Biography.Add($"{Age} 歲：因{cause}去世。");
+        _pending.Clear();
+    }
+
+    /// <summary>判-3：4d6 去掉最低一顆。</summary>
+    private int RollAbility()
+    {
+        var dice = Enumerable.Range(0, 4).Select(_ => Next(6) + 1).OrderBy(d => d).ToArray();
+        return dice[1] + dice[2] + dice[3];
+    }
+
+    private LifeEvent Weighted(IReadOnlyList<LifeEvent> events)
+    {
+        var total = events.Sum(e => Math.Max(1, e.Weight));
+        var roll = Next(total);
+        foreach (var e in events)
+        {
+            roll -= Math.Max(1, e.Weight);
+            if (roll < 0)
+                return e;
+        }
+        return events[^1];
+    }
+
+    private int Next(int count) => (int)(_random.GetUInt64(_draws++) % (ulong)count);
+
+    private bool Roll(double p) => Next(1_000_000) < (int)Math.Round(p * 1_000_000);
+
+    /// <summary>【TEMP】態-3：起始金幣。</summary>
+    private static long StartingGold(BirthStatus status) => status switch
+    {
+        BirthStatus.Merchant => 30,
+        BirthStatus.Noble => 100,
+        BirthStatus.Royal => 300,
+        BirthStatus.Artisan => 10,
+        BirthStatus.Peasant => 5,
+        _ => 8,
+    };
+
+    /// <summary>【TEMP】時-13：每半年的生活開銷。</summary>
+    private static int LivingCost(BirthStatus status) => status switch
+    {
+        BirthStatus.Peasant or BirthStatus.Clergy => 2,
+        BirthStatus.Artisan or BirthStatus.Soldier => 3,
+        BirthStatus.Merchant => 5,
+        BirthStatus.Noble => 10,
+        BirthStatus.Royal => 15,
+        _ => 3,
+    };
+
+    /// <summary>【TEMP】時-13：貴族、王族每半年的封地收入。</summary>
+    private static int Stipend(BirthStatus status) => status switch
+    {
+        BirthStatus.Noble => 10,
+        BirthStatus.Royal => 20,
+        _ => 0,
+    };
+}

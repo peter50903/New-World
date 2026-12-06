@@ -303,6 +303,17 @@ jobs:
             done < "$f"
           done
 
+      - name: 玩一生（New-World 第 03 步：自動選擇，小地圖）
+        if: hashFiles('WorldSimulation.sln') != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          timeout 1200 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --play --auto random --seed 1 --map small --years 60 > /tmp/play.txt 2>&1 || true
+          note() { echo "::notice title=$1::$(printf '%s' "$2" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"; }
+          note "玩一生：開頭" "$(head -c 3000 /tmp/play.txt)"
+          note "玩一生：結局" "$(tail -c 3000 /tmp/play.txt)"
+          grep -q '享年' /tmp/play.txt
+
       - name: 新的一生（New-World 第 02 步：隨機與自選開局的開場，並量測前史耗時）
         if: hashFiles('WorldSimulation.sln') != ''
         shell: bash

@@ -675,3 +675,5 @@
 | `src/NewWorld.Rpg/NewLifeStarter.cs` | 4 | New-World 生-5：當父母的年齡（父 18～55、母 18～45）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
 | `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |
 | `src/NewWorld.Rpg/WorldLibrary.cs` | 1 | New-World 世-8：世界庫 30 個世界、大地圖、前史 150 年 |
+| `src/NewWorld.Rpg/LifeSession.cs` | 7 | New-World 時-11～時-14、態-3、態-5：可重複事件冷卻 4 年、成年 16 歲與童年事件年齡、半年一段 2 事件、暗中惡行曝光 30%、起始金幣、生活開銷、封地收入 |
+| `src/NewWorld.Rpg/Rules.cs` | 2 | New-World 判-3：熟練加值 +2；態-7：本心區間名稱 |
