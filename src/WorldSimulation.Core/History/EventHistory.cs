@@ -48,12 +48,9 @@ public sealed class EventHistory
     /// 讀檔重建：依週次逐批追加（與提交同一套驗證）。讀檔不信任檔內史庫，由週報＋人口重播經同一轉換器重建。
     /// </summary>
     internal static EventHistory Rebuild(IEnumerable<IReadOnlyList<WorldEvent>> batches)
-    {
-        var history = Empty;
-        foreach (var batch in batches)
-            history = history.AppendCommitted(batch);
-        return history;
-    }
+        // New-World 第 02-5 步（效能）：全部串成一批追加——逐筆驗證規則都只看前一筆與既有事件，與逐週追加結果相同，
+        // 但不必每週把整個史庫轉成可寫再凍結一次（讀檔時這段佔快速讀檔一半以上）。
+        => Empty.AppendCommitted(batches.SelectMany(b => b).ToArray());
 
     /// <summary>
     /// 追加一批已提交事件並逐筆驗證：ID＝上一筆＋1、時間不倒退、父 ID 存在且小於自身、同一事件不重複指向同一父、

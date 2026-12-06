@@ -504,16 +504,17 @@ public sealed partial class DemoObserverWorld
         IReadOnlyList<DemoWeekReport> reports, DemoWorldSites sites)
     {
         var batches = new List<IReadOnlyList<WorldEvent>>();
+        var siteIndex = sites.Settlements.ToDictionary(s => s.Id); // 第 02-5 步（效能）：各週共用
         foreach (var week in earlier.GroupBy(e => e.Week).OrderBy(g => g.Key))
         {
             var first = week.First();
             var pseudo = new DemoWeekReport(week.Key, first.WorldTime, Array.Empty<DemoSettlementWeekLedger>(), week.ToArray());
-            batches.Add(DemoEventProjection.ToWorldEvents(pseudo, sites, null)
+            batches.Add(DemoEventProjection.ToWorldEvents(pseudo, sites, null, siteIndex)
                 .Select(e => cells.TryGetValue(e.EventId, out var at) ? e with { LocationColumn = at[0], LocationRow = at[1] } : e)
                 .ToArray());
         }
         foreach (var report in reports)
-            batches.Add(DemoEventProjection.ToWorldEvents(report, sites, null));
+            batches.Add(DemoEventProjection.ToWorldEvents(report, sites, null, siteIndex));
         return EventHistory.Rebuild(batches);
     }
 
