@@ -24,6 +24,10 @@ if (args.Length > 0 && args[0] == "--change-report")
 // New-World 第 02-4 步：生成世界庫的世界、合成索引。
 if (args.Length > 0 && args[0] == "--build-world")
     return WorldLibraryCommand.Run(args.Skip(1).ToArray(), Console.Out);
+// New-World 參-6：事件匯入檢查（GPT 草稿等）。
+if (args.Length > 0 && args[0] == "--check-events")
+    return CheckEventsCommand.Run(args.Skip(1).ToArray(), Console.Out);
+
 // New-World 第 03 步：純文字玩一生。
 if (args.Length > 0 && args[0] == "--play")
     return PlayCommand.Run(args.Skip(1).ToArray(), Console.In, Console.Out);
