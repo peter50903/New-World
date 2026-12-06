@@ -49,10 +49,13 @@ public sealed class LifeSession
     private string? _focus;
     private bool _choosingFocus;
     private long _ruler;
+    private int _worldAheadDays;
+    private readonly int _birthWorldDay;
 
     private LifeSession(NewLife life, NewLifeOptions options, LifeCatalog catalog)
     {
         World = life.World;
+        _birthWorldDay = checked(life.World.CommittedWeeks * 7);
         _catalog = catalog;
         _random = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, life.Player.SettlementId))),
             RngStreams.Character, $"{RngNamespace}#{options.StartNumber}");
@@ -73,7 +76,29 @@ public sealed class LifeSession
     public LifePrompt Prompt { get; private set; }
     public bool Ended => !Character.Alive;
     public int Age => _days / DemoSettlementHistory.DaysPerYear;
+
+    /// <summary>角色所在的世界年份（依角色的時間算；背景先推進的世界不影響顯示）。</summary>
+    public int Year => DemoSettlementHistory.YearOfDay(checked(_birthWorldDay + _days));
     public int ChoicesMade { get; private set; }
+
+    /// <summary>
+    /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
+    /// 玩家的選擇目前不會改動世界，所以先算與當場算的結果完全相同。
+    /// </summary>
+    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultAge;
+
+    /// <summary>
+    /// 先把下一段的世界推進好（介面在背景執行緒呼叫；呼叫期間不得同時呼叫 <see cref="Choose"/> 或讀取 <see cref="World"/>）。
+    /// 只推進世界，不推進角色的年齡與身體（那些在選了人生重心之後才發生）。
+    /// </summary>
+    public void PrepareWorld()
+    {
+        if (!CanPrepareWorld)
+            return;
+        for (var d = 0; d < PeriodDays; d++)
+            World.AdvanceOneDay();
+        _worldAheadDays = PeriodDays;
+    }
 
     public static LifeSession Start(NewLife life, NewLifeOptions options, LifeCatalog? catalog = null)
     {
@@ -147,7 +172,11 @@ public sealed class LifeSession
     {
         for (var d = 0; d < days; d++)
         {
-            World.AdvanceOneDay();
+            // 時-10：背景已先推進的天數不再推進世界，只推進角色。
+            if (_worldAheadDays > 0)
+                _worldAheadDays--;
+            else
+                World.AdvanceOneDay();
             _days++;
             // 時-12：40 歲後每年健康上限 －1。
             if (_days % DemoSettlementHistory.DaysPerYear == 0 && Age >= 40)
@@ -373,7 +402,7 @@ public sealed class LifeSession
         var c = Character;
         var lines = new[]
         {
-            $"第 {NewLifeStarter.CurrentYear(World)} 年，你 {Age} 歲。",
+            $"第 {Year} 年，你 {Age} 歲。",
             $"健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}｜本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}",
             "接下來的半年，你要把心力放在哪裡？",
         };
@@ -385,7 +414,7 @@ public sealed class LifeSession
         var c = Character;
         var lines = new List<string>
         {
-            $"第 {NewLifeStarter.CurrentYear(World)} 年，{c.Name}因{c.CauseOfDeath}離開人世，享年 {Age} 歲。",
+            $"第 {Year} 年，{c.Name}因{c.CauseOfDeath}離開人世，享年 {Age} 歲。",
             $"本心 {Rules.MoralityName(c.Morality)}｜善名 {c.GoodFame}｜惡名 {c.BadFame}｜遺產 {c.Gold} 金幣",
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal)))}",
             "",

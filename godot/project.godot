@@ -1,0 +1,22 @@
+; New-World：Godot 4.7.2 .NET 純文字介面（企劃書 介-、時-10）。
+; 規則與資料都在 src/NewWorld.Rpg 與 src/WorldSimulation.Core，這裡只負責呈現與送出選擇。
+
+config_version=5
+
+[application]
+config/name="New-World"
+run/main_scene="res://Scenes/Main.tscn"
+config/description="冒險人生史詩：在生成的世界裡從出生活到死亡"
+config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=860
+window/stretch/mode="canvas_items"
+
+[dotnet]
+project/assembly_name="NewWorld.Godot"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
