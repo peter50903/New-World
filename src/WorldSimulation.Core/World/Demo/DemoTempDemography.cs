@@ -42,6 +42,23 @@ public sealed record DemoTempDemographyRules(
     /// <summary>第 08-2 章：低於這個年齡不會自然死亡（希望時代只有老死；0＝照 39C 全年齡分段）。</summary>
     public int NaturalDeathMinAgeYears { get; init; }
 
+    /// <summary>族-3：這份規則的種族（02_種族 RaceID）。</summary>
+    public string RaceId { get; init; } = DemoRaces.Human;
+
+    /// <summary>族-4：老年起算年齡（0＝照 survival-temp.json 的人類值）。</summary>
+    public int ElderAgeYears { get; init; }
+
+    /// <summary>老年起算年齡。</summary>
+    public int Elder => ElderAgeYears > 0 ? ElderAgeYears : DemoSurvivalTempSettings.Current.ElderAgeYears;
+
+    /// <summary>族-6：其他種族的規則（人類規則內含；沒有的種族照這份）。</summary>
+    public ImmutableSortedDictionary<string, DemoTempDemographyRules> Races { get; init; }
+        = ImmutableSortedDictionary<string, DemoTempDemographyRules>.Empty;
+
+    /// <summary>族-6：某種族的規則。</summary>
+    public DemoTempDemographyRules For(string? raceId)
+        => raceId is not null && Races.TryGetValue(raceId, out var r) ? r : this;
+
     public void Validate()
     {
         if (AdultAgeYears < 1 || TypicalLifespanYears <= AdultAgeYears

@@ -195,12 +195,14 @@ public sealed partial class DemoObserverWorld
             }
             _sites = _sites.WithSettlementNames(chosen);
         }
+        // New-World 族-5：開局聚落群依地形抽種族（ECOLOGY_INIT 流實體局部亂數，不推進計數器）。
+        var races = weekly.HumanLifecycleEnabled ? DemoRaces.Opening(Map, _sites, _rng) : null;
         if (weekly.HumanLifecycleEnabled)
             _demography = DemoCohortDemography.Open(
                 _population.ToDictionary(p => p.Key, p => checked((int)p.Value)), DemoHumanLifecycle.Rules,
-                new DemoOpeningDraws(_rng)); // 第 07 章 a 節：混齡開局（世界種子 ECOLOGY_INIT 流，不推進計數器）；第 07-1 章：只記群體人數
+                new DemoOpeningDraws(_rng), races); // 第 07 章 a 節：混齡開局（世界種子 ECOLOGY_INIT 流，不推進計數器）；第 07-1 章：只記群體人數
         if (weekly.HumanLifecycleEnabled)
-            _culture = DemoCultures.Open(Map, _sites, _rng); // 第 08-8 章 B1：開局文化（RELIGION 流實體局部亂數，不推進計數器）
+            _culture = DemoCultures.Open(Map, _sites, _rng, races); // 第 08-8 章 B1：開局文化（RELIGION 流實體局部亂數，不推進計數器）
         if (weekly.HumanLifecycleEnabled)
             _wildlife = DemoWildlife.Open(Map, _sites, _land); // 第 12-1 章 C1：開局野生動物（承載的一半，不抽亂數）
         _entityIds = openingIds.Capture();
@@ -532,6 +534,9 @@ public sealed partial class DemoObserverWorld
 
     /// <summary>The actual born/aged human cohort in this TEMP world; null in legacy scenarios.</summary>
     public DemoCohortSnapshot? HumanPopulationSnapshot => _demography?.Snapshot();
+
+    /// <summary>New-World 族-6：聚落的主要種族（RaceID；沒有人口模擬時是人類）。</summary>
+    public string RaceOf(int settlementId) => _demography?.RaceOf(settlementId) ?? DemoRaces.Human;
 
     /// <summary>第 07-1 章 a 節：某地人口結構（定居者 batchId＝0）；非人類繁衍世界為 null。</summary>
     public DemoCohortStats? PopulationStats(int settlementId, int batchId = 0)
