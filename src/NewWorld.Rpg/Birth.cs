@@ -98,6 +98,9 @@ public sealed record NewLifeOptions
 
     /// <summary>自選的名（不含姓；姓依 生-6 決定）。</summary>
     public string? GivenName { get; init; }
+
+    /// <summary>企劃書 世-11、生-7：開局序號。同一個世界每局用不同序號，出生抽選就不同；0＝與世界種子同一組抽選。</summary>
+    public ulong StartNumber { get; init; }
 }
 
 /// <summary>父或母。<see cref="PersonId"/>＝0 表示不是歷史引擎登記的人物（一般人）。</summary>

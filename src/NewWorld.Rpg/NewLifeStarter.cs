@@ -83,7 +83,7 @@ public static class NewLifeStarter
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(options);
-        var draw = new Draws(options.Seed, world.CommittedWeeks);
+        var draw = new Draws(options.Seed, world.CommittedWeeks, options.StartNumber);
         var places = BirthPlaces(world);
         if (options.SettlementId is { } wanted && places.All(p => p.SettlementId != wanted))
             throw new InvalidOperationException($"聚落 #{wanted} 不存在、已成遺跡或沒有人，不能在那裡出生。");
@@ -291,8 +291,9 @@ public static class NewLifeStarter
         private readonly EntityLocalRandom _random;
         private ulong _index;
 
-        public Draws(ulong seed, int week)
-            => _random = EntityLocalRandom.Create(RngRegistry.Create(seed), EntityId.From(checked((ulong)week + 1UL)), RngStreams.Character, RngNamespace);
+        public Draws(ulong seed, int week, ulong startNumber)
+            => _random = EntityLocalRandom.Create(RngRegistry.Create(seed), EntityId.From(checked((ulong)week + 1UL)), RngStreams.Character,
+                startNumber == 0 ? RngNamespace : $"{RngNamespace}#{startNumber}"); // 世-11：開局序號另成一組抽選
 
         public int Next(int count)
         {
