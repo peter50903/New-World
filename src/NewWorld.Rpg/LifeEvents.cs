@@ -198,9 +198,9 @@ public sealed class LifeCatalog
             {
                 var i = b.IndexOfAny(new[] { '+', '-' });
                 var key = i <= 0 ? "" : b[..i];
-                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限")
+                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復")
                     || !int.TryParse(b[i..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
-                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性或健康上限±數字」。");
+                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限或每年回復±數字」。");
                 bonuses[key] = n;
             }
             var consume = g.TryGetValue("消耗", out var c) ? LifeEffect.ParseList(c, where) : Array.Empty<LifeEffect>();
