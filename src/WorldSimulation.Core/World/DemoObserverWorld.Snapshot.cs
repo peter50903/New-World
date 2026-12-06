@@ -382,8 +382,10 @@ public sealed partial class DemoObserverWorld
         // （編號連續、時間不倒退、原因指向既有事件）。
         var cells = state.GetProperty("EarlierEventCells").Deserialize<Dictionary<long, int[]>>()
             ?? throw new InvalidDataException("TEMP 存檔缺少較早事件的位置。");
+        // 第 02-5 步（效能）：較早事件編號先建集合（原本每個位置都掃一次全部較早事件，事件越多越慢；結果相同）。
+        var earlierIds = earlierEvents.Select(e => e.EventId).ToHashSet();
         if (cells.Any(kv => kv.Value is not { Length: 2 } || !map.Contains(kv.Value[0], kv.Value[1])
-                || earlierEvents.All(e => e.EventId != kv.Key)))
+                || !earlierIds.Contains(kv.Key)))
             Reject("較早事件的位置不合法");
         try
         {
