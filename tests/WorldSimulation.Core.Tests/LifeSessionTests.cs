@@ -224,7 +224,7 @@ public sealed class LifeSessionTests
         Assert.Contains(bad, p => p.Contains("「客棧」", StringComparison.Ordinal));
         Assert.Contains(bad, p => p.Contains("「內功」", StringComparison.Ordinal));
         Assert.Empty(EventStyle.Problems(new[] { ("events_t.csv", head + "T_010,成年,,10,否,,旅店,旅店老闆說北方的山裡有龍。\n") }));
-        // 內建事件也要守風格；G1_ 正在逐一審核（參-8），審完後這個例外拿掉。
-        Assert.All(EventStyle.BuiltInProblems(), p => Assert.StartsWith("G1_", p, StringComparison.Ordinal));
+        // 內建事件也要守風格。
+        Assert.Empty(EventStyle.BuiltInProblems());
     }
 }
