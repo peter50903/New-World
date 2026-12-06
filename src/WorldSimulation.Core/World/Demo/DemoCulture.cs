@@ -7,7 +7,11 @@ using WorldSimulation.Core.Rng;
 namespace WorldSimulation.Core.World.Demo;
 
 /// <summary>第 08-8 章 B1：一個文化（特性取自 P02 特性池；<see cref="ParentId"/>＝分化前的上層文化，開局文化為 0）。</summary>
-public sealed record DemoCulture(int Id, string Name, ImmutableList<string> Traits, int ParentId = 0, int FoundedWeek = 0);
+public sealed record DemoCulture(int Id, string Name, ImmutableList<string> Traits, int ParentId = 0, int FoundedWeek = 0)
+{
+    /// <summary>New-World 族-5：這個文化的種族（02_種族 RaceID）；分化出的子文化沿用。</summary>
+    public string Race { get; init; } = DemoRaces.Human;
+}
 
 /// <summary>某文化在一個聚落（或途中隊伍）背景人口裡占的千分比。</summary>
 public sealed record DemoCultureShare(int CultureId, int Permille);
@@ -88,7 +92,7 @@ public sealed record DemoCultureState(
     public override int GetHashCode() => HashCode.Combine(Cultures.Count, Settlements.Count, Representatives.Count);
 
     public string Fingerprint()
-        => string.Concat(Cultures.Select(c => $"cul{c.Id}:{c.Name}:{string.Join('+', c.Traits)}<{c.ParentId}@{c.FoundedWeek};"))
+        => string.Concat(Cultures.Select(c => $"cul{c.Id}:{c.Name}:{c.Race}:{string.Join('+', c.Traits)}<{c.ParentId}@{c.FoundedWeek};"))
            + string.Concat(Settlements.Select(s => $"sc{s.SettlementId}=" + string.Join(',', s.Shares.Select(x => $"{x.CultureId}:{x.Permille}")) + ";"))
            + string.Concat(Batches.Select(s => $"bc{s.BatchId}=" + string.Join(',', s.Shares.Select(x => $"{x.CultureId}:{x.Permille}")) + ";"))
            + string.Concat(Representatives.Select(r => $"rc{r.RepresentativeId}={r.CultureId};"))
@@ -242,18 +246,13 @@ public static class DemoCultures
     /// 開局：開局聚落相距 ≤ <see cref="TempClusterRange"/> 格者連成群（並查集），每群一個文化，
     /// 文化編號依群內最小聚落編號排序、名稱＝該聚落名＋「人」，各聚落 100% 屬於所屬文化。
     /// </summary>
-    public static DemoCultureState Open(DemoHexWorld map, DemoWorldSites sites, RngRegistry registry)
+    public static DemoCultureState Open(DemoHexWorld map, DemoWorldSites sites, RngRegistry registry,
+        IReadOnlyDictionary<int, string>? races = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(sites);
         ArgumentNullException.ThrowIfNull(registry);
-        var opening = sites.Settlements.Where(s => !s.IsFounded).OrderBy(s => s.Id).ToList();
-        var parent = opening.ToDictionary(s => s.Id, s => s.Id);
-        int Find(int x) => parent[x] == x ? x : parent[x] = Find(parent[x]);
-        foreach (var a in opening)
-            foreach (var b in opening.Where(b => b.Id > a.Id && DemoKnowledge.Distance(map, a, b) <= TempClusterRange))
-                parent[Find(b.Id)] = Find(a.Id);
-        var clusters = opening.GroupBy(s => Find(s.Id)).OrderBy(g => g.Min(s => s.Id)).ToList();
+        var clusters = OpeningClusters(map, sites);
         var cultures = ImmutableList.CreateBuilder<DemoCulture>();
         var settlements = ImmutableList.CreateBuilder<DemoSettlementCulture>();
         foreach (var cluster in clusters)
@@ -261,7 +260,7 @@ public static class DemoCultures
             var id = cultures.Count + 1;
             var founder = cluster.OrderBy(s => s.Id).First();
             var traits = DrawTraits(OriginOf(map, cluster, founded: false), i => Draw(registry, id, i));
-            cultures.Add(new DemoCulture(id, $"{founder.Name}人", traits));
+            cultures.Add(new DemoCulture(id, $"{founder.Name}人", traits) { Race = races?.GetValueOrDefault(founder.Id) ?? DemoRaces.Human });
             foreach (var s in cluster)
                 settlements.Add(new DemoSettlementCulture(s.Id, ImmutableList.Create(new DemoCultureShare(id, 1000))));
         }
@@ -271,6 +270,18 @@ public static class DemoCultures
         {
             MainHistory = opened.Select(s => new DemoMainCulture(s.SettlementId, 0, s.Shares[0].CultureId)).ToImmutableList()
         };
+    }
+
+    /// <summary>開局聚落相距 ≤ <see cref="TempClusterRange"/> 格者連成的群（並查集），依群內最小聚落編號排序；群內依編號排序。</summary>
+    public static List<List<DemoSettlement>> OpeningClusters(DemoHexWorld map, DemoWorldSites sites)
+    {
+        var opening = sites.Settlements.Where(s => !s.IsFounded).OrderBy(s => s.Id).ToList();
+        var parent = opening.ToDictionary(s => s.Id, s => s.Id);
+        int Find(int x) => parent[x] == x ? x : parent[x] = Find(parent[x]);
+        foreach (var a in opening)
+            foreach (var b in opening.Where(b => b.Id > a.Id && DemoKnowledge.Distance(map, a, b) <= TempClusterRange))
+                parent[Find(b.Id)] = Find(a.Id);
+        return opening.GroupBy(s => Find(s.Id)).OrderBy(g => g.Min(s => s.Id)).Select(g => g.OrderBy(s => s.Id).ToList()).ToList();
     }
 
     /// <summary>
@@ -357,7 +368,7 @@ public static class DemoCultures
             if (week % (TempAssimilationYears * WeeksPerYear) == 0)
                 foreach (var s in living)
                     if (settlements.GetValueOrDefault(s.Id) is { Count: > 1 } sh && MainOf(s.Id) is { } main)
-                        settlements[s.Id] = Assimilate(sh, main);
+                        settlements[s.Id] = Assimilate(sh, main, id => RaceOf(id) == RaceOf(main)); // 族-6：不同種族不同化
 
             // 分化：同文化聚落依 TempContactRange 連成區塊；最大的區塊是主體（同大取編號小），主體與從主體來的移入者刷新往來。
             foreach (var group in living.Where(s => MainOf(s.Id) is not null).GroupBy(s => MainOf(s.Id)!.Value).OrderBy(g => g.Key))
@@ -380,7 +391,7 @@ public static class DemoCultures
                     var parent = cultures.First(c => c.Id == group.Key);
                     var id = cultures.Max(c => c.Id) + 1;
                     var founder = block.OrderBy(s => s.Id).First();
-                    var child = new DemoCulture(id, $"{founder.Name}人", Mutate(parent.Traits, i => Draw(registry, id, 1000 + i)), parent.Id, week);
+                    var child = new DemoCulture(id, $"{founder.Name}人", Mutate(parent.Traits, i => Draw(registry, id, 1000 + i)), parent.Id, week) { Race = parent.Race };
                     cultures.Add(child);
                     foreach (var s in block)
                     {
@@ -401,6 +412,8 @@ public static class DemoCultures
             foreach (var id in contacts.Keys.Where(id => living.All(s => s.Id != id)).ToList())
                 contacts.Remove(id);
         }
+
+        string RaceOf(int cultureId) => cultures.FirstOrDefault(c => c.Id == cultureId)?.Race ?? DemoRaces.Human;
 
         bool IsIn(long repId, int settlementId) => repSettlement.GetValueOrDefault(repId) == settlementId;
 
@@ -474,13 +487,13 @@ public static class DemoCultures
     private const int WeeksPerYear = 52;
 
     /// <summary>少數文化各有 <see cref="TempAssimilationPercent"/>%（向下取整）轉為主要文化。</summary>
-    public static ImmutableList<DemoCultureShare> Assimilate(IReadOnlyList<DemoCultureShare> shares, int main)
+    public static ImmutableList<DemoCultureShare> Assimilate(IReadOnlyList<DemoCultureShare> shares, int main, Func<int, bool>? assimilates = null)
     {
         var moved = 0;
         var result = new List<DemoCultureShare>();
         foreach (var s in shares.Where(s => s.CultureId != main))
         {
-            var take = s.Permille * TempAssimilationPercent / 100;
+            var take = assimilates is null || assimilates(s.CultureId) ? s.Permille * TempAssimilationPercent / 100 : 0;
             moved += take;
             if (s.Permille - take > 0)
                 result.Add(s with { Permille = s.Permille - take });
