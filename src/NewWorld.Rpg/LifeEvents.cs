@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -46,6 +46,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
             if (TextKeys.Contains(key) && op is "=" or "!=")
             {
                 // 態-13：身分條件只接受身分或群組名稱（平民、上流）。
+                if (key == "奴隸制" && value.Split('|').FirstOrDefault(v => !Slavery.Stances.Contains(v)) is { } badStance)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
                 if (key == "身分" && value.Split('|').FirstOrDefault(v => !SocialRank.IsRankOrGroup(v)) is { } bad)
                     throw new InvalidDataException($"{where}：條件「{text}」的身分「{bad}」不存在，可用：{string.Join("、", SocialRank.All)}、{string.Join("、", SocialRank.Groups.Keys)}。");
                 return new LifeCondition(key, op, value);
@@ -149,7 +151,7 @@ public sealed record GlossaryEntry(string Category, string Name, string Descript
 }
 
 /// <summary>人生重心（企劃書 時-5、時-13）。</summary>
-public sealed record LifeFocus(string Name, string Description, int IncomeMin, int IncomeMax);
+public sealed record LifeFocus(string Name, string Description, int IncomeMin, int IncomeMax, string Ranks = "");
 
 /// <summary>事件牌庫與人生重心（config/rpg/events.csv、event_options.csv、focus.csv）。載入時驗證所有條件、效果、技能與檢定。</summary>
 public sealed class LifeCatalog
@@ -246,7 +248,8 @@ public sealed class LifeCatalog
                 if (category is "道具" or "專長" or "技能" or "屬性" && !terms.ContainsKey((category, name)))
                     throw new InvalidDataException($"{where}：標註的{category}「{name}」不在 glossary.csv。");
         }
-        var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"))).ToArray();
+        var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"),
+            f.GetValueOrDefault("適用身分", ""))).ToArray();
         var focusNames = focusList.Select(f => f.Name).ToHashSet();
         var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>
         {

@@ -9,7 +9,7 @@ namespace NewWorld.Rpg;
 public static class SocialRank
 {
     /// <summary>所有身分，由低到高。</summary>
-    public static readonly string[] All = { "流民", "農民", "工匠", "士兵", "商人", "神職", "騎士", "男爵", "子爵", "伯爵", "侯爵", "公爵", "王族" };
+    public static readonly string[] All = { "奴隸", "流民", "農民", "工匠", "士兵", "商人", "奴隸商人", "神職", "騎士", "男爵", "子爵", "伯爵", "侯爵", "公爵", "王族" };
 
     /// <summary>態-14：五等爵（男、子、伯、侯、公）。</summary>
     public static readonly string[] Peerage = { "男爵", "子爵", "伯爵", "侯爵", "公爵" };
@@ -17,7 +17,7 @@ public static class SocialRank
     /// <summary>條件可用的群組名稱。</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Groups = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["平民"] = new[] { "流民", "農民", "工匠", "士兵", "商人" },
+        ["平民"] = new[] { "流民", "農民", "工匠", "士兵", "商人", "奴隸商人" },
         ["貴族"] = Peerage,
         ["上流"] = new[] { "騎士", "男爵", "子爵", "伯爵", "侯爵", "公爵", "王族" },
     };
@@ -44,6 +44,9 @@ public static class SocialRank
     };
 
     /// <summary>態-12、態-14：出生時的身分。</summary>
+    /// <summary>態-15：奴隸不是自由人——人生重心受限，一般的成年事件不會找上奴隸。</summary>
+    public const string Slave = "奴隸";
+
     public static string AtBirth(PlayerCharacter player)
     {
         ArgumentNullException.ThrowIfNull(player);
@@ -63,10 +66,12 @@ public static class SocialRank
     /// <summary>【TEMP】時-13：每半年的生活開銷。</summary>
     public static int LivingCost(string rank) => rank switch
     {
+        "奴隸" => 0,
         "流民" => 1,
         "農民" or "神職" => 2,
         "工匠" or "士兵" => 3,
         "商人" => 5,
+        "奴隸商人" => 6,
         "騎士" => 6,
         "男爵" => 8,
         "子爵" => 9,
@@ -80,6 +85,7 @@ public static class SocialRank
     /// <summary>【TEMP】時-13：騎士與貴族每半年的封地或俸祿收入。</summary>
     public static int Stipend(string rank) => rank switch
     {
+        "奴隸商人" => 8,
         "騎士" => 5,
         "男爵" => 8,
         "子爵" => 10,

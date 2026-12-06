@@ -57,7 +57,7 @@ public static class NewLifeStarter
             var leader = world.RepresentativesOf(s.Id).Where(r => r.Role == DemoRepresentativeRole.Leader).OrderBy(r => r.Id).FirstOrDefault();
             var age = leader is null ? 0 : DemoCohortDemography.AgeAt(leader.BirthYear, day);
             result.Add(new BirthPlace(s.Id, s.Name, world.ChronicleOf(s.Id).Tier, population, leader, age,
-                RealmHead: heads.Contains(s.Id) && !liege.ContainsKey(s.Id)));
+                RealmHead: heads.Contains(s.Id) && !liege.ContainsKey(s.Id)) { Slavery = Slavery.StanceAt(world, s.Id) });
         }
         return result;
     }
@@ -74,6 +74,8 @@ public static class NewLifeStarter
         {
             BirthStatus.Royal => place.RealmHead && house,
             BirthStatus.Noble => !place.RealmHead && house,
+            // 態-15：奴隸與奴隸商人只出生在奴隸制合法或受限的地方。
+            BirthStatus.Slave or BirthStatus.SlaveTrader => place.Slavery != "禁止",
             _ => true,
         };
     }

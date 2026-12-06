@@ -172,6 +172,14 @@ public sealed class LifeSessionTests
         Assert.Equal("王族", SocialRank.Promote("王族", 2));
         Assert.Equal(new LifeEffect("晉爵", "", 1), LifeEffect.Parse("晉爵+1", "測試"));
         Assert.Equal("鄰近貴族家的繼承人", RankText.Fill("{爵:聯姻對象}", "騎士"));
+        // 態-15：奴隸最低、奴隸商人屬於平民；奴隸制條件；奴隸的人生重心。
+        Assert.Equal(0, SocialRank.Level("奴隸"));
+        Assert.Contains("奴隸商人", SocialRank.Expand("平民"));
+        Assert.DoesNotContain("奴隸", SocialRank.Expand("平民"));
+        Assert.Equal(new LifeCondition("奴隸制", "=", "合法|受限"), LifeCondition.Parse("奴隸制=合法|受限", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("奴隸制=也許", "測試"));
+        Assert.Contains(LifeCatalog.Default.Focuses, f => f.Name == "策劃逃跑" && f.Ranks == "奴隸");
+        Assert.Equal("奴隸", BirthStatuses.Name(BirthStatus.Slave));
         Assert.Equal("鄰領伯爵家的繼承人", RankText.Fill("{爵:聯姻對象}", "伯爵"));
     }
 
