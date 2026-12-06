@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -48,6 +48,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 // 態-13：身分條件只接受身分或群組名稱（平民、上流）。
                 if (key == "奴隸制" && value.Split('|').FirstOrDefault(v => !Slavery.Stances.Contains(v)) is { } badStance)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
+                if (key == "外族待遇" && value.Split('|').FirstOrDefault(v => !Treatment.Levels.Contains(v)) is { } badTreat)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badTreat}」不是 同族、歡迎、冷淡、排斥。");
                 if (key == "種族" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badRace)
                     throw new InvalidDataException($"{where}：條件「{text}」的種族「{badRace}」不存在，可用：{string.Join("、", RaceProfile.Names)}。");
                 if (key == "身分" && value.Split('|').FirstOrDefault(v => !SocialRank.IsRankOrGroup(v)) is { } bad)

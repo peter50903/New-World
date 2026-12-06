@@ -366,6 +366,9 @@ public sealed class LifeSession
         if (Character.Rank == "奴隸商人")
             income += Math.Max(0, Character.Counters.GetValueOrDefault("奴隸存貨")) / 5;
         var cost = SocialRank.LivingCost(Character.Rank);
+        // 族-11：被排斥的外族處處被多收錢（奴隸沒有開銷）。
+        if (cost > 0 && Treated == "排斥")
+            cost += Treatment.TempShunnedExtraCost;
         // 族-9：一段比半年長時，收支照半年的倍數算。
         income *= Race.HalfYearsPerPeriod;
         cost *= Race.HalfYearsPerPeriod;
@@ -554,6 +557,8 @@ public sealed class LifeSession
                 break;
             case "晉爵":
                 var promoted = SocialRank.Promote(c.Rank, effect.Amount);
+                if (promoted != c.Rank && UpperBlocked(promoted, result))
+                    break;
                 if (promoted != c.Rank)
                 {
                     c.Rank = promoted;
@@ -563,6 +568,8 @@ public sealed class LifeSession
                 break;
             case "身分" or "降為":
                 var rankLevel = SocialRank.Level(effect.Target);
+                if (effect.Key == "身分" && rankLevel > SocialRank.Level(c.Rank) && UpperBlocked(effect.Target, result))
+                    break;
                 if (effect.Key == "身分" ? rankLevel > SocialRank.Level(c.Rank) : rankLevel < SocialRank.Level(c.Rank))
                 {
                     c.Rank = effect.Target;
@@ -574,6 +581,23 @@ public sealed class LifeSession
                 Die(effect.Target);
                 break;
         }
+    }
+
+    /// <summary>族-11：家鄉怎麼對待玩家這個種族（同族、歡迎、冷淡、排斥；信仰會變，所以每次重看）。</summary>
+    public string Treated => Treatment.At(World, Character.Birth.SettlementId, Character.Birth.Race);
+
+    /// <summary>
+    /// 族-11：被排斥的外族，善名不夠就受封不了騎士以上（晉爵也一樣）；被擋下時記下「冊封受阻」，讓後續事件接手。
+    /// </summary>
+    private bool UpperBlocked(string rank, List<string> result)
+    {
+        if (!SocialRank.Groups["上流"].Contains(rank, StringComparer.Ordinal) || Treated != "排斥"
+            || Character.GoodFame >= Treatment.TempShunnedFameForUpper)
+            return false;
+        Character.Flags.Add("冊封受阻");
+        Character.Biography.Add($"{Age} 歲：因為是{Character.Birth.Race}，受封{rank}的事被擱置了。");
+        result.Add($"可是當地人不肯讓一個{Character.Birth.Race}成為{rank}，冊封的事被擱置了。");
+        return true;
     }
 
     private bool Holds(LifeCondition condition)
@@ -613,6 +637,7 @@ public sealed class LifeSession
             "出身" => BirthStatuses.Name(c.Birth.Status),
             "身分" => c.Rank,
             "種族" => c.Birth.Race,
+            "外族待遇" => Treated,
             "奴隸制" => Slavery.StanceAt(World, c.Birth.SettlementId),
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",

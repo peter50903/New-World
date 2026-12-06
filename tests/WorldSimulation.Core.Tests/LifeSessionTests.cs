@@ -111,6 +111,10 @@ public sealed class LifeSessionTests
             var o = options with { Race = race.Name };
             var session = LifeSession.Start(NewLifeStarter.Born(world, o), o);
             Assert.Same(race, session.Race);
+            // 族-11：生在同族為主的地方＝同族；生為外族時是另外三種待遇之一。
+            var home = places.Single(p => p.SettlementId == session.Character.Birth.SettlementId);
+            Assert.Equal(home.Race == race.Name, session.Treated == "同族");
+            Assert.Contains(session.Treated, Treatment.Levels);
             Assert.Contains(race.Feat, session.Character.Feats);
             var n = 0;
             while (session.Prompt.Title != "人生重心" && !session.Ended && n++ < 200)
@@ -131,6 +135,9 @@ public sealed class LifeSessionTests
         // 族-12：種族條件、{種族}、{族:鍵}。
         Assert.Equal(new LifeCondition("種族", "=", "精靈|矮人"), LifeCondition.Parse("種族=精靈|矮人", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("種族=半身人", "測試"));
+        // 族-11：外族待遇的條件只接受四個等級。
+        Assert.Equal(new LifeCondition("外族待遇", "=", "排斥"), LifeCondition.Parse("外族待遇=排斥", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("外族待遇=討厭", "測試"));
         Assert.Equal("森林長老", RaceText.Lookup("精靈", "長者"));
         Assert.Equal("麥酒", RaceText.Lookup("人類", "酒"));   // 沒有專屬文字時用「任何」
         Assert.Equal("氏族長端來了烈性黑啤。", RaceText.Fill("{族:長者}端來了{族:酒}。", "矮人"));
