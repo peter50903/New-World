@@ -206,6 +206,8 @@ internal static class DemoHumanLifecycle
                 kind, count, cause, MigrationBatchId: g.Key.BatchId, EventId: eventId++));
         }
 
+        // New-World 第 02-4 步：全員死亡、已解散的隊伍不留下懷孕（否則日後生出不屬於任何地方的人）。
+        population = population.WithoutPregnanciesOfDissolvedBatches(batches.Select(b => b.Id).ToHashSet());
         var entityIds = entityAllocator.Capture();
         var revised = report with
         {

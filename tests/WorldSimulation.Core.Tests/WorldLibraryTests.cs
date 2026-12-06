@@ -52,4 +52,15 @@ public sealed class WorldLibraryTests
         var back = WorldLibrary.ReadIndex(WorldLibrary.IndexJson(new[] { entry }));
         Assert.Equal(entry, Assert.Single(back));
     }
+
+    [Fact]
+    public void NoPregnancyOrPersonBelongsToADissolvedBatch()
+    {
+        // New-World 第 02-4 步：解散的隊伍不留下懷孕；任何時候都沒有屬於不存在隊伍的人或懷孕。
+        var world = WorldLibrary.Generate(3, DemoMapSize.Small, 60);
+        var snapshot = world.HumanPopulationSnapshot!;
+        var live = world.MigrationsInTransit().Select(b => b.Id).ToHashSet();
+        Assert.All(snapshot.Pregnancies, p => Assert.True(p.BatchId == 0 || live.Contains(p.BatchId)));
+        Assert.All(snapshot.Groups, g => Assert.True(g.BatchId == 0 || live.Contains(g.BatchId)));
+    }
 }
