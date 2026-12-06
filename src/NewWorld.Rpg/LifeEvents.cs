@@ -14,10 +14,14 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 
     public static LifeCondition Parse(string text, string where)
     {
-        foreach (var prefix in new[] { "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:" })
+        foreach (var prefix in new[] { "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "熟練:", "專精:" })
         {
-            if (text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length)
-                return new LifeCondition(prefix.TrimEnd(':'), "", text[prefix.Length..]);
+            if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
+                continue;
+            // 參-10：熟練／專精條件只能接技能名稱。
+            if (prefix is "熟練:" or "專精:" && Rules.Skill(text[prefix.Length..]) is null)
+                throw new InvalidDataException($"{where}：條件「{text}」的技能不存在。");
+            return new LifeCondition(prefix.TrimEnd(':'), "", text[prefix.Length..]);
         }
         foreach (var op in Ops)
         {
@@ -33,7 +37,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 return new LifeCondition(key, op, text[(i + op.Length)..]);
             }
             var value = text[(i + op.Length)..];
-            if (NumberKeys.Contains(key))
+            if (NumberKeys.Contains(key) || Rules.ParseAbility(key) is not null)
             {
                 if (!int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
                     throw new InvalidDataException($"{where}：條件「{text}」的值不是整數。");
@@ -136,7 +140,11 @@ public sealed record LifeFocus(string Name, string Description, int IncomeMin, i
 /// <summary>事件牌庫與人生重心（config/rpg/events.csv、event_options.csv、focus.csv）。載入時驗證所有條件、效果、技能與檢定。</summary>
 public sealed class LifeCatalog
 {
-    public static readonly string[] Stages = { "幼年", "少年", "成年" };
+    public static readonly string[] Stages = { "幼年", "少年", "成年", "少年起" };
+
+    /// <summary>參-10：事件的階段是否涵蓋目前階段；「少年起」在少年與成年都會出現（讓神童能提早走上路線）。</summary>
+    public static bool StageCovers(string eventStage, string current)
+        => eventStage == current || (eventStage == "少年起" && current is "少年" or "成年");
 
     public IReadOnlyList<LifeEvent> Events { get; }
     public IReadOnlyList<LifeFocus> Focuses { get; }
@@ -198,9 +206,9 @@ public sealed class LifeCatalog
             {
                 var i = b.IndexOfAny(new[] { '+', '-' });
                 var key = i <= 0 ? "" : b[..i];
-                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復")
+                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "屬性上限")
                     || !int.TryParse(b[i..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
-                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限或每年回復±數字」。");
+                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復或屬性上限±數字」。");
                 bonuses[key] = n;
             }
             var consume = g.TryGetValue("消耗", out var c) ? LifeEffect.ParseList(c, where) : Array.Empty<LifeEffect>();
