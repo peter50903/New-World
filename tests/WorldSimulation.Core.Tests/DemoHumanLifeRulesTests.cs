@@ -58,10 +58,15 @@ public sealed class DemoHumanLifeRulesTests
             // 每次出生都來自到期的懷孕。
             Assert.All(world.WeekReports().SelectMany(w => w.Events).Where(e => e.Kind == DemoSettlementEventKind.Birth),
                 e => Assert.Contains("懷孕", e.Cause));
-            // 第 08-2 章：希望時代只有老死——每一筆自然死亡的年齡都達 TEMP 老年起算年齡。
+            // 第 08-2 章：希望時代只有老死——每一筆自然死亡的年齡都達 TEMP 老年起算年齡（族-4：依種族換算）。
             Assert.All(world.WeekReports().SelectMany(w => w.Events).Where(e => e.Kind == DemoSettlementEventKind.NaturalDeath),
-                e => Assert.True(int.Parse(System.Text.RegularExpressions.Regex.Match(e.Cause, @"年齡 (\d+)").Groups[1].Value)
-                    >= DemoSurvivalTempSettings.Current.ElderAgeYears, $"種子 {seed}：{e.Cause}"));
+                e =>
+                {
+                    var race = DemoRaces.IdOf(System.Text.RegularExpressions.Regex.Match(e.Cause, @"^TEMP(\S+?)：").Groups[1].Value);
+                    Assert.NotNull(race);
+                    Assert.True(int.Parse(System.Text.RegularExpressions.Regex.Match(e.Cause, @"年齡 (\d+)").Groups[1].Value)
+                        >= DemoHumanLifecycle.Rules.For(race).Elder, $"種子 {seed}：{e.Cause}");
+                });
         }
         var all = string.Join("／", summaries);
         Assert.True(births > 0, $"多種子百年都沒有出生｜{all}");
