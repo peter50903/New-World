@@ -96,7 +96,7 @@ public sealed class LifeSessionTests
         Assert.Contains("運動 +2", catalog.Describe("道具", "精鋼長劍"), StringComparison.Ordinal);
         Assert.NotNull(catalog.Describe("技能", "說服"));
         Assert.NotNull(catalog.Describe("屬性", "魅力"));
-        Assert.True(catalog.Events.Count >= 90);
+        Assert.True(catalog.Events.Count >= 130);
         // 態-10：有些事件只在前面的選擇之後才會出現。
         Assert.True(catalog.Events.Count(e => e.Conditions.Any(c => c.Key == "標記")) >= 10);
         // 態-6：有只給好人／壞人的選項。
@@ -116,5 +116,29 @@ public sealed class LifeSessionTests
         Assert.Equal(4, c.Bonus("運動", catalog));
         c.Proficiencies.Add("運動");
         Assert.Equal(6, c.Bonus("運動", catalog));
+    }
+
+    [Fact]
+    public void FeatsCountersAndMagicItemsWork()
+    {
+        // 參-1～參-5：專長、計數、會加屬性的道具、消耗品。
+        Assert.Equal(new LifeEffect("計數", "旅伴好感", -3), LifeEffect.Parse("計數:旅伴好感-3", "測試"));
+        Assert.Equal(new LifeEffect("專長", "警覺", 0), LifeEffect.Parse("專長:警覺", "測試"));
+        Assert.Equal(new LifeCondition("計數:怪事進度", "=", "1"), LifeCondition.Parse("計數:怪事進度=1", "測試"));
+        Assert.Equal(new LifeCondition("專長", "", "警覺"), LifeCondition.Parse("專長:警覺", "測試"));
+
+        var birth = new PlayerCharacter("測試·泰恩", DemoTempSex.Male, "人類", BirthStatus.Peasant, 1, 1, 1, 1, "測試村",
+            new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
+        var c = new Character(birth, new[] { 10, 10, 10, 10, 10, 10 }, 0);
+        var catalog = LifeCatalog.Default;
+        c.Items.Add("食人魔力量護手");
+        Assert.Equal(14, c.EffectiveScore(Ability.Strength, catalog));
+        Assert.Equal(2, c.Bonus("運動", catalog));
+        c.Feats.Add("擒抱者");
+        Assert.Equal(4, c.Bonus("運動", catalog));
+        c.Items.Add("強健護符");
+        Assert.Equal(10, c.GearBonus("健康上限", catalog));
+        Assert.NotEmpty(catalog.Glossary[("道具", "治療藥水")].Consume);
+        Assert.Contains("效果", catalog.Describe("專長", "警覺"), StringComparison.Ordinal);
     }
 }

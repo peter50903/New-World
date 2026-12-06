@@ -81,6 +81,9 @@ public sealed class LifeSession
     public int Year => DemoSettlementHistory.YearOfDay(checked(_birthWorldDay + _days));
     public int ChoicesMade { get; private set; }
 
+    /// <summary>健康上限（含道具與專長的加成，參-1）。</summary>
+    public int MaxHealth => Math.Max(10, Character.MaxHealth + Character.GearBonus("健康上限", _catalog));
+
     /// <summary>
     /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
     /// 玩家的選擇目前不會改動世界，所以先算與當場算的結果完全相同。
@@ -182,7 +185,7 @@ public sealed class LifeSession
             if (_days % DemoSettlementHistory.DaysPerYear == 0 && Age >= 40)
             {
                 Character.MaxHealth = Math.Max(10, Character.MaxHealth - 1);
-                Character.Health = Math.Min(Character.Health, Character.MaxHealth);
+                Character.Health = Math.Min(Character.Health, MaxHealth);
             }
         }
         UpdateWorldFlags();
@@ -221,7 +224,7 @@ public sealed class LifeSession
         if (Character.Gold < cost)
         {
             Character.Gold = 0;
-            Hurt(5, "貧病");
+            Hurt(5, "貧病", result);
             result.Add("生活拮据，你常常餓著肚子。");
         }
         else
@@ -302,13 +305,13 @@ public sealed class LifeSession
                 break;
             case "健康":
                 if (effect.Amount < 0)
-                    Hurt(-effect.Amount, "傷病");
+                    Hurt(-effect.Amount, "傷病", result);
                 else
-                    c.Health = Math.Min(c.MaxHealth, c.Health + effect.Amount);
+                    c.Health = Math.Min(MaxHealth, c.Health + effect.Amount);
                 break;
             case "健康上限":
                 c.MaxHealth = Math.Clamp(c.MaxHealth + effect.Amount, 10, 100);
-                c.Health = Math.Min(c.Health, c.MaxHealth);
+                c.Health = Math.Min(c.Health, MaxHealth);
                 break;
             case "善惡":
                 c.Morality = Math.Clamp(c.Morality + effect.Amount, -100, 100);
@@ -335,6 +338,16 @@ public sealed class LifeSession
             case "道具":
                 c.Items.Add(effect.Target);
                 result.Add($"獲得{LifeText.Mark("道具", effect.Target)}。");
+                break;
+            case "專長":
+                if (!c.Feats.Contains(effect.Target))
+                {
+                    c.Feats.Add(effect.Target);
+                    result.Add($"你獲得了專長{LifeText.Mark("專長", effect.Target)}。");
+                }
+                break;
+            case "計數":
+                c.Counters[effect.Target] = c.Counters.GetValueOrDefault(effect.Target) + effect.Amount;
                 break;
             case "失去道具":
                 if (c.Items.Remove(effect.Target))
@@ -368,6 +381,7 @@ public sealed class LifeSession
             "善惡" => c.Morality,
             "善名" => c.GoodFame,
             "惡名" => c.BadFame,
+            _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
             _ => null,
         };
         if (number is { } n)
@@ -401,6 +415,8 @@ public sealed class LifeSession
             "標記" => c.Flags.Contains(condition.Value),
             "無標記" => !c.Flags.Contains(condition.Value),
             "道具" => c.Items.Contains(condition.Value),
+            "專長" => c.Feats.Contains(condition.Value),
+            "無專長" => !c.Feats.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
             "世界" => _worldFlags.Contains(condition.Value),
             _ => false,
@@ -415,7 +431,7 @@ public sealed class LifeSession
         var lines = new[]
         {
             $"第 {Year} 年，你 {Age} 歲。",
-            $"健康 {c.Health}/{c.MaxHealth}｜金幣 {c.Gold}",
+            $"健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}",
             "接下來的半年，你要把心力放在哪裡？",
         };
         return new LifePrompt("人生重心", lines, _catalog.Focuses.Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
@@ -430,6 +446,7 @@ public sealed class LifeSession
             $"世人記得你是{Remembered(c)}。",
             $"遺產 {c.Gold} 金幣",
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.Proficiencies.OrderBy(x => x, StringComparer.Ordinal).Select(x => LifeText.Mark("技能", x))))}",
+            $"專長：{(c.Feats.Count == 0 ? "無" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))))}",
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
             "",
             "── 生平 ──",
@@ -461,9 +478,19 @@ public sealed class LifeSession
 
     // ── 規則細節 ──
 
-    private void Hurt(int amount, string cause)
+    /// <summary>受傷；致命時若持有能回復健康的消耗品就自動用掉（參-3，例：治療藥水）。</summary>
+    private void Hurt(int amount, string cause, List<string>? result = null)
     {
         Character.Health = Math.Max(0, Character.Health - amount);
+        while (Character.Health == 0 && Character.Items
+            .FirstOrDefault(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(e => e.Key == "健康" && e.Amount > 0)) is { } potion)
+        {
+            Character.Items.Remove(potion);
+            foreach (var e in _catalog.Glossary[("道具", potion)].Consume)
+                if (e.Key == "健康")
+                    Character.Health = Math.Min(MaxHealth, Character.Health + e.Amount);
+            result?.Add($"千鈞一髮之際，你用了{LifeText.Mark("道具", potion)}，撐了過來。");
+        }
         if (Character.Health == 0)
             Die(cause);
     }

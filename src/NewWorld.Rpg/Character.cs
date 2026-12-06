@@ -27,6 +27,12 @@ public sealed class Character
     /// <summary>態-11：持有的道具。</summary>
     public List<string> Items { get; } = new();
 
+    /// <summary>參-1：專長（常駐加成）。</summary>
+    public List<string> Feats { get; } = new();
+
+    /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
+    public Dictionary<string, int> Counters { get; } = new(StringComparer.Ordinal);
+
     /// <summary>態-2：健康 0～上限。</summary>
     public int Health { get; set; } = 100;
     public int MaxHealth { get; set; } = 100;
@@ -47,16 +53,27 @@ public sealed class Character
 
     public int Score(Ability a) => Abilities[(int)a];
 
-    /// <summary>判-4、態-11：檢定加值＝屬性調整值（＋熟練加值）（＋持有道具的技能加成）。檢定可以是技能或直接用屬性。</summary>
+    /// <summary>道具與專長對某個鍵（技能、屬性、健康上限）的加成總和。</summary>
+    public int GearBonus(string key, LifeCatalog? catalog)
+    {
+        if (catalog is null)
+            return 0;
+        int Sum(string category, IEnumerable<string> names)
+            => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
+        return Sum("道具", Items) + Sum("專長", Feats);
+    }
+
+    /// <summary>屬性值（含道具與專長的屬性加成，上限 20）。</summary>
+    public int EffectiveScore(Ability a, LifeCatalog? catalog) => Math.Min(20, Score(a) + GearBonus(Rules.Name(a), catalog));
+
+    /// <summary>判-4、態-11、參-1：檢定加值＝屬性調整值（＋熟練加值）（＋道具與專長的技能加成）。檢定可以是技能或直接用屬性。</summary>
     public int Bonus(string check, LifeCatalog? catalog = null)
     {
         if (Rules.Skill(check) is { } skill)
-        {
-            var items = catalog is null ? 0 : Items.Distinct().Sum(i => catalog.Glossary.TryGetValue(("道具", i), out var g) ? g.Bonuses.GetValueOrDefault(skill.Name) : 0);
-            return Rules.Modifier(Score(skill.Ability)) + (Proficiencies.Contains(skill.Name) ? Rules.TempProficiencyBonus : 0) + items;
-        }
+            return Rules.Modifier(EffectiveScore(skill.Ability, catalog)) + (Proficiencies.Contains(skill.Name) ? Rules.TempProficiencyBonus : 0)
+                + GearBonus(skill.Name, catalog);
         if (Rules.ParseAbility(check) is { } ability)
-            return Rules.Modifier(Score(ability));
+            return Rules.Modifier(EffectiveScore(ability, catalog));
         throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));
     }
 }
