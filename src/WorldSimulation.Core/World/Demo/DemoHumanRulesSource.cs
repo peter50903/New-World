@@ -38,9 +38,13 @@ public sealed record DemoDemographyTempSettings(
 /// </summary>
 public static class DemoHumanRulesSource
 {
-    public static DemoTempDemographyRules Load()
+    public static DemoTempDemographyRules Load() => Load(DemoRaces.Human);
+
+    /// <summary>族-3：某種族的生死規則（02_種族）；育齡上限依 族-4 由人類值換算。</summary>
+    public static DemoTempDemographyRules Load(string raceId)
     {
-        var race = Row("02_種族.csv", "RaceID", "RACE_HUMAN");
+        var race = Row("02_種族.csv", "RaceID", raceId);
+        var human = Row("02_種族.csv", "RaceID", DemoRaces.Human);
         var bands = ParseDeathBands(Row("39C_生存生育生命週期.csv", "RuleID", "LIFE_DEATH_BANDS")["V1值／公式"]);
         var miscarriage = ParsePercent(Row("39C_生存生育生命週期.csv", "RuleID", "REP_MISCARRIAGE")["V1值／公式"].Split('/')[0]);
         var settings = DemoDemographyTempSettings.Current;
@@ -52,7 +56,10 @@ public static class DemoHumanRulesSource
             settings.GestationWeeks)
         {
             DeathBands = bands,
-            FertileAgeMaxYears = settings.FertileAgeMaxYears
+            RaceId = raceId,
+            FertileAgeMaxYears = DemoRaces.ConvertAge(settings.FertileAgeMaxYears,
+                int.Parse(human["AdultAge"], CultureInfo.InvariantCulture), int.Parse(human["TypicalLifespanYears"], CultureInfo.InvariantCulture),
+                int.Parse(race["AdultAge"], CultureInfo.InvariantCulture), int.Parse(race["TypicalLifespanYears"], CultureInfo.InvariantCulture))
         };
     }
 

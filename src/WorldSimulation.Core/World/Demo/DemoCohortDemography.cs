@@ -100,7 +100,13 @@ public sealed record DemoRepresentativeExit(long Id, int SettlementId, string Re
 public sealed record DemoCohortSnapshot(int LastWeek, ImmutableArray<DemoCohortGroup> Groups, ImmutableArray<DemoPregnancyGroup> Pregnancies)
 {
     public ImmutableArray<DemoRepresentative> Representatives { get; init; } = ImmutableArray<DemoRepresentative>.Empty;
+
+    /// <summary>族-6：非人類的地點種族。</summary>
+    public ImmutableArray<DemoPlaceRace> Races { get; init; } = ImmutableArray<DemoPlaceRace>.Empty;
 }
+
+/// <summary>族-6：某地（聚落或途中隊伍）的種族。</summary>
+public sealed record DemoPlaceRace(int SettlementId, int BatchId, string RaceId);
 
 /// <summary>第 07-1 章 a 節：某地的人口結構統計。</summary>
 public sealed record DemoCohortStats(long Total, long Children, long Adults, long Elders, long FertileWomen, long FertileMen,
@@ -133,16 +139,35 @@ public sealed class DemoCohortDemography
     /// <summary>第 07-1 章 b 節：在任的代表人物（依 ID）。</summary>
     public ImmutableList<DemoRepresentative> Representatives { get; }
 
+    /// <summary>族-6：非人類的地點種族（(聚落, 0)＝定居聚落；(0, 隊伍)＝途中隊伍）；沒有記的是人類。</summary>
+    private readonly ImmutableSortedDictionary<(int Settlement, int Batch), string> _races;
+
     private DemoCohortDemography(int lastWeek,
         ImmutableSortedDictionary<(int, int, int, DemoTempSex), long> groups,
         ImmutableSortedDictionary<(int, int, int), long> pregnancies,
-        ImmutableList<DemoRepresentative>? representatives = null)
+        ImmutableList<DemoRepresentative>? representatives = null,
+        ImmutableSortedDictionary<(int, int), string>? races = null)
     {
         LastWeek = lastWeek;
         _groups = groups;
         _pregnancies = pregnancies;
         Representatives = representatives ?? ImmutableList<DemoRepresentative>.Empty;
+        _races = races ?? ImmutableSortedDictionary<(int, int), string>.Empty;
     }
+
+    /// <summary>族-6：某地（<paramref name="batchId"/>＝0 為定居聚落）的種族。</summary>
+    public string RaceOf(int settlementId, int batchId = 0)
+        => _races.GetValueOrDefault(batchId > 0 ? (0, batchId) : (settlementId, 0)) ?? DemoRaces.Human;
+
+    /// <summary>族-6：某地適用的生死規則（<paramref name="rules"/> 是人類規則，內含各族規則）。</summary>
+    public DemoTempDemographyRules RulesAt(DemoTempDemographyRules rules, int settlementId, int batchId = 0)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.For(RaceOf(settlementId, batchId));
+    }
+
+    private static ImmutableSortedDictionary<(int, int), string> SetRace(ImmutableSortedDictionary<(int, int), string> races, (int, int) key, string race)
+        => race == DemoRaces.Human ? races.Remove(key) : races.SetItem(key, race);
 
     /// <summary>換上新的代表人物名單（依 ID 排序）；每位都必須在所屬聚落有對應的年齡群人數。</summary>
     public DemoCohortDemography WithRepresentatives(IEnumerable<DemoRepresentative> representatives)
@@ -156,7 +181,7 @@ public sealed class DemoCohortDemography
         if (list.Select(r => r.Id).Distinct().Count() != list.Count
             || list.GroupBy(r => (r.SettlementId, r.Role)).Any(g => g.Count() > 1))
             throw new InvalidOperationException("Duplicate representative identity or role.");
-        return new DemoCohortDemography(LastWeek, _groups, _pregnancies, list);
+        return new DemoCohortDemography(LastWeek, _groups, _pregnancies, list, _races);
     }
 
     /// <summary>某年齡群裡已是代表人物的人數（外移時不帶走他們）。</summary>
@@ -192,7 +217,8 @@ public sealed class DemoCohortDemography
 
     public DemoCohortSnapshot Snapshot() => new(LastWeek, Groups.ToImmutableArray(), Pregnancies.ToImmutableArray())
     {
-        Representatives = Representatives.ToImmutableArray()
+        Representatives = Representatives.ToImmutableArray(),
+        Races = _races.Select(kv => new DemoPlaceRace(kv.Key.Settlement, kv.Key.Batch, kv.Value)).ToImmutableArray()
     };
 
     /// <summary>從快照還原；拒絕非正數、重複、懷孕不在育齡女性所在地或已到期等不合法內容。</summary>
@@ -215,7 +241,14 @@ public sealed class DemoCohortDemography
                 || !pregnancies.TryAdd((p.SettlementId, p.BatchId, p.DueWeek), p.Count))
                 throw new InvalidOperationException("Invalid pregnancy group.");
         }
-        var restored = new DemoCohortDemography(snapshot.LastWeek, groups.ToImmutable(), pregnancies.ToImmutable());
+        var races = ImmutableSortedDictionary.CreateBuilder<(int, int), string>();
+        foreach (var r in snapshot.Races.IsDefault ? ImmutableArray<DemoPlaceRace>.Empty : snapshot.Races)
+        {
+            if (r is null || r.SettlementId < 0 || r.BatchId < 0 || (r.SettlementId == 0) == (r.BatchId == 0)
+                || r.RaceId == DemoRaces.Human || !DemoRaces.Playable.Contains(r.RaceId) || !races.TryAdd((r.SettlementId, r.BatchId), r.RaceId))
+                throw new InvalidOperationException("Invalid place race.");
+        }
+        var restored = new DemoCohortDemography(snapshot.LastWeek, groups.ToImmutable(), pregnancies.ToImmutable(), null, races.ToImmutable());
         return snapshot.Representatives.IsDefaultOrEmpty ? restored : restored.WithRepresentatives(snapshot.Representatives);
     }
 
@@ -225,7 +258,7 @@ public sealed class DemoCohortDemography
     /// 抽樣鍵＝聚落 ID×1000＋人序（不配實體 ID）。
     /// </summary>
     public static DemoCohortDemography Open(IReadOnlyDictionary<int, int> settlements, DemoTempDemographyRules rules,
-        DemoOpeningDraws draws)
+        DemoOpeningDraws draws, IReadOnlyDictionary<int, string>? races = null)
     {
         ArgumentNullException.ThrowIfNull(settlements);
         ArgumentNullException.ThrowIfNull(rules);
@@ -238,12 +271,15 @@ public sealed class DemoCohortDemography
                 throw new ArgumentOutOfRangeException(nameof(settlements));
             for (var slot = 0; slot < count; slot++)
             {
-                var (sex, age) = OpeningPerson(checked(settlement * 1000L + slot + 1), slot, draws, rules);
+                var (sex, humanAge) = OpeningPerson(checked(settlement * 1000L + slot + 1), slot, draws, rules);
+                var age = DemoRaces.ConvertAge(humanAge, rules, rules.For(races?.GetValueOrDefault(settlement))); // 族-4
                 var key = (settlement, 0, -age, sex); // 第 0 年時剛好 age 歲
                 groups[key] = groups.GetValueOrDefault(key) + 1;
             }
         }
-        return new DemoCohortDemography(0, groups.ToImmutable(), ImmutableSortedDictionary<(int, int, int), long>.Empty);
+        var placeRaces = (races ?? new Dictionary<int, string>()).Where(kv => settlements.ContainsKey(kv.Key) && kv.Value != DemoRaces.Human)
+            .ToImmutableSortedDictionary(kv => (kv.Key, 0), kv => kv.Value);
+        return new DemoCohortDemography(0, groups.ToImmutable(), ImmutableSortedDictionary<(int, int, int), long>.Empty, null, placeRaces);
     }
 
     private static (DemoTempSex Sex, int Age) OpeningPerson(long key, int slot, DemoOpeningDraws draws, DemoTempDemographyRules rules)
@@ -277,7 +313,8 @@ public sealed class DemoCohortDemography
     public DemoCohortStats StatsOf(int settlementId, int batchId, int day, DemoTempDemographyRules rules)
     {
         long total = 0, children = 0, adults = 0, elders = 0, fw = 0, fm = 0, pm = 0;
-        var elder = DemoSurvivalTempSettings.Current.ElderAgeYears;
+        rules = RulesAt(rules, settlementId, batchId); // 族-6
+        var elder = rules.Elder;
         foreach (var (key, n) in GroupsOfPlace(settlementId, batchId))
         {
             var age = AgeAt(key.BirthYear, day);
@@ -310,7 +347,8 @@ public sealed class DemoCohortDemography
     public long AdultsIn(int settlementId, DemoTempDemographyRules rules)
     {
         var day = LastWeek * 7;
-        return GroupsOfPlace(settlementId, 0).Where(kv => AgeAt(kv.Key.BirthYear, day) >= rules.AdultAgeYears).Sum(kv => kv.Value);
+        var adult = RulesAt(rules, settlementId).AdultAgeYears; // 族-6
+        return GroupsOfPlace(settlementId, 0).Where(kv => AgeAt(kv.Key.BirthYear, day) >= adult).Sum(kv => kv.Value);
     }
 
     public long ResidentsOf(int settlementId) => GroupsOfPlace(settlementId, 0).Sum(kv => kv.Value);
@@ -338,6 +376,9 @@ public sealed class DemoCohortDemography
         ArgumentNullException.ThrowIfNull(rules);
         if (deaths <= 0)
             return (this, Array.Empty<DemoRepresentative>(), 0, 0);
+        var human = rules;
+        rules = RulesAt(rules, settlementId, batchId); // 族-6
+        elderAge = DemoRaces.ConvertAge(elderAge, human, rules); // 族-4
         var mine = _groups.Where(kv => kv.Key.Batch == batchId && (batchId > 0 || kv.Key.Settlement == settlementId))
             .Select(kv => (kv.Key, kv.Value, Age: AgeAt(kv.Key.BirthYear, day))).ToList();
         if (mine.Sum(g => g.Value) < deaths)
@@ -379,7 +420,7 @@ public sealed class DemoCohortDemography
             else if (age >= elderAge) elders += n;
         }
         var reps = Representatives.Where(r => starvedReps.All(x => x.Id != r.Id)).ToImmutableList();
-        return (new DemoCohortDemography(LastWeek, groups.ToImmutable(), _pregnancies, reps), starvedReps, children, elders);
+        return (new DemoCohortDemography(LastWeek, groups.ToImmutable(), _pregnancies, reps, _races), starvedReps, children, elders);
     }
 
     public DemoCohortDemography Depart(int settlementId, IReadOnlyDictionary<(int BirthYear, DemoTempSex Sex), long> take,
@@ -411,7 +452,9 @@ public sealed class DemoCohortDemography
             left -= move;
         }
         if (left != 0) throw new InvalidOperationException("Departing more pregnancies than the settlement has.");
-        return new DemoCohortDemography(LastWeek, groups.ToImmutable(), preg.ToImmutable(), Representatives);
+        // 族-6：隊伍帶著出發聚落的種族。
+        var races = SetRace(_races, (0, batchId), RaceOf(settlementId, 0));
+        return new DemoCohortDemography(LastWeek, groups.ToImmutable(), preg.ToImmutable(), Representatives, races);
     }
 
     /// <summary>隊伍全體（含懷孕）抵達並定居 <paramref name="settlementId"/>。</summary>
@@ -419,6 +462,11 @@ public sealed class DemoCohortDemography
     {
         if (batchId < 1 || settlementId < 1)
             throw new InvalidOperationException("Invalid cohort arrival.");
+        // 族-6：抵達沒有人住的聚落（新建立、重建）時，聚落沿用隊伍的種族；有人住的聚落種族不變（移入者照當地種族）。
+        var races = _races;
+        if (ResidentsOf(settlementId) == 0 && !_pregnancies.Keys.Any(k => k.Settlement == settlementId && k.Batch == 0))
+            races = SetRace(races, (settlementId, 0), RaceOf(0, batchId));
+        races = SetRace(races, (0, batchId), DemoRaces.Human);
         var groups = _groups.ToBuilder();
         foreach (var (key, n) in _groups.Where(kv => kv.Key.Batch == batchId))
         {
@@ -433,7 +481,7 @@ public sealed class DemoCohortDemography
             var to = (settlementId, 0, key.DueWeek);
             preg[to] = preg.GetValueOrDefault(to) + n;
         }
-        return new DemoCohortDemography(LastWeek, groups.ToImmutable(), preg.ToImmutable(), Representatives);
+        return new DemoCohortDemography(LastWeek, groups.ToImmutable(), preg.ToImmutable(), Representatives, races);
     }
 
     /// <summary>
@@ -449,7 +497,7 @@ public sealed class DemoCohortDemography
         var preg = _pregnancies.ToBuilder();
         foreach (var key in _pregnancies.Keys.Where(k => k.Batch > 0 && !liveBatches.Contains(k.Batch)))
             preg.Remove(key);
-        return new DemoCohortDemography(LastWeek, _groups, preg.ToImmutable(), Representatives);
+        return new DemoCohortDemography(LastWeek, _groups, preg.ToImmutable(), Representatives, _races);
     }
 
     private static void Set<TKey>(ImmutableSortedDictionary<TKey, long>.Builder b, TKey key, long value) where TKey : notnull
@@ -481,7 +529,7 @@ public sealed class DemoCohortDemography
         foreach (var (key, n) in _groups)
         {
             var age = AgeAt(key.BirthYear, day);
-            var chance = rules.WeeklyNaturalDeathChance(age);
+            var chance = RulesAt(rules, key.Settlement, key.Batch).WeeklyNaturalDeathChance(age); // 族-6
             if (chance <= 0) continue;
             var dead = DemoBinomial.Draw(n, chance, draws.Raw(CohortKey(key.Settlement, key.Batch, key.BirthYear, key.Sex), week, DemoPopulationAction.NaturalDeath));
             // 第 07-1 章 b 節：代表人物本人老死時，所屬年齡群至少死這麼多人（他就是其中之一）。
@@ -517,7 +565,7 @@ public sealed class DemoCohortDemography
                 events.Add(new DemoCohortEvent(DemoTempDemographicKind.Birth, key.Settlement, key.Batch, n, 0));
                 continue;
             }
-            var lost = DemoBinomial.Draw(n, rules.WeeklyMiscarriageChance, draws.Raw(PregnancyKey(key.Settlement, key.Batch, key.DueWeek), week, DemoPopulationAction.Miscarriage));
+            var lost = DemoBinomial.Draw(n, RulesAt(rules, key.Settlement, key.Batch).WeeklyMiscarriageChance, draws.Raw(PregnancyKey(key.Settlement, key.Batch, key.DueWeek), week, DemoPopulationAction.Miscarriage));
             if (lost > 0)
             {
                 Set(preg, key, n - lost);
@@ -526,7 +574,7 @@ public sealed class DemoCohortDemography
         }
 
         // ④ 受孕：只在定居聚落（途中不受孕【TEMP】），依本週死亡、分娩之後的人口結構。
-        var after = new DemoCohortDemography(week, groups.ToImmutable(), preg.ToImmutable(), Representatives);
+        var after = new DemoCohortDemography(week, groups.ToImmutable(), preg.ToImmutable(), Representatives, _races);
         foreach (var settlement in groups.Keys.Where(k => k.Batch == 0).Select(k => k.Settlement).Distinct().ToList())
         {
             var stats = after.StatsOf(settlement, 0, day, rules);
@@ -534,15 +582,16 @@ public sealed class DemoCohortDemography
             if (eligible == 0) continue;
             var room = Math.Max(0, conceptionRoom(settlement));
             if (room == 0) continue;
-            var conceived = Math.Min(room, DemoBinomial.Draw(eligible, rules.WeeklyConceptionChance,
+            var local = RulesAt(rules, settlement); // 族-6
+            var conceived = Math.Min(room, DemoBinomial.Draw(eligible, local.WeeklyConceptionChance,
                 draws.Raw(PregnancyKey(settlement, 0, 0), week, DemoPopulationAction.Conception)));
             if (conceived == 0) continue;
-            var due = (settlement, 0, checked(week + rules.GestationWeeks));
+            var due = (settlement, 0, checked(week + local.GestationWeeks));
             preg[due] = preg.GetValueOrDefault(due) + conceived;
             events.Add(new DemoCohortEvent(DemoTempDemographicKind.Conception, settlement, 0, conceived, 0));
         }
 
-        var result = new DemoCohortDemography(week, groups.ToImmutable(), preg.ToImmutable(), Representatives);
+        var result = new DemoCohortDemography(week, groups.ToImmutable(), preg.ToImmutable(), Representatives, _races);
         var births = events.Where(e => e.Kind == DemoTempDemographicKind.Birth).Sum(e => e.Count);
         var deaths = events.Where(e => e.Kind == DemoTempDemographicKind.NaturalDeath).Sum(e => e.Count);
         if (result.Total != Total + births - deaths)

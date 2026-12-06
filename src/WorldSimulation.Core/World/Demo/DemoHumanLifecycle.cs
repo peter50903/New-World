@@ -14,10 +14,21 @@ internal static class DemoHumanLifecycle
     /// 人族規則。第 08-2 章：人類繁衍目前只出現在希望時代，只有老年（TEMP 老年起算年齡，survival-temp.json）才會自然死亡；
     /// 39C 年輕族群的自然死亡風險在希望時代不套用。
     /// </summary>
-    public static DemoTempDemographyRules Rules { get; } = DemoTempDemographyRules.HumanFixture with
+    public static DemoTempDemographyRules Rules { get; } = BuildRules();
+
+    /// <summary>族-6：人類規則內含其他五族的規則；老年與希望時代的自然死亡起算年齡依 族-4 換算。</summary>
+    private static DemoTempDemographyRules BuildRules()
     {
-        NaturalDeathMinAgeYears = DemoSurvivalTempSettings.Current.ElderAgeYears
-    };
+        var elder = DemoSurvivalTempSettings.Current.ElderAgeYears;
+        var human = DemoTempDemographyRules.HumanFixture with { NaturalDeathMinAgeYears = elder };
+        var races = DemoRaces.Playable.Where(r => r != DemoRaces.Human).ToImmutableSortedDictionary(r => r, r =>
+        {
+            var rules = DemoHumanRulesSource.Load(r);
+            var e = DemoRaces.ConvertAge(elder, human, rules);
+            return rules with { NaturalDeathMinAgeYears = e, ElderAgeYears = e };
+        });
+        return human with { Races = races };
+    }
 
     private static DemoEmigrationMode ModeOf(DemoMigrationWeekLedger leg)
         => leg.MateSeeking ? DemoEmigrationMode.Mate : leg.Founding ? DemoEmigrationMode.Founding : DemoEmigrationMode.Shortage;
@@ -92,7 +103,7 @@ internal static class DemoHumanLifecycle
             // 第 14-1 章第 5 項：編號夠大、可能等於某個年齡群抽樣鍵的代表人物改用自己的動作碼（小編號照舊，既有世界不變）。
             .Where(r => draws.Hit(r.Id, report.Week,
                 r.Id < DemoCohortDemography.MinCohortKey ? DemoPopulationAction.NaturalDeath : DemoPopulationAction.RepresentativeDeath,
-                Rules.WeeklyNaturalDeathChance(DemoCohortDemography.AgeAt(r.BirthYear, day)) * DemoTraits.LifePercent(r.Traits) / 100.0)) // 第 08-22h 章：體魄與壽命
+                moved.RulesAt(Rules, r.SettlementId).WeeklyNaturalDeathChance(DemoCohortDemography.AgeAt(r.BirthYear, day)) * DemoTraits.LifePercent(r.Traits) / 100.0)) // 第 08-22h 章：體魄與壽命
             .ToList();
         var minimumDeaths = repDeaths.GroupBy(r => (r.SettlementId, 0, r.BirthYear, r.Sex))
             .ToDictionary(g => g.Key, g => (long)g.Count());
@@ -200,9 +211,10 @@ internal static class DemoHumanLifecycle
             var youngest = g.Min(e => e.Age);
             var oldest = g.Max(e => e.Age);
             var ages = youngest == oldest ? $"{youngest}" : $"{youngest}～{oldest}";
+            var local = outcome.Population.RulesAt(Rules, g.Key.SettlementId, g.Key.BatchId); // 族-6
             var (kind, cause) = g.Key.Birth
-                ? (DemoSettlementEventKind.Birth, $"TEMP人族：懷孕 {Rules.GestationWeeks} 週到期，新生兒出生{travel}")
-                : (DemoSettlementEventKind.NaturalDeath, $"TEMP人族：年齡 {ages}，依種族典型壽命 {Rules.TypicalLifespanYears} 的自然死亡風險{travel}");
+                ? (DemoSettlementEventKind.Birth, $"TEMP{DemoRaces.Name(local.RaceId)}：懷孕 {local.GestationWeeks} 週到期，新生兒出生{travel}")
+                : (DemoSettlementEventKind.NaturalDeath, $"TEMP{DemoRaces.Name(local.RaceId)}：年齡 {ages}，依種族典型壽命 {local.TypicalLifespanYears} 的自然死亡風險{travel}");
             if (!g.Key.Birth && abandonedByBatch.TryGetValue(g.Key.BatchId, out var left))
                 cause += $"；隊伍全員死亡，攜帶的糧食 {left} 遺留在途中";
             events.Add(new DemoSettlementEvent(report.Week, report.WorldTime, site.Id, site.Name,
@@ -276,7 +288,7 @@ internal static class DemoHumanLifecycle
                 currentAt[settlement.Id] = here = new List<DemoRepresentative>();
             long Free(DemoCohortGroup g) => g.Count - here.Count(r => r.BirthYear == g.BirthYear && r.Sex == g.Sex);
             var adults = population.GroupsAt(settlement.Id, 0)
-                .Where(g => DemoCohortDemography.AgeAt(g.BirthYear, day) >= Rules.AdultAgeYears).ToList();
+                .Where(g => DemoCohortDemography.AgeAt(g.BirthYear, day) >= population.RulesAt(Rules, settlement.Id).AdultAgeYears).ToList(); // 族-6
             foreach (var role in Enum.GetValues<DemoRepresentativeRole>())
             {
                 if (role == DemoRepresentativeRole.Hero || here.Any(r => r.Role == role)) continue; // 第 08-10i 章：英雄不補任
@@ -285,9 +297,9 @@ internal static class DemoHumanLifecycle
                 var candidates = adults.Where(g => Free(g) > 0).ToList();
                 // 第 08-8 章 B2：主要文化「強人統治」——村長改由最壯年者（未滿老年的成年人中最年長者）擔任；長老議事（預設）＝最年長者。
                 var strong = role == DemoRepresentativeRole.Leader && strongRule?.Invoke(settlement.Id) == true
-                    && candidates.Any(g => DemoCohortDemography.AgeAt(g.BirthYear, day) < DemoSurvivalTempSettings.Current.ElderAgeYears);
+                    && candidates.Any(g => DemoCohortDemography.AgeAt(g.BirthYear, day) < population.RulesAt(Rules, settlement.Id).Elder);
                 if (role != DemoRepresentativeRole.Leader || strong)
-                    candidates = candidates.Where(g => DemoCohortDemography.AgeAt(g.BirthYear, day) < DemoSurvivalTempSettings.Current.ElderAgeYears).ToList();
+                    candidates = candidates.Where(g => DemoCohortDemography.AgeAt(g.BirthYear, day) < population.RulesAt(Rules, settlement.Id).Elder).ToList();
                 // New-World 權-5：領袖依聚落主要文化的繼承法——性別法篩選與排序（找不到合法性別的人時，仍由任何人接掌）。
                 var law = role == DemoRepresentativeRole.Leader ? succession?.Invoke(settlement.Id) ?? DemoSuccessionLaw.Default : DemoSuccessionLaw.Default;
                 if (role == DemoRepresentativeRole.Leader && candidates.Any(g => law.Allows(g.Sex)))
@@ -327,7 +339,7 @@ internal static class DemoHumanLifecycle
             // 第 08-10i 章：上一週殺光地下城怪物的聚落出一位英雄（同時最多一位）。領袖有子女輩的成年人時一半機率是領袖的子女，否則是士兵出身。
             if (heroDeeds?.Contains(settlement.Id) == true && !here.Any(r => r.Role == DemoRepresentativeRole.Hero))
             {
-                var able = adults.Where(g => Free(g) > 0 && DemoCohortDemography.AgeAt(g.BirthYear, day) < DemoSurvivalTempSettings.Current.ElderAgeYears).ToList();
+                var able = adults.Where(g => Free(g) > 0 && DemoCohortDemography.AgeAt(g.BirthYear, day) < population.RulesAt(Rules, settlement.Id).Elder).ToList();
                 if (able.Count > 0)
                 {
                     var heroId = DemoEntityIds.NextLong(ids);

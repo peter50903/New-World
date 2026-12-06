@@ -30,10 +30,11 @@ public static class DemoCohortMigration
         ArgumentNullException.ThrowIfNull(population);
         ArgumentNullException.ThrowIfNull(rules);
         if (limit <= 0) return DemoCohortDeparture.None;
-        var elder = DemoSurvivalTempSettings.Current.ElderAgeYears;
+        var stats = population.StatsOf(settlementId, 0, day, rules);
+        rules = population.RulesAt(rules, settlementId); // 族-6：照聚落的種族
+        var elder = rules.Elder;
         var groups = population.GroupsAt(settlementId, 0)
             .OrderBy(g => g.BirthYear).ThenBy(g => g.Sex).ToList();
-        var stats = population.StatsOf(settlementId, 0, day, rules);
         bool FertileWoman(DemoCohortGroup g) => g.Sex == DemoTempSex.Female && Age(g) >= rules.AdultAgeYears && Age(g) < rules.FertileAgeMaxYears;
         bool PartnerMan(DemoCohortGroup g) => g.Sex == DemoTempSex.Male && Age(g) >= rules.AdultAgeYears && Age(g) < elder;
         int Age(DemoCohortGroup g) => DemoCohortDemography.AgeAt(g.BirthYear, day);
