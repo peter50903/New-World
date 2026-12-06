@@ -181,7 +181,9 @@ public sealed class LifeCatalog
             return null;
         var text = entry.Description;
         if (entry.Bonuses.Count > 0)
-            text += $"\n{(category == "專長" ? "效果" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => $"{b.Key} {b.Value:+0;-0}"))}";
+            text += $"\n{(category == "專長" ? "效果" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
+                ? $"位階提升到{Rules.TierName(b.Value)}（屬性上限 {(b.Value >= 3 ? "無" : Rules.ScoreCap(b.Value).ToString(CultureInfo.InvariantCulture))}）"
+                : $"{b.Key} {b.Value:+0;-0}"))}";
         if (entry.Consume.Count > 0)
             text += "\n消耗品：受到致命傷時自動使用。";
         return text;
@@ -220,9 +222,9 @@ public sealed class LifeCatalog
             {
                 var i = b.IndexOfAny(new[] { '+', '-' });
                 var key = i <= 0 ? "" : b[..i];
-                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "屬性上限")
+                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "超凡")
                     || !int.TryParse(b[i..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
-                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復或屬性上限±數字」。");
+                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復或超凡±數字」。");
                 bonuses[key] = n;
             }
             var consume = g.TryGetValue("消耗", out var c) ? LifeEffect.ParseList(c, where) : Array.Empty<LifeEffect>();

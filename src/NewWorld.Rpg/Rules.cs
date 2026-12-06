@@ -30,8 +30,32 @@ public static class Rules
         new("欺瞞", Ability.Charisma), new("威嚇", Ability.Charisma), new("表演", Ability.Charisma), new("說服", Ability.Charisma),
     };
 
-    /// <summary>【TEMP】判-3：第 1～4 級的熟練加值。</summary>
-    public const int TempProficiencyBonus = 2;
+    /// <summary>【TEMP】判-6：熟練 +10（專精兩倍）。</summary>
+    public const int TempProficiencyBonus = 10;
+
+    /// <summary>判-8：屬性位階上限：凡人 99、英雄 119、傳說 149、半神 無上限。</summary>
+    public static int ScoreCap(int tier) => tier switch
+    {
+        <= 0 => 99,
+        1 => 119,
+        2 => 149,
+        _ => 9999,
+    };
+
+    /// <summary>判-8：位階名稱。</summary>
+    public static string TierName(int tier) => tier switch
+    {
+        <= 0 => "凡人",
+        1 => "英雄",
+        2 => "傳說",
+        _ => "半神",
+    };
+
+    /// <summary>【TEMP】判-3：天賦＝4d6 去掉最低一顆的和，換算成 20～80。</summary>
+    public static int Talent(int threeBestOfFourD6) => (threeBestOfFourD6 - 3) * 4 + 20;
+
+    /// <summary>【TEMP】判-5：難度（1～30）換算成目標值修正＝5×（11－難度）。</summary>
+    public static int DifficultyModifier(int dc) => 5 * (11 - dc);
 
     public static string Name(Ability ability) => AbilityNames[(int)ability];
 
@@ -43,15 +67,13 @@ public static class Rules
 
     public static SkillDef? Skill(string name) => Skills.FirstOrDefault(s => s.Name == name);
 
-    /// <summary>判-3：屬性調整值＝（屬性－10）÷2 無條件捨去。</summary>
-    public static int Modifier(int score) => (int)Math.Floor((score - 10) / 2.0);
+    /// <summary>判-4：百分骰擲出 ≤ 目標值就成功；擲 1 必成、擲 100 必敗。</summary>
+    public static int SuccessThreshold(int target, int dc) => Math.Clamp(target + DifficultyModifier(dc), 1, 99);
 
-    /// <summary>判-4：d20＋加值 ≥ 難度 的成功機率（技能檢定不因擲出 20／1 自動成敗）。advantage：1＝優勢、－1＝劣勢。</summary>
-    public static double Chance(int bonus, int dc, int advantage = 0)
+    /// <summary>判-4：成功機率。advantage：1＝優勢（擲兩次取低）、－1＝劣勢（取高）。</summary>
+    public static double Chance(int target, int dc, int advantage = 0)
     {
-        var need = dc - bonus;
-        var faces = need <= 1 ? 20 : need > 20 ? 0 : 21 - need;
-        var p = faces / 20.0;
+        var p = SuccessThreshold(target, dc) / 100.0;
         return advantage > 0 ? 1 - (1 - p) * (1 - p) : advantage < 0 ? p * p : p;
     }
 

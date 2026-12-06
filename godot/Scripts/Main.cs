@@ -328,7 +328,7 @@ public partial class Main : Control
         foreach (var a in Enum.GetValues<Ability>())
         {
             var score = c.EffectiveScore(a, LifeCatalog.Default);
-            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{score,2}（{Rules.Modifier(score):+0;-0;+0}）{(score != c.Score(a) ? "＊" : "")}");
+            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{score,3}{(score != c.Score(a) ? "＊" : "")}（天賦 {c.Talent[(int)a]}）");
         }
         lines.Add("");
         lines.Add("【熟練技能】");

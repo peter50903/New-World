@@ -67,6 +67,7 @@ public sealed class LifeSession
         {
             Rank = BirthStatuses.Name(life.Player.Status),
         };
+        Character.Recompute(0, AdultAge, _catalog);
         Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{BirthStatuses.Name(life.Player.Status)}出身。");
         _ruler = RulerId();
         _lastNewsWeek = World.CommittedWeeks;
@@ -178,6 +179,24 @@ public sealed class LifeSession
 
     private void AdvanceTo(int age) => AdvanceDays(age * DemoSettlementHistory.DaysPerYear - _days);
 
+    /// <summary>【TEMP】判-7：人類 50 歲起力量、敏捷、體質每年 −1；60 歲起智力、感知、魅力每三年 −1。</summary>
+    private void AgeAbilities()
+    {
+        if (Age >= 50)
+        {
+            Character.Aging[(int)Ability.Strength]++;
+            Character.Aging[(int)Ability.Dexterity]++;
+            Character.Aging[(int)Ability.Constitution]++;
+        }
+        if (Age >= 60 && Age % 3 == 0)
+        {
+            Character.Aging[(int)Ability.Intelligence]++;
+            Character.Aging[(int)Ability.Wisdom]++;
+            Character.Aging[(int)Ability.Charisma]++;
+        }
+        Character.Recompute(Age, AdultAge, _catalog);
+    }
+
     private void AdvanceDays(int days)
     {
         for (var d = 0; d < days; d++)
@@ -188,6 +207,9 @@ public sealed class LifeSession
             else
                 World.AdvanceOneDay();
             _days++;
+            // 判-7：每滿一年依年齡重算屬性（成長、衰老）。
+            if (_days % DemoSettlementHistory.DaysPerYear == 0)
+                AgeAbilities();
             // 時-12：40 歲後每年健康上限 －1。
             if (_days % DemoSettlementHistory.DaysPerYear == 0 && Age >= 40)
             {
@@ -380,7 +402,17 @@ public sealed class LifeSession
         Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
             _currentOptions.Select(o => o.Check is null
                 ? new LifeChoice(Format(o.Text), null, null)
-                : new LifeChoice(Format(o.Text), $"{CheckTerm(o.Check)} 難度 {o.Dc}", Rules.Chance(Character.Bonus(o.Check, _catalog), o.Dc))).ToArray());
+                : new LifeChoice(Format(o.Text), $"{CheckTerm(o.Check)} 難度 {o.Dc}", Rules.Chance(CheckTarget(e, o.Check), o.Dc))).ToArray());
+    }
+
+    /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
+    private int CheckTarget(LifeEvent e, string check)
+    {
+        var target = Character.Target(check, _catalog);
+        if (e.Stage is not ("幼年" or "少年"))
+            return target;
+        var ability = Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check)!.Value;
+        return target + (int)Math.Round(Character.Talent[(int)ability] * (1 - Character.Growth(Age, AdultAge)));
     }
 
     private void Resolve(LifeEvent e, LifeEventOption option, List<string> result)
@@ -388,10 +420,10 @@ public sealed class LifeSession
         var success = true;
         if (option.Check is { } check)
         {
-            var bonus = Character.Bonus(check, _catalog);
-            var roll = Next(20) + 1;
-            success = roll + bonus >= option.Dc;
-            result.Add($"{CheckTerm(check)}檢定：擲出 {roll}{bonus:+0;-0;+0}＝{roll + bonus}，難度 {option.Dc}，{(success ? "成功" : "失敗")}。");
+            var threshold = Rules.SuccessThreshold(CheckTarget(e, check), option.Dc);
+            var roll = Next(100) + 1;
+            success = roll <= threshold;
+            result.Add($"{CheckTerm(check)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
         }
         var text = success ? option.SuccessText : option.FailureText;
         if (text.Length > 0)
@@ -400,6 +432,8 @@ public sealed class LifeSession
         Character.Biography.Add($"{Age} 歲：{e.Title}——{LifeText.Plain(Format(option.Text))}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
+        // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
+        Character.Recompute(Age, AdultAge, _catalog);
     }
 
     private void Apply(LifeEffect effect, List<string> result)
@@ -468,7 +502,8 @@ public sealed class LifeSession
                 break;
             case "屬性":
                 var a = (int)Rules.ParseAbility(effect.Target)!.Value;
-                c.Abilities[a] = Math.Clamp(c.Abilities[a] + effect.Amount, 1, c.ScoreCap(_catalog));
+                c.Trained[a] += effect.Amount;
+                c.Recompute(Age, AdultAge, _catalog);
                 result.Add($"{LifeText.Mark("屬性", effect.Target)} {effect.Amount:+0;-0}（現在 {c.Abilities[a]}）。");
                 break;
             case "身分" or "降為":
@@ -636,11 +671,11 @@ public sealed class LifeSession
         _pending.Clear();
     }
 
-    /// <summary>判-3：4d6 去掉最低一顆。</summary>
+    /// <summary>判-3：天賦＝4d6 去掉最低一顆，換算成 20～80。</summary>
     private int RollAbility()
     {
         var dice = Enumerable.Range(0, 4).Select(_ => Next(6) + 1).OrderBy(d => d).ToArray();
-        return dice[1] + dice[2] + dice[3];
+        return Rules.Talent(dice[1] + dice[2] + dice[3]);
     }
 
     private LifeEvent Weighted(IReadOnlyList<LifeEvent> events)
