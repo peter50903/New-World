@@ -1,0 +1,88 @@
+name: 預製世界庫
+
+# New-World 第 02-4 步（企劃書 世-8、世-9）：手動執行。依固定種子平行生成大地圖世界（前史 150 年），
+# 每個世界讀回驗證後上傳；最後合成 index.json，發布到 GitHub Release「world-library-v<存檔版本>」。
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 世界數（種子 1～N）
+        default: '30'
+      years:
+        description: 前史年數
+        default: '150'
+      map:
+        description: 地圖大小（small/medium/large/huge）
+        default: 'large'
+
+permissions:
+  contents: write
+
+jobs:
+  seeds:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.s.outputs.list }}
+    steps:
+      - id: s
+        run: echo "list=$(python3 -c "import json;print(json.dumps(list(range(1, int('${{ github.event.inputs.count }}') + 1))))")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        seed: ${{ fromJson(needs.seeds.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 生成世界 ${{ matrix.seed }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build src/WorldSimulation.ObserverCli --configuration Release > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
+          dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
+            --build-world --seed ${{ matrix.seed }} --map ${{ github.event.inputs.map }} --years ${{ github.event.inputs.years }} --out out | tee /tmp/world.txt
+          echo "::notice title=世界 ${{ matrix.seed }}::$(cat /tmp/world.txt)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: world-${{ matrix.seed }}
+          path: out/
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: worlds
+          merge-multiple: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 合成索引並發布
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dotnet run --project src/WorldSimulation.ObserverCli --configuration Release -- --world-index worlds | tee /tmp/index.txt
+          version=$(grep -oE 'TempSaveVersion = [0-9]+' src/WorldSimulation.Core/World/DemoObserverWorld.Save.cs | grep -oE '[0-9]+$')
+          tag="world-library-v${version}"
+          notes="大地圖世界庫（存檔版本 ${version}、程式 ${GITHUB_SHA::7}）。$(cat /tmp/index.txt)"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            || gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "世界庫（存檔版本 ${version}）" --notes "$notes" --target "$GITHUB_SHA"
+          gh release upload "$tag" worlds/*.json.gz worlds/index.json --repo "$GITHUB_REPOSITORY" --clobber
+          echo "::notice title=世界庫已發布::${tag}：$(ls worlds/*.json.gz | wc -l) 個世界"

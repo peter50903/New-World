@@ -96,11 +96,12 @@ public sealed class DemoYearBoundarySaveTests
     }
 
     [Fact]
-    public void LastDaysOfTheHundredthYearCanBeSavedAndLoaded_AndDay36501IsRejected()
+    public void SavesAcrossTheHundredthYearLoadAndContinueIdentically()
     {
+        // New-World 世-12：存檔不再限制在第 100 年內（上限改為 5000 年，超出上限仍由下一個測試以竄改的標頭驗證拒絕）。
         var daysPerYear = TestCalendar.DaysPerYear;
         var lastDay = 100 * daysPerYear;
-        Assert.Equal(lastDay, DemoObserverWorld.TempMaxSaveDays); // TEMP 上限＝100 個 365 日年
+        Assert.Equal(5000 * daysPerYear, DemoObserverWorld.TempMaxSaveDays);
 
         var direct = new DemoObserverWorld(DemoScenario.Sample(42), DemoWeeklyTempConfig.Sample);
         var saves = new Dictionary<int, string>();
@@ -118,7 +119,8 @@ public sealed class DemoYearBoundarySaveTests
 
         expected = direct.ExportTempSave();
 
-        foreach (var saveDay in new[] { lastDay - 1, lastDay })
+        saves[lastDay + 1] = beyond!;
+        foreach (var saveDay in new[] { lastDay - 1, lastDay, lastDay + 1 })
         {
             var loaded = DemoObserverWorld.ImportTempSave(saves[saveDay]);
             Assert.Equal(saveDay, loaded.Snapshot().DaysElapsed);
@@ -128,9 +130,7 @@ public sealed class DemoYearBoundarySaveTests
             Assert.True(expected == loaded.ExportTempSave(), $"第 {saveDay} 日存檔續跑到第 {end} 日後與直接跑不同");
         }
 
-        // 超過上限一天：明確拒絕（中文錯誤）。C04：第 1 版（重播）已一律「版本太舊」。
-        var error = Assert.Throws<InvalidDataException>(() => DemoObserverWorld.ImportTempSave(beyond!));
-        Assert.Contains("超出可重播範圍", error.Message);
+        // C04：第 1 版（重播）已一律「版本太舊」。
         var outdated = Assert.Throws<InvalidDataException>(() => DemoObserverWorld.ImportTempSave(AsVersion1(saves[lastDay])));
         Assert.Contains("版本太舊，請建立新世界", outdated.Message);
     }
