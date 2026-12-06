@@ -18,13 +18,18 @@ public static class DemoEventProjection
     /// <param name="participants">事件 ID → 當事人（人類繁衍情境的新生兒＋母＋父、自然死亡者、本週餓死者）；其他情境為空。</param>
     public static IReadOnlyList<WorldEvent> ToWorldEvents(DemoWeekReport report, DemoWorldSites sites,
         IReadOnlyDictionary<long, IReadOnlyList<long>>? participants)
+        => ToWorldEvents(report, sites, participants, null);
+
+    /// <summary>New-World 第 02-5 步（效能）：讀檔重建史庫時，聚落索引只建一次，各週共用（結果相同）。</summary>
+    internal static IReadOnlyList<WorldEvent> ToWorldEvents(DemoWeekReport report, DemoWorldSites sites,
+        IReadOnlyDictionary<long, IReadOnlyList<long>>? participants, IReadOnlyDictionary<int, DemoSettlement>? siteIndex)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(sites);
         participants ??= NoParticipants;
         var result = new List<WorldEvent>(report.Events.Count);
         // 第 08-13 章第 5 節：聚落依編號查（重複編號時 SingleOrDefault 會丟例外，這裡同樣丟）。
-        var siteOf = report.Events.Count == 0 ? new Dictionary<int, DemoSettlement>() : sites.Settlements.ToDictionary(s => s.Id);
+        var siteOf = report.Events.Count == 0 ? new Dictionary<int, DemoSettlement>() : siteIndex ?? sites.Settlements.ToDictionary(s => s.Id);
         foreach (var e in report.Events)
         {
             var type = DemoEventTypes.Of(e.Kind);
