@@ -112,7 +112,7 @@ public sealed partial class DemoObserverWorld
                     Reject($"第 {report.Week} 週聚落 #{ledger.SettlementId} 記的上週收入與上週帳不符");
             previousReport = report;
         }
-        foreach (var report in preverified ? Array.Empty<DemoWeekReport>() : reports) // 世-13：純驗證
+        foreach (var report in reports.Where(_ => !preverified)) // 世-13：已驗證過的世界庫存檔略過（純驗證）
             CheckSourceLedgers(report, map, sites, weekly, stocks, FarmlandBefore, WellsAt,
                 (s, week) => (waterKnowledge.Records is null ? 0
                     : DemoKnowledge.SourcePercent(waterKnowledge, sites, map, s, week, cultureHistory.MainHistory is null ? null : cultureHistory.TraitsAt,
