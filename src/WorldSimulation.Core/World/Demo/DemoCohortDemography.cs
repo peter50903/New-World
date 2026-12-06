@@ -436,6 +436,22 @@ public sealed class DemoCohortDemography
         return new DemoCohortDemography(LastWeek, groups.ToImmutable(), preg.ToImmutable(), Representatives);
     }
 
+    /// <summary>
+    /// New-World 第 02-4 步：已解散（全員死亡）的隊伍留下的懷孕一併移除。原本懷孕不隨母親死亡移除，
+    /// 到期後嬰兒生在不存在的隊伍裡，成為不屬於任何聚落或隊伍的人（世界庫的大世界讀檔時被存檔驗證擋下）。
+    /// 懷孕不是人口，移除不改變任何人數帳。
+    /// </summary>
+    public DemoCohortDemography WithoutPregnanciesOfDissolvedBatches(IReadOnlySet<int> liveBatches)
+    {
+        ArgumentNullException.ThrowIfNull(liveBatches);
+        if (!_pregnancies.Keys.Any(k => k.Batch > 0 && !liveBatches.Contains(k.Batch)))
+            return this;
+        var preg = _pregnancies.ToBuilder();
+        foreach (var key in _pregnancies.Keys.Where(k => k.Batch > 0 && !liveBatches.Contains(k.Batch)))
+            preg.Remove(key);
+        return new DemoCohortDemography(LastWeek, _groups, preg.ToImmutable(), Representatives);
+    }
+
     private static void Set<TKey>(ImmutableSortedDictionary<TKey, long>.Builder b, TKey key, long value) where TKey : notnull
     {
         if (value < 0) throw new InvalidOperationException("Negative cohort count.");

@@ -357,12 +357,15 @@ public sealed partial class DemoObserverWorld
             if (supplied.Groups.IsDefault || supplied.Pregnancies.IsDefault || supplied.LastWeek != weekCount)
                 Reject("群體人口快照缺漏或週次不符");
             var people = DemoCohortDemography.Restore(supplied);
-            if (sites.Settlements.Any(place => people.ResidentsOf(place.Id) != population[place.Id])
-                // 第 07 章 b 節：途中隊伍的人數＝攜帶的人數；沒有不屬於任何現存隊伍的旅人。
-                || batches.Any(b => people.MembersOf(b.Id) != b.People)
-                || people.Groups.Any(g => g.BatchId > 0 && batches.All(b => b.Id != g.BatchId))
-                || people.Representatives.Any(r => sites.Settlements.All(s => s.Id != r.SettlementId)))
-                Reject("群體人口與聚落、隊伍人數不一致");
+            // New-World 第 02-4 步：指出是哪一項對不上（世界庫的大世界讀回時發現此檢查會失敗）。
+            if (sites.Settlements.FirstOrDefault(place => people.ResidentsOf(place.Id) != population[place.Id]) is { } badPlace)
+                Reject($"群體人口與聚落、隊伍人數不一致（聚落 #{badPlace.Id}{(badPlace.IsRuin ? " 遺跡" : "")}：群體 {people.ResidentsOf(badPlace.Id)}、帳面 {population[badPlace.Id]}）");
+            if (batches.FirstOrDefault(b => people.MembersOf(b.Id) != b.People) is { } badBatch)
+                Reject($"群體人口與聚落、隊伍人數不一致（隊伍 #{badBatch.Id}：群體 {people.MembersOf(badBatch.Id)}、帳面 {badBatch.People}）");
+            if (people.Groups.FirstOrDefault(g => g.BatchId > 0 && batches.All(b => b.Id != g.BatchId)) is { } orphan)
+                Reject($"群體人口與聚落、隊伍人數不一致（群體屬於不存在的隊伍 #{orphan.BatchId}，聚落 #{orphan.SettlementId}，{orphan.Count} 人）");
+            if (people.Representatives.FirstOrDefault(r => sites.Settlements.All(s => s.Id != r.SettlementId)) is { } lost)
+                Reject($"群體人口與聚落、隊伍人數不一致（人物 #{lost.Id} 所在聚落 #{lost.SettlementId} 不存在）");
             candidate._demography = people;
         }
         candidate._people = ReadPeople(state, candidate._demography?.Representatives ?? (IReadOnlyList<DemoRepresentative>)Array.Empty<DemoRepresentative>(),

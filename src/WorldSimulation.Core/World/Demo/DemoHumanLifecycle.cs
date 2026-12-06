@@ -98,6 +98,9 @@ internal static class DemoHumanLifecycle
             .ToDictionary(g => g.Key, g => (long)g.Count());
 
         DemoPerf.Mark("生死：餓死與遷徙");
+        // New-World 第 02-4 步：本週在途中全員死亡（不在下週名單上）的隊伍，先移除它的懷孕再抽出生；
+        // 否則嬰兒會在同一週生在已解散的隊伍裡。
+        moved = moved.WithoutPregnanciesOfDissolvedBatches(weekly.Migrations.Select(b => b.Id).ToHashSet());
         // ③ 生死：受孕只在本週真實糧帳寬裕的聚落，數量不超過可預留的口糧（第 08-3 章）。
         var ledgerOf = report.Settlements.GroupBy(s => s.SettlementId).ToDictionary(g => g.Key, g => g.Single());
         var outcome = moved.AdvanceWeek(report.Week, id =>
@@ -206,6 +209,8 @@ internal static class DemoHumanLifecycle
                 kind, count, cause, MigrationBatchId: g.Key.BatchId, EventId: eventId++));
         }
 
+        // New-World 第 02-4 步：全員死亡、已解散的隊伍不留下懷孕（否則日後生出不屬於任何地方的人）。
+        population = population.WithoutPregnanciesOfDissolvedBatches(batches.Select(b => b.Id).ToHashSet());
         var entityIds = entityAllocator.Capture();
         var revised = report with
         {

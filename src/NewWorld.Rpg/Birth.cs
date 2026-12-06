@@ -84,8 +84,8 @@ public sealed record NewLifeOptions
 {
     public ulong Seed { get; init; } = 1;
 
-    /// <summary>【TEMP】世-6：預設中地圖。</summary>
-    public DemoMapSize MapSize { get; init; } = DemoMapSize.Medium;
+    /// <summary>世-6：預設選單上的「大」地圖（程式名稱 Vast）。</summary>
+    public DemoMapSize MapSize { get; init; } = DemoMapSize.Vast;
 
     /// <summary>【TEMP】世-4：預設前史 150 年。</summary>
     public int PrehistoryYears { get; init; } = 150;

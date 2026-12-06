@@ -28,7 +28,7 @@ public static class WorldLibrary
 {
     /// <summary>【TEMP】世-8：世界庫的世界數、地圖、前史年數。</summary>
     public const int TempWorldCount = 30;
-    public const DemoMapSize TempMapSize = DemoMapSize.Large;
+    public const DemoMapSize TempMapSize = DemoMapSize.Vast; // 選單上的「大」（程式的 Large 在選單上叫「中」）
     public const int TempPrehistoryYears = 150;
 
     public const string IndexFileName = "index.json";
