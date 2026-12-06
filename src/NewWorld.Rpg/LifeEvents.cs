@@ -167,6 +167,19 @@ public sealed class LifeCatalog
 
     public static LifeCatalog Default => Loaded.Value;
 
+    /// <summary>
+    /// 參-6：事件匯入檢查。把新寫的事件與選項（CSV 文字，表頭同 events.csv、event_options.csv）併進內建的事件庫一起驗證；
+    /// 有錯就丟 <see cref="InvalidDataException"/>，訊息說明哪個檔、哪個事件、哪裡錯。
+    /// </summary>
+    public static LifeCatalog LoadWithExtra(IEnumerable<(string Name, string Text)> events, IEnumerable<(string Name, string Text)> options)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        ArgumentNullException.ThrowIfNull(options);
+        var allEvents = Csv.ReadEmbedded("events.csv").Concat(events.SelectMany(e => Csv.Read(e.Text, e.Name))).ToList();
+        var allOptions = Csv.ReadEmbedded("event_options.csv").Concat(options.SelectMany(o => Csv.Read(o.Text, o.Name))).ToList();
+        return Load(allEvents, allOptions, Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv"));
+    }
+
     public static LifeCatalog Load(IReadOnlyList<Dictionary<string, string>> events, IReadOnlyList<Dictionary<string, string>> options,
         IReadOnlyList<Dictionary<string, string>> focuses, IReadOnlyList<Dictionary<string, string>> glossary)
     {
@@ -244,6 +257,9 @@ public sealed class LifeCatalog
             if (!optionsByEvent.TryGetValue(id, out var opts) || !opts.Any(o => o.Conditions.Count == 0))
                 throw new InvalidDataException($"{where}：至少要有一個沒有條件的選項。");
             CheckTerms(e["內容"], where);
+            foreach (var w in LifeCondition.ParseList(e["條件"], where).Where(c => c.Key == "世界"))
+                if (!LifeSession.WorldFlags.Contains(w.Value))
+                    throw new InvalidDataException($"{where}：世界記號「{w.Value}」不存在，可用的有：{string.Join("、", LifeSession.WorldFlags)}。");
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
                 LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts));
         }

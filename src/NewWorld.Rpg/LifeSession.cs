@@ -42,6 +42,9 @@ public sealed class LifeSession
     private readonly Queue<LifeEvent> _pending = new();
     private readonly HashSet<string> _worldFlags = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastSeenDay = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DemoSettlementEvent> _worldNews = new(StringComparer.Ordinal);
+    private DemoSettlementEvent? _currentNews;
+    private int _lastNewsWeek;
     private ulong _draws;
     private int _days;
     private LifeEvent? _current;
@@ -63,6 +66,7 @@ public sealed class LifeSession
         Character = new Character(life.Player, abilities, StartingGold(life.Player.Status));
         Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{BirthStatuses.Name(life.Player.Status)}出身。");
         _ruler = RulerId();
+        _lastNewsWeek = World.CommittedWeeks;
         Prompt = new LifePrompt("新的一生", life.Opening.Concat(new[]
         {
             "",
@@ -200,6 +204,89 @@ public sealed class LifeSession
         _ruler = ruler;
         if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Character.Birth.SettlementId) is { IsRuin: true })
             _worldFlags.Add("家鄉成遺跡");
+        CollectWorldNews();
+    }
+
+    /// <summary>【TEMP】時-15：「附近」＝與家鄉的格距（取橫縱較大者）在幾格內。</summary>
+    public const int TempNearbyCells = 6;
+
+    /// <summary>
+    /// 時-15：世界事件對應到玩家的世界記號。範圍：家鄉＝出生聚落；國度＝同一個國度；附近＝家鄉 <see cref="TempNearbyCells"/> 格內；天下＝任何地方。
+    /// </summary>
+    private static readonly (DemoSettlementEventKind Kind, string Scope, string Flag)[] WorldNewsMap =
+    {
+        (DemoSettlementEventKind.WarDeclared, "國度", "國度開戰"),
+        (DemoSettlementEventKind.ConquestBattle, "國度", "國度開戰"),
+        (DemoSettlementEventKind.Conquered, "家鄉", "家鄉被征服"),
+        (DemoSettlementEventKind.Occupied, "家鄉", "家鄉被征服"),
+        (DemoSettlementEventKind.WarEnded, "國度", "戰爭結束"),
+        (DemoSettlementEventKind.CivilWar, "國度", "內戰"),
+        (DemoSettlementEventKind.SecessionArmed, "國度", "內戰"),
+        (DemoSettlementEventKind.Usurped, "國度", "篡位"),
+        (DemoSettlementEventKind.MonsterRaid, "附近", "魔物來襲"),
+        (DemoSettlementEventKind.MonsterSwarm, "附近", "魔物來襲"),
+        (DemoSettlementEventKind.DemonOccupied, "附近", "魔物來襲"),
+        (DemoSettlementEventKind.DungeonAppeared, "附近", "附近出現地城"),
+        (DemoSettlementEventKind.DungeonAwakened, "附近", "附近出現地城"),
+        (DemoSettlementEventKind.Earthquake, "附近", "天災"),
+        (DemoSettlementEventKind.Flood, "附近", "天災"),
+        (DemoSettlementEventKind.Tornado, "附近", "天災"),
+        (DemoSettlementEventKind.Meteorite, "附近", "天災"),
+        (DemoSettlementEventKind.Wildfire, "附近", "天災"),
+        (DemoSettlementEventKind.Hunger, "家鄉", "家鄉饑荒"),
+        (DemoSettlementEventKind.FaithFounded, "家鄉", "信仰變動"),
+        (DemoSettlementEventKind.FaithConverted, "家鄉", "信仰變動"),
+        (DemoSettlementEventKind.FaithSchism, "家鄉", "信仰變動"),
+        (DemoSettlementEventKind.DemonRealmRose, "天下", "魔王崛起"),
+        (DemoSettlementEventKind.EmpireProclaimed, "天下", "帝國建立"),
+        (DemoSettlementEventKind.KnowledgeLearned, "家鄉", "新知識"),
+        (DemoSettlementEventKind.BuildingCompleted, "家鄉", "新建築"),
+    };
+
+    /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
+    public static IReadOnlyCollection<string> WorldFlags { get; } =
+        WorldNewsMap.Select(m => m.Flag).Append("統治者更替").Append("家鄉成遺跡").Distinct().ToArray();
+
+    private void CollectWorldNews()
+    {
+        _worldNews.Clear();
+        var home = Character.Birth.SettlementId;
+        var liege = World.Realms().Liege;
+        int Top(int id)
+        {
+            for (var guard = 0; guard < 64 && liege.TryGetValue(id, out var up); guard++)
+                id = up;
+            return id;
+        }
+        var homeTop = Top(home);
+        var homeSite = World.Sites.Settlements.FirstOrDefault(s => s.Id == home);
+        var sites = World.Sites.Settlements.ToDictionary(s => s.Id);
+        foreach (var week in World.WeekReports().Where(w => w.Week > _lastNewsWeek))
+        {
+            foreach (var e in week.Events)
+            {
+                foreach (var (kind, scope, flag) in WorldNewsMap)
+                {
+                    if (e.Kind != kind || _worldNews.ContainsKey(flag))
+                        continue;
+                    var near = homeSite is not null && sites.TryGetValue(e.SettlementId, out var at)
+                        && Math.Max(Math.Abs(at.Column - homeSite.Column), Math.Abs(at.Row - homeSite.Row)) <= TempNearbyCells;
+                    var hit = scope switch
+                    {
+                        "家鄉" => e.SettlementId == home,
+                        "國度" => e.SettlementId == home || Top(e.SettlementId) == homeTop,
+                        "附近" => e.SettlementId == home || near,
+                        _ => true,
+                    };
+                    if (hit)
+                    {
+                        _worldNews[flag] = e;
+                        _worldFlags.Add(flag);
+                    }
+                }
+            }
+            _lastNewsWeek = Math.Max(_lastNewsWeek, week.Week);
+        }
     }
 
     private long RulerId()
@@ -251,9 +338,14 @@ public sealed class LifeSession
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(e.Id, out var seen) && _days - seen < TempRepeatCooldownDays && e.Conditions.All(c => c.Key != "世界"))
             && e.Conditions.All(Holds)).ToList();
-        // 世界事件優先（時-7），其餘依權重抽，不重複。
-        foreach (var e in candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")))
-            _pending.Enqueue(e);
+        // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
+        var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")).ToList();
+        for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
+        {
+            var pick = Weighted(worldEvents);
+            worldEvents.Remove(pick);
+            _pending.Enqueue(pick);
+        }
         var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界")).ToList();
         for (var i = 0; i < count && rest.Count > 0; i++)
         {
@@ -264,11 +356,15 @@ public sealed class LifeSession
         _worldFlags.Clear();
     }
 
+    /// <summary>【TEMP】時-15：每段最多幾個世界事件。</summary>
+    public const int TempWorldEventsPerPeriod = 2;
+
     private void Present(LifeEvent e)
     {
         Character.SeenEvents.Add(e.Id);
         _lastSeenDay[e.Id] = _days;
         _current = e;
+        _currentNews = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
         _currentOptions = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
             _currentOptions.Select(o => o.Check is null
@@ -466,6 +562,14 @@ public sealed class LifeSession
         _ => "一個平凡的人",
     };
 
+    /// <summary>世界事件的敘述（去掉引擎記錄的「第 N 天｜」前綴）。</summary>
+    private static string NewsText(DemoSettlementEvent e)
+    {
+        var text = e.Describe();
+        var bar = text.IndexOf('|', StringComparison.Ordinal);
+        return (bar >= 0 ? text[(bar + 1)..] : text).Trim();
+    }
+
     private static string CheckTerm(string check) => LifeText.Mark(Rules.Skill(check) is null ? "屬性" : "技能", check);
 
     private string Format(string text)
@@ -473,7 +577,9 @@ public sealed class LifeSession
         var c = Character;
         return text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
             .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。");
+            .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
+            .Replace("{世界事件}", _currentNews is { } news ? NewsText(news) : "")
+            .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName));
     }
 
     // ── 規則細節 ──

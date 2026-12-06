@@ -141,4 +141,27 @@ public sealed class LifeSessionTests
         Assert.NotEmpty(catalog.Glossary[("道具", "治療藥水")].Consume);
         Assert.Contains("效果", catalog.Describe("專長", "警覺"), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ImportCheckerAcceptsGoodDraftsAndExplainsBadOnes()
+    {
+        // 參-6：新事件併進內建事件庫一起驗證。
+        const string head = "編號,階段,重心,權重,只發生一次,條件,標題,內容\n";
+        const string optHead = "事件,序號,選項,條件,檢定,難度,成功效果,成功文字,失敗效果,失敗文字\n";
+        var good = LifeCatalog.LoadWithExtra(
+            new[] { ("events_t.csv", head + "T_001,成年,,10,否,,測試,一件小事。\n") },
+            new[] { ("event_options_t.csv", optHead + "T_001,1,試試看,,說服,12,金幣+5,成功了。,,失敗了。\n") });
+        Assert.Equal(LifeCatalog.Default.Events.Count + 1, good.Events.Count);
+
+        var badFlag = Assert.Throws<InvalidDataException>(() => LifeCatalog.LoadWithExtra(
+            new[] { ("events_t.csv", head + "T_002,成年,,10,否,世界:外星人,測試,一件怪事。\n") },
+            new[] { ("event_options_t.csv", optHead + "T_002,1,看看,,,,,,,\n") }));
+        Assert.Contains("世界記號", badFlag.Message, StringComparison.Ordinal);
+
+        var badItem = Assert.Throws<InvalidDataException>(() => LifeCatalog.LoadWithExtra(
+            new[] { ("events_t.csv", head + "T_003,成年,,10,否,,測試,撿到東西。\n") },
+            new[] { ("event_options_t.csv", optHead + "T_003,1,撿起來,,,,道具:不存在的寶劍,撿到了。,,\n") }));
+        Assert.Contains("不存在的寶劍", badItem.Message, StringComparison.Ordinal);
+        Assert.Contains("國度開戰", LifeSession.WorldFlags);
+    }
 }
