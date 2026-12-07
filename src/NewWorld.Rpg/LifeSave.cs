@@ -33,6 +33,7 @@ public sealed record LifeSaveData
     public string[] Followers { get; init; } = Array.Empty<string>();
     public string[] Feats { get; init; } = Array.Empty<string>();
     public string[] Titles { get; init; } = Array.Empty<string>();
+    public string[] Equipped { get; init; } = Array.Empty<string>();
     public Dictionary<string, int> Counters { get; init; } = new();
     public string Rank { get; init; } = "";
     public int Residence { get; init; }
@@ -168,6 +169,7 @@ public sealed partial class LifeSession
             Followers = c.Followers.ToArray(),
             Feats = c.Feats.ToArray(),
             Titles = c.Titles.ToArray(),
+            Equipped = c.Equipped.ToArray(),
             Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
             Rank = c.Rank,
             Residence = c.Residence,
@@ -227,6 +229,7 @@ public sealed partial class LifeSession
         c.Followers.AddRange(data.Followers);
         c.Feats.AddRange(data.Feats);
         c.Titles.AddRange(data.Titles);
+        c.Equipped.AddRange(data.Equipped);
         foreach (var (k, v) in data.Counters)
             c.Counters[k] = v;
         c.Biography.AddRange(data.Biography);

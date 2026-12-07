@@ -415,12 +415,14 @@ public partial class Main : Control
         lines.Add("【道具】");
         if (c.Items.Count == 0)
             lines.Add("（尚無）");
+        // 物-1：穿戴中的裝備標示欄位；背包裡沒穿的裝備與消耗品不算加成。
         foreach (var item in c.Items.Distinct())
         {
-            var bonus = LifeCatalog.Default.Glossary.TryGetValue(("道具", item), out var g) && g.Bonuses.Count > 0
-                ? "　" + string.Join("、", g.Bonuses.Select(b => $"{b.Key}{b.Value:+0;-0}"))
-                : "";
-            lines.Add($"{LifeText.Mark("道具", item)}{bonus}");
+            var g = LifeCatalog.Default.Glossary.GetValueOrDefault(("道具", item));
+            var bonus = g is { Bonuses.Count: > 0 } ? "　" + string.Join("、", g.Bonuses.Select(b => $"{b.Key}{b.Value:+0;-0}")) : "";
+            var count = c.Items.Count(x => x == item);
+            var tag = g is null ? "" : g.World.Length > 0 ? "〔世界道具〕" : g.Wearable ? (c.Equipped.Contains(item) ? $"〔{g.Slot}〕" : "〔背包〕") : g.Slot == "消耗" ? "〔消耗〕" : "";
+            lines.Add($"{tag}{LifeText.Mark("道具", item)}{(count > 1 ? $"×{count}" : "")}{bonus}");
         }
         _sheet.Clear();
         _sheet.AppendText(string.Join("\n", lines.Select(Rich)));

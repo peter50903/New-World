@@ -66,6 +66,27 @@ public sealed class Character
     /// <summary>態-11：持有的道具。</summary>
     public List<string> Items { get; } = new();
 
+    /// <summary>物-1：穿戴中的裝備（武器、護甲、飾品；名稱都在 <see cref="Items"/> 裡）。</summary>
+    public List<string> Equipped { get; } = new();
+
+    /// <summary>
+    /// 物-1：算加成的道具——穿戴中的裝備、工具、世界道具；背包裡沒穿的裝備與消耗品不算。
+    /// </summary>
+    public IEnumerable<string> ActiveItems(LifeCatalog? catalog)
+    {
+        foreach (var n in Items.Distinct())
+        {
+            if (catalog is null || !catalog.Glossary.TryGetValue(("道具", n), out var g))
+                continue;
+            if (g.Wearable ? Equipped.Contains(n) : g.Slot != "消耗")
+                yield return n;
+        }
+    }
+
+    /// <summary>物-4：持有世界道具而真的無限的屬性。</summary>
+    public bool Infinite(Ability a, LifeCatalog? catalog)
+        => catalog is not null && Items.Any(n => catalog.Glossary.TryGetValue(("道具", n), out var g) && g.World == Rules.Name(a));
+
     /// <summary>態-16：部屬（收來的奴隸、追隨者），加成和道具一樣常駐。</summary>
     public List<string> Followers { get; } = new();
 
@@ -114,7 +135,7 @@ public sealed class Character
             return 0;
         int Max(string category, IEnumerable<string> names)
             => names.Select(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Max();
-        return new[] { Max("道具", Items), Max("專長", Feats), Max("部屬", Followers), Max("稱號", Titles) }.Max();
+        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("部屬", Followers), Max("稱號", Titles) }.Max();
     }
 
     /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
@@ -124,7 +145,7 @@ public sealed class Character
             return 0;
         int Sum(string category, IEnumerable<string> names)
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
-        return Sum("道具", Items) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles);
+        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles);
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>

@@ -104,7 +104,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」的目的地不存在，可用：{string.Join("、", Places.Destinations)}。");
             return new LifeEffect("遷居", text[3..], 0);
         }
-        foreach (var prefix in new[] { "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:", "失去部屬:", "部屬:", "失去稱號:", "稱號:" })
+        foreach (var prefix in new[] { "解咒:", "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:", "失去部屬:", "部屬:", "失去稱號:", "稱號:" })
         {
             if (text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length)
                 return new LifeEffect(prefix.TrimEnd(':'), text[prefix.Length..], 0);
@@ -165,6 +165,21 @@ public sealed record GlossaryEntry(string Category, string Name, string Descript
 {
     /// <summary>參-3：消耗品用掉時的效果（例：治療藥水 健康+25）；空＝不是消耗品。</summary>
     public IReadOnlyList<LifeEffect> Consume { get; init; } = Array.Empty<LifeEffect>();
+
+    /// <summary>物-1：欄位（武器、護甲、飾品、工具、消耗；不是道具＝空）。</summary>
+    public string Slot { get; init; } = "";
+
+    /// <summary>物-2：稀有度。</summary>
+    public string Rarity { get; init; } = "";
+
+    /// <summary>物-3：詛咒裝備（穿上就脫不下來）。</summary>
+    public bool Cursed { get; init; }
+
+    /// <summary>物-4：世界道具對應的屬性（不是＝空）。</summary>
+    public string World { get; init; } = "";
+
+    /// <summary>物-1：穿戴的裝備（武器、護甲、飾品）。</summary>
+    public bool Wearable => Slot is "武器" or "護甲" or "飾品";
 }
 
 /// <summary>人生重心（企劃書 時-5、時-13）。</summary>
@@ -203,8 +218,16 @@ public sealed class LifeCatalog
             text += $"\n{(category == "專長" ? "效果" : category == "部屬" ? "跟著你時" : category == "稱號" ? "身為此稱號" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
                 ? $"位階提升到{Rules.TierName(b.Value)}（屬性上限 {(b.Value >= 3 ? "無" : Rules.ScoreCap(b.Value).ToString(CultureInfo.InvariantCulture))}）"
                 : $"{b.Key} {b.Value:+0;-0}"))}";
+        if (category == "道具")
+            text = $"〔{entry.Rarity}・{entry.Slot}{(entry.Cursed ? "・詛咒" : "")}{(entry.World.Length > 0 ? "・世界道具" : "")}〕\n" + text;
+        if (entry.World.Length > 0)
+            text += $"\n世界道具：持有時{entry.World}真的無限——用{entry.World}的檢定一律成功。持有者死亡就會消失。";
+        if (entry.Cursed)
+            text += "\n詛咒：一穿上就脫不下來，要解咒才能拿掉。";
         if (entry.Consume.Count > 0)
             text += "\n消耗品：受到致命傷時自動使用。";
+        else if (entry.Slot == "消耗" && entry.Bonuses.Count > 0)
+            text += "\n消耗品：檢定前可以選擇使用，用掉就沒了。";
         return text;
     }
 
@@ -250,7 +273,25 @@ public sealed class LifeCatalog
                 bonuses[key] = n;
             }
             var consume = g.TryGetValue("消耗", out var c) ? LifeEffect.ParseList(c, where) : Array.Empty<LifeEffect>();
-            if (!terms.TryAdd((g["類別"], g["名稱"]), new GlossaryEntry(g["類別"], g["名稱"], g["說明"], bonuses) { Consume = consume }))
+            // 物-1～物-4：道具的欄位、稀有度、詛咒與世界道具。
+            var slot = g.GetValueOrDefault("欄位", "");
+            var rarity = g.GetValueOrDefault("稀有度", "");
+            var world = g.GetValueOrDefault("世界", "");
+            if (g["類別"] == "道具")
+            {
+                if (slot.Length == 0)
+                    slot = "工具";
+                if (!Gear.Slots.Contains(slot))
+                    throw new InvalidDataException($"{where}：欄位須是 {string.Join("、", Gear.Slots)}。");
+                if (rarity.Length == 0)
+                    rarity = "普通";
+                if (!Gear.Rarities.Contains(rarity))
+                    throw new InvalidDataException($"{where}：稀有度須是 {string.Join("、", Gear.Rarities)}。");
+                if (world.Length > 0 && Rules.ParseAbility(world) is null)
+                    throw new InvalidDataException($"{where}：世界道具要對應六屬性之一。");
+            }
+            if (!terms.TryAdd((g["類別"], g["名稱"]), new GlossaryEntry(g["類別"], g["名稱"], g["說明"], bonuses)
+                { Consume = consume, Slot = slot, Rarity = rarity, Cursed = g.GetValueOrDefault("詛咒", "") == "是", World = world }))
                 throw new InvalidDataException($"{where}：重複。");
         }
         foreach (var skill in Rules.Skills)
@@ -281,7 +322,7 @@ public sealed class LifeCatalog
                 LifeEffect.ParseList(o["成功效果"], where), o["成功文字"], LifeEffect.ParseList(o["失敗效果"], where), o["失敗文字"]);
             foreach (var text in new[] { option.Text, option.SuccessText, option.FailureText })
                 CheckTerms(text, where);
-            foreach (var item in option.Success.Concat(option.Failure).Where(x => x.Key is "道具" or "失去道具").Select(x => x.Target)
+            foreach (var item in option.Success.Concat(option.Failure).Where(x => x.Key is "道具" or "失去道具" or "解咒").Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key is "道具" or "無道具").Select(c => c.Value)))
                 if (!terms.ContainsKey(("道具", item)))
                     throw new InvalidDataException($"{where}：道具「{item}」不在 glossary.csv。");
