@@ -30,6 +30,12 @@ public sealed partial class LifeSession
     public const int PeriodDays = 182;
     public const int EventsPerPeriod = 2;
 
+    /// <summary>時-18：權重達到這個值的事件是路線事件。</summary>
+    public const int RouteWeight = 50;
+
+    /// <summary>【TEMP】時-18：有路線事件可觸發時，這一段先排一個的機率（百分比）。</summary>
+    public const int TempRoutePercent = 75;
+
     /// <summary>【TEMP】時-17：每過半年自然恢復的健康；休養生息那一段再多恢復的量（每半年）。</summary>
     public const int TempHealPerHalfYear = 10;
     public const int TempRestHeal = 20;
@@ -471,6 +477,15 @@ public sealed partial class LifeSession
             _pending.Enqueue(pick);
         }
         var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界")).ToList();
+        // 時-18：路線事件（權重 50 以上）條件一成立，就高機率先排進這一段。
+        var routes = rest.Where(e => e.Weight >= RouteWeight).ToList();
+        if (count > 0 && routes.Count > 0 && Next(100) < TempRoutePercent)
+        {
+            var pick = Weighted(routes);
+            rest.Remove(pick);
+            _pending.Enqueue(pick);
+            count--;
+        }
         for (var i = 0; i < count && rest.Count > 0; i++)
         {
             var pick = Weighted(rest);
@@ -618,6 +633,18 @@ public sealed partial class LifeSession
                     c.Followers.Add(effect.Target);
                     result.Add($"{LifeText.Mark("部屬", effect.Target)}成了你的部屬。");
                 }
+                break;
+            case "稱號":
+                if (!c.Titles.Contains(effect.Target))
+                {
+                    c.Titles.Add(effect.Target);
+                    c.Biography.Add($"{Age} 歲：得到稱號「{effect.Target}」。");
+                    result.Add($"你得到了稱號{LifeText.Mark("稱號", effect.Target)}。");
+                }
+                break;
+            case "失去稱號":
+                if (c.Titles.Remove(effect.Target))
+                    result.Add($"你不再是{LifeText.Mark("稱號", effect.Target)}了。");
                 break;
             case "失去部屬":
                 if (c.Followers.Remove(effect.Target))
@@ -781,6 +808,8 @@ public sealed partial class LifeSession
             "無道具" => !c.Items.Contains(condition.Value),
             "部屬" => c.Followers.Contains(condition.Value),
             "無部屬" => !c.Followers.Contains(condition.Value),
+            "稱號" => c.Titles.Contains(condition.Value),
+            "無稱號" => !c.Titles.Contains(condition.Value),
             "熟練" => c.Proficiencies.Contains(condition.Value),
             "專精" => c.Expertise.Contains(condition.Value),
             "世界" => _worldFlags.Contains(condition.Value),
@@ -831,6 +860,7 @@ public sealed partial class LifeSession
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
             $"專長：{(c.Feats.Count == 0 ? "無" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))))}",
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
+            $"稱號：{(c.Titles.Count == 0 ? "無" : string.Join("、", c.Titles.Select(x => LifeText.Mark("稱號", x))))}",
             $"部屬：{(c.Followers.Count == 0 ? "無" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))))}",
             "",
             "── 生平 ──",
