@@ -149,7 +149,7 @@ public sealed class DemoCausalIndex
     /// #97 反向核對（聚落帳 → 事件）：每個聚落每週的飢餓、餓死、飢餓解除事件筆數必須恰好由週帳決定，
     /// 不能漏記、拆成多筆或多出一筆。規則與結算時產生事件的條件相同：
     /// 缺糧＞0 → 恰好 1 筆飢餓；死亡＞0 → 恰好 1 筆餓死；期初有飢餓債、本週沒有缺糧、
-    /// 恢復與死亡移除後飢餓債歸 0 且有人倖存 → 恰好 1 筆飢餓解除；其他情形 0 筆。
+    /// 恢復與死亡移除後飢餓債歸 0 且有人倖存（扣掉餓死與天災死亡）→ 恰好 1 筆飢餓解除；其他情形 0 筆。
     /// 這可抓到「刪掉一筆沒有後果的飢餓或飢餓解除事件、再把後面的編號全部往前補」這類整段改寫。
     /// </summary>
     private void CheckSettlementLedgersHaveEvents(IReadOnlyList<DemoWeekReport> reports, IEnumerable<int> ruinedEarlier)
@@ -163,8 +163,9 @@ public sealed class DemoCausalIndex
                 var survival = ledger.FoodShortage + ledger.WaterShortage; // 第 06 章 d 節：缺水併入生存短缺
                 var debtAfterDeaths = ledger.HungerDebtOpening + survival
                     - ledger.HungerDebtRecovered - ledger.HungerDebtRemovedByDeath - ledger.HungerDebtRemovedByNaturalDeath;
+                // 第 12-1 章 C3、第 12-2h 章：天災、獸潮的死者另記一欄；全村罹難時沒有倖存者，結算不記飢餓解除（倖存者要扣掉天災死亡）。
                 var recovered = ledger.HungerDebtOpening > 0 && survival == 0
-                    && debtAfterDeaths == 0 && ledger.PopulationOpening - (ledger.Deaths - ledger.NaturalDeaths) > 0;
+                    && debtAfterDeaths == 0 && ledger.PopulationOpening - (ledger.Deaths - ledger.NaturalDeaths) - ledger.DisasterDeaths > 0;
                 CheckCount(report, ledger, DemoSettlementEventKind.Hunger, survival > 0 ? 1 : 0);
                 CheckCount(report, ledger, DemoSettlementEventKind.StarvationDeath, ledger.Deaths > ledger.NaturalDeaths ? 1 : 0);
                 CheckCount(report, ledger, DemoSettlementEventKind.Birth, ledger.Births > 0 ? 1 : 0);
