@@ -12,7 +12,7 @@ public sealed class LifeSessionTests
     {
         var catalog = LifeCatalog.Default;
         Assert.True(catalog.Events.Count >= 30);
-        Assert.Equal(8, catalog.Focuses.Count(f => f.Ranks.Length == 0));   // 自由人 8 種；態-15：奴隸另有 5 種
+        Assert.Equal(9, catalog.Focuses.Count(f => f.Ranks.Length == 0));   // 自由人 9 種（態-18 多了遠行他鄉）；態-15：奴隸另有 5 種
         Assert.Equal(5, catalog.Focuses.Count(f => f.Ranks == "奴隸"));
         foreach (var focus in catalog.Focuses)
             Assert.True(catalog.Events.Count(e => e.Focus == focus.Name) >= 2, focus.Name);

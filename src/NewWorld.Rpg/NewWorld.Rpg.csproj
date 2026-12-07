@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="WorldSimulation.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 冒險人生核心：純 .NET，只引用歷史引擎，不得引用 Godot（總綱第 5 節）。 -->
     <ProjectReference Include="..\WorldSimulation.Core\WorldSimulation.Core.csproj" />
   </ItemGroup>

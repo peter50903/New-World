@@ -75,6 +75,12 @@ public sealed class Character
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
     public Dictionary<string, int> Counters { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>態-18：所在地（聚落編號；0＝還在出生地）。</summary>
+    public int Residence { get; set; }
+
+    /// <summary>態-17：通緝紀錄（被哪些國度通緝）。</summary>
+    public List<WantedRecord> Wanted { get; } = new();
+
     /// <summary>態-12：目前身分，出生時等於出身，之後會隨人生改變。</summary>
     public string Rank { get; set; } = "";
 
