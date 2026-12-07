@@ -9,7 +9,8 @@ public sealed class ItemsTests
 {
     private const string Extra = "類別,名稱,說明,加成,消耗,欄位,稀有度,詛咒,世界\n"
         + "道具,測試詛咒劍,一把詛咒的劍。,運動+30;魅力-10,,武器,稀有,是,\n"
-        + "道具,測試力量神器,世界道具。,,,工具,神器,,力量\n";
+        + "道具,測試力量神器,世界道具。,,,工具,神器,,力量\n"
+        + "專長,測試真神,不老不死。,不老不死+1,,,,,\n";
 
     [Fact]
     public void SlotsCursesAndWorldItemsWork()
@@ -50,6 +51,41 @@ public sealed class ItemsTests
         Assert.True(c.Infinite(Ability.Strength, catalog));
         Assert.True(s.HoldsForTest("力量>=500"));
         Assert.Contains("世界道具", catalog.Describe("道具", "測試力量神器"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TrueGodIsAgelessAndDeathless()
+    {
+        // 物-4：真神不老不死；事件的死亡結局無效，只有昇神能結束這一生。
+        var catalog = LifeCatalog.LoadWithExtra(Array.Empty<(string, string)>(), Array.Empty<(string, string)>(), new[] { ("g.csv", Extra) });
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options, catalog);
+        Assert.False(s.Immortal);
+        s.ApplyForTest("專長:測試真神");
+        Assert.True(s.Immortal);
+        Assert.Contains("不老不死", catalog.Describe("專長", "測試真神"), StringComparison.Ordinal);
+        s.ApplyForTest("健康-9999;死亡:測試");
+        Assert.True(s.Character.Alive);
+        Assert.Equal(1, s.Character.Health);
+        s.ApplyForTest("昇神");
+        Assert.False(s.Character.Alive);
+        Assert.Equal("登上神座，成為真神", s.Character.CauseOfDeath);
+    }
+
+    [Fact]
+    public void RaceLandsAreConditionsAndDestinations()
+    {
+        // 物-4：`領地=種族`＝目前所在地是哪一族的地方；`遷居:矮人`＝搬到最近的矮人聚落。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var here = DemoRaces.Name(s.World.RaceOf(s.Here));
+        Assert.True(s.HoldsForTest("領地=" + here));
+        Assert.Equal(new LifeEffect("遷居", "矮人", 0), LifeEffect.Parse("遷居:矮人", "測試"));
+        Assert.Equal(new LifeEffect("昇神", "", 0), LifeEffect.Parse("昇神", "測試"));
+        Assert.Null(Places.Destination(s.World, s.Here, s.Here, "人類", here, _ => 0));
+        foreach (var race in RaceProfile.Names.Where(r => r != here))
+            if (Places.Destination(s.World, s.Here, s.Here, "人類", race, _ => 0) is { } to)
+                Assert.Equal(race, DemoRaces.Name(s.World.RaceOf(to)));
     }
 
     [Fact]

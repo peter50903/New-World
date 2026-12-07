@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -54,6 +54,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badHere}」不是 家鄉、異鄉。");
                 if (key == "外族待遇" && value.Split('|').FirstOrDefault(v => !Treatment.Levels.Contains(v)) is { } badTreat)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badTreat}」不是 同族、歡迎、冷淡、排斥。");
+                if (key == "領地" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badLand)
+                    throw new InvalidDataException($"{where}：條件「{text}」的種族「{badLand}」不存在，可用：{string.Join("、", RaceProfile.Names)}。");
                 if (key == "種族" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badRace)
                     throw new InvalidDataException($"{where}：條件「{text}」的種族「{badRace}」不存在，可用：{string.Join("、", RaceProfile.Names)}。");
                 if (key == "身分" && value.Split('|').FirstOrDefault(v => !SocialRank.IsRankOrGroup(v)) is { } bad)
@@ -96,7 +98,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免")
+        if (text is "通緝" or "赦免" or "昇神")
             return new LifeEffect(text, "", 0);
         if (text.StartsWith("遷居:", StringComparison.Ordinal))
         {
@@ -217,7 +219,7 @@ public sealed class LifeCatalog
         if (entry.Bonuses.Count > 0)
             text += $"\n{(category == "專長" ? "效果" : category == "部屬" ? "跟著你時" : category == "稱號" ? "身為此稱號" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
                 ? $"位階提升到{Rules.TierName(b.Value)}（屬性上限 {(b.Value >= 3 ? "無" : Rules.ScoreCap(b.Value).ToString(CultureInfo.InvariantCulture))}）"
-                : $"{b.Key} {b.Value:+0;-0}"))}";
+                : b.Key == "不老不死" ? "不老不死" : $"{b.Key} {b.Value:+0;-0}"))}";
         if (category == "道具")
             text = $"〔{entry.Rarity}・{entry.Slot}{(entry.Cursed ? "・詛咒" : "")}{(entry.World.Length > 0 ? "・世界道具" : "")}〕\n" + text;
         if (entry.World.Length > 0)
@@ -267,9 +269,9 @@ public sealed class LifeCatalog
             {
                 var i = b.IndexOfAny(new[] { '+', '-' });
                 var key = i <= 0 ? "" : b[..i];
-                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "超凡")
+                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "超凡" && key != "不老不死")
                     || !int.TryParse(b[i..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
-                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復或超凡±數字」。");
+                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復、超凡或不老不死±數字」。");
                 bonuses[key] = n;
             }
             var consume = g.TryGetValue("消耗", out var c) ? LifeEffect.ParseList(c, where) : Array.Empty<LifeEffect>();

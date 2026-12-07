@@ -457,7 +457,7 @@ public sealed partial class LifeSession
             Character.Gold -= cost;
         }
         // 時-13、族-4：老死看相當的人類年齡。
-        if (HumanAge >= 50 && Character.Alive)
+        if (HumanAge >= 50 && Character.Alive && !Immortal)
         {
             var p = (HumanAge - 50) * (HumanAge - 50) / 4000.0;
             if (Roll(p))
@@ -751,7 +751,20 @@ public sealed partial class LifeSession
                 }
                 break;
             case "死亡":
+                // 物-4：真神不死，事件的死亡結局對祂無效。
+                if (Immortal)
+                {
+                    result.Add("你是不死之身。");
+                    break;
+                }
                 Die(effect.Target);
+                break;
+            case "昇神":
+                // 物-4：真神登上神座，這一生以昇神結束。
+                Character.Alive = false;
+                Character.CauseOfDeath = "登上神座，成為真神";
+                Character.Biography.Add($"{Age} 歲：登上神座，成為真神。");
+                _pending.Clear();
                 break;
             case "通緝":
                 var realm = Places.RealmOf(World, Here);
@@ -851,6 +864,7 @@ public sealed partial class LifeSession
             "奴隸制" => Slavery.StanceAt(World, Here),
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
+            "領地" => DemoRaces.Name(World.RaceOf(Here)),
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,
@@ -1029,9 +1043,17 @@ public sealed partial class LifeSession
                     Character.Health = Math.Min(MaxHealth, Character.Health + e.Amount);
             result?.Add($"千鈞一髮之際，你用了{LifeText.Mark("道具", potion)}，撐了過來。");
         }
+        if (Character.Health == 0 && Immortal)
+        {
+            Character.Health = 1;
+            result?.Add("你倒下了，又站了起來。不死之身不會死去。");
+        }
         if (Character.Health == 0)
             Die(cause);
     }
+
+    /// <summary>物-4：不老不死（真神）。</summary>
+    public bool Immortal => Character.GearMax("不老不死", _catalog) > 0;
 
     private void Die(string cause)
     {
