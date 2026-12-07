@@ -96,7 +96,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免")
+        if (text is "通緝" or "赦免" or "昇神")
             return new LifeEffect(text, "", 0);
         if (text.StartsWith("遷居:", StringComparison.Ordinal))
         {
@@ -217,7 +217,7 @@ public sealed class LifeCatalog
         if (entry.Bonuses.Count > 0)
             text += $"\n{(category == "專長" ? "效果" : category == "部屬" ? "跟著你時" : category == "稱號" ? "身為此稱號" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
                 ? $"位階提升到{Rules.TierName(b.Value)}（屬性上限 {(b.Value >= 3 ? "無" : Rules.ScoreCap(b.Value).ToString(CultureInfo.InvariantCulture))}）"
-                : $"{b.Key} {b.Value:+0;-0}"))}";
+                : b.Key == "不老不死" ? "不老不死" : $"{b.Key} {b.Value:+0;-0}"))}";
         if (category == "道具")
             text = $"〔{entry.Rarity}・{entry.Slot}{(entry.Cursed ? "・詛咒" : "")}{(entry.World.Length > 0 ? "・世界道具" : "")}〕\n" + text;
         if (entry.World.Length > 0)
@@ -267,9 +267,9 @@ public sealed class LifeCatalog
             {
                 var i = b.IndexOfAny(new[] { '+', '-' });
                 var key = i <= 0 ? "" : b[..i];
-                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "超凡")
+                if (i <= 0 || (Rules.Skill(key) is null && Rules.ParseAbility(key) is null && key != "健康上限" && key != "每年回復" && key != "超凡" && key != "不老不死")
                     || !int.TryParse(b[i..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
-                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復或超凡±數字」。");
+                    throw new InvalidDataException($"{where}：加成「{b}」須是「技能、屬性、健康上限、每年回復、超凡或不老不死±數字」。");
                 bonuses[key] = n;
             }
             var consume = g.TryGetValue("消耗", out var c) ? LifeEffect.ParseList(c, where) : Array.Empty<LifeEffect>();
