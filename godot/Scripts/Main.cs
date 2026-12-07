@@ -438,7 +438,7 @@ public partial class Main : Control
         {
             var options = new NewLifeOptions { Seed = 1, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = 1 };
             var life = await Task.Run(() => NewLifeStarter.Start(options));
-            Begin(life, options);
+            Begin(LifeSession.Start(life, options));
             for (var i = 0; i < 40 && !_session!.Ended; i++)
                 await Choose(0);
             GD.Print($"NEW_WORLD_SMOKE_OK: Choices={_session!.ChoicesMade} Age={_session.Age} Font={Fonts.Regular.GetFontName()}");
