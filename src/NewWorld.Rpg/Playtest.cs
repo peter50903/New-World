@@ -103,7 +103,7 @@ public static class Playtest
             s += o.Conditions.Sum(c => c.Key == "善惡" ? (c.Op.StartsWith('>') ? 20 : -20) : 0);
             return sign * s;
         }
-        var best = opts.Select((o, i) => (Score: Rate(o), i)).OrderByDescending(x => x.Score).ThenBy(_ => random.Next()).First();
+        var best = opts.Select((o, i) => (Score: Rate(o), i)).OrderByDescending(x => x.Score).ThenBy(_ => random.Next(1 << 30)).First();
         return best.i;
     }
 }
