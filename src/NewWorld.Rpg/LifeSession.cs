@@ -30,6 +30,10 @@ public sealed partial class LifeSession
     public const int PeriodDays = 182;
     public const int EventsPerPeriod = 2;
 
+    /// <summary>【TEMP】時-17：每過半年自然恢復的健康；休養生息那一段再多恢復的量（每半年）。</summary>
+    public const int TempHealPerHalfYear = 10;
+    public const int TempRestHeal = 20;
+
     /// <summary>【TEMP】時-14：可重複的事件，同一個事件至少隔幾天才會再出現（4 年）。</summary>
     public const int TempRepeatCooldownDays = 4 * 365;
 
@@ -251,6 +255,9 @@ public sealed partial class LifeSession
             // 判-7、時-12：每滿一年依年齡重算屬性（成長、衰老）與健康上限。
             if (_days % DemoSettlementHistory.DaysPerYear == 0)
                 AgeAbilities();
+            // 時-17：每過半年自然恢復健康。
+            if (_days % PeriodDays == 0 && Character.Health > 0)
+                Character.Health = Math.Min(MaxHealth, Character.Health + TempHealPerHalfYear);
             // 參-9：持有「每年回復」的道具或專長，每滿一年回復健康。
             if (_days % DemoSettlementHistory.DaysPerYear == 0 && Character.Health > 0
                 && Character.GearBonus("每年回復", _catalog) is var regen and > 0)
@@ -403,6 +410,9 @@ public sealed partial class LifeSession
     {
         var focus = _catalog.Focuses.First(f => f.Name == _focus);
         AdvanceDays(PeriodLength);
+        // 時-17：休養生息的那一段，多恢復一些。
+        if (focus.Name == "休養生息" && Character.Health > 0)
+            Character.Health = Math.Min(MaxHealth, Character.Health + TempRestHeal * Race.HalfYearsPerPeriod);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
         // 態-17【TEMP】：被通緝的人不能安心營生，收入減半。
         if (WantedHere)
