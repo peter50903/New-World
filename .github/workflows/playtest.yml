@@ -10,6 +10,9 @@ on:
       seed:
         description: 世界種子
         default: '7'
+      map:
+        description: 地圖大小（small／large／vast）
+        default: 'small'
 
 permissions:
   contents: read
@@ -32,7 +35,7 @@ jobs:
           dotnet build src/WorldSimulation.ObserverCli --configuration Release > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
           status=0
           dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
-            --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --out playtest.md | tee /tmp/playtest.txt || status=$?
+            --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --map ${{ github.event.inputs.map }} --out playtest.md | tee /tmp/playtest.txt || status=$?
           echo "::notice title=自動試玩::$(grep -v '^……' /tmp/playtest.txt | head -30 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
           # 完整報告也印在記錄裡（API 可讀）。
           echo "===== 報告開始 ====="; cat playtest.md || true; echo "===== 報告結束 ====="

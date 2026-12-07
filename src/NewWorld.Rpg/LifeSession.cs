@@ -826,6 +826,8 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
+        if (condition.Key == "機率")
+            return Next(100) < int.Parse(condition.Value, CultureInfo.InvariantCulture);
         int? number = condition.Key switch
         {
             "年齡" => HumanAge, // 族-4：事件的年齡條件用人類年齡寫

@@ -267,6 +267,11 @@ public sealed class PlaytestReport
         var neverItems = _catalog.Glossary.Keys.Where(k => k.Category == "道具" && !_items.ContainsKey(k.Name)).Select(k => k.Name).Order(StringComparer.Ordinal).ToList();
         L($"- 沒人拿到的專長（{neverFeats.Count}）：{string.Join("、", neverFeats)}");
         L($"- 沒人拿到的道具（{neverItems.Count}）：{string.Join("、", neverItems)}");
+        // 物-3、物-4：詛咒裝備與世界道具（世界道具的傳說只在對應種族的領地完成，看世界裡住了哪些種族）。
+        string Share(Func<GlossaryEntry, bool> kind) => string.Join("、", _catalog.Glossary.Values.Where(g => g.Category == "道具" && kind(g))
+            .OrderBy(g => g.Name, StringComparer.Ordinal).Select(g => $"{g.Name} {Pct(_items.GetValueOrDefault(g.Name))}"));
+        L($"- 詛咒裝備：{Share(g => g.Cursed)}");
+        L($"- 世界道具：{Share(g => g.World.Length > 0)}；成為真神 {Pct(_feats.GetValueOrDefault("真神"))}");
         L();
         var never = NeverSeen;
         L($"## 從沒出現的事件（{never.Count}）");
