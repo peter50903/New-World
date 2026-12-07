@@ -248,6 +248,46 @@ public static class DemoFaiths
         return (tenets.ToImmutableList(), doctrines.ToImmutableList());
     }
 
+    /// <summary>New-World 族-16：古龍信仰固定的教義（封閉信仰、限制奴役）與一定有的核心信條（祖先）。</summary>
+    public static readonly IReadOnlyList<string> DragonDoctrines = new[] { "RDX_ISOLATIONIST", "RDS_RESTRICT" };
+    public const string DragonTenet = "DOC_ANCESTOR";
+
+    /// <summary>族-16：把抽到的信條與教義改成古龍信仰——換掉同一個教義池抽到的，核心信條補上「祖先」（滿了就換掉最後一條）。</summary>
+    public static (ImmutableList<string> Tenets, ImmutableList<string> Doctrines) ForDragons(ImmutableList<string> tenets, ImmutableList<string> doctrines)
+    {
+        var pools = DragonDoctrines.Select(d => Data.Value.Entries.First(e => e.EntryId == d).PoolId).ToHashSet();
+        var kept = doctrines.Where(d => Data.Value.Entries.FirstOrDefault(e => e.EntryId == d) is not { } e || !pools.Contains(e.PoolId));
+        if (!tenets.Contains(DragonTenet))
+            tenets = (tenets.Count >= MaxTenets ? tenets.RemoveAt(tenets.Count - 1) : tenets).Add(DragonTenet);
+        return (tenets, kept.Concat(DragonDoctrines).ToImmutableList());
+    }
+
+    /// <summary>
+    /// 族-16：開局時每個龍人聚落群一個古龍信仰（編號依群的順序；群內聚落全員信奉；聖地＝群內最小編號的聚落）。
+    /// 抽選用 RELIGION 流實體局部亂數（實體＝信仰編號，同創立時的抽法；不推進計數器）。
+    /// </summary>
+    public static DemoFaithState OpenDragonFaiths(IReadOnlyList<(DemoSettlement Founder, IReadOnlyList<DemoSettlement> Members, IReadOnlyCollection<string> Traits)> clusters,
+        RngRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(clusters);
+        ArgumentNullException.ThrowIfNull(registry);
+        var faiths = ImmutableList.CreateBuilder<DemoFaith>();
+        var settlements = new List<DemoSettlementCulture>();
+        foreach (var (founder, members, traits) in clusters)
+        {
+            var id = faiths.Count + 1;
+            var drawn = Draw(traits, i => Draw(registry, id, 1000 + i));
+            var (tenets, doctrines) = ForDragons(drawn.Tenets, drawn.Doctrines);
+            faiths.Add(new DemoFaith(id, $"{founder.Name}古龍信仰", founder.Id, 0, 0, tenets, doctrines, HolySiteId: founder.Id));
+            settlements.AddRange(members.Select(m => new DemoSettlementCulture(m.Id, ImmutableList.Create(new DemoCultureShare(id, 1000)))));
+        }
+        return DemoFaithState.Empty with
+        {
+            Faiths = faiths.ToImmutable(),
+            Settlements = settlements.OrderBy(x => x.SettlementId).ToImmutableList(),
+        };
+    }
+
     /// <summary>第 08-22g 章：兩個信仰的敵意——0＝同一個信仰、1＝誤入歧途（同源：追到最早的母信仰是同一個）、2＝敵對（不同源）。</summary>
     public static int Hostility(DemoFaithState state, int a, int b)
     {
@@ -311,7 +351,8 @@ public static class DemoFaiths
         Func<int, DemoSettlementTier>? tierOf = null,
         Func<int, int?>? liegeOf = null, // 第 08-22g 章：上級（改宗）
         IReadOnlyList<DemoSettlementEvent>? realmEvents = null, // 第 08-94 章：上一週的宣戰、征服（聖地之戰）
-        int holyBonus = 0) // 第 08-101 章：烈日時代持有聖地的狂熱加成
+        int holyBonus = 0, // 第 08-101 章：烈日時代持有聖地的狂熱加成
+        Func<int, bool>? dragonborn = null) // New-World 族-16：這個聚落的主要文化是不是龍人（新信仰一律是古龍信仰）
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(report);
@@ -355,8 +396,11 @@ public static class DemoFaiths
             var founder = representatives.Concat(report.Appointments).Where(r => r.SettlementId == site.Id)
                 .OrderBy(r => r.Role).ThenBy(r => r.Id).FirstOrDefault();
             var (tenets, doctrines) = Draw(cultureTraits(site.Id), i => Draw(registry, id, 1000 + i));
+            var dragon = dragonborn?.Invoke(site.Id) == true;
+            if (dragon)
+                (tenets, doctrines) = ForDragons(tenets, doctrines);
             var holySite = HolySiteFor(faiths, sites, map, site); // 第 08-82 章：附近已有聖地就認那一座
-            var faith = new DemoFaith(id, $"{site.Name}祖靈信仰", site.Id, founder?.Id ?? 0, week, tenets, doctrines, HolySiteId: holySite);
+            var faith = new DemoFaith(id, dragon ? $"{site.Name}古龍信仰" : $"{site.Name}祖靈信仰", site.Id, founder?.Id ?? 0, week, tenets, doctrines, HolySiteId: holySite);
             faiths.Add(faith);
             settlements[site.Id] = Convert(Of(site.Id), id, TempFounderRate * SpreadPercent(faith) / 100);
             if (founder is not null)
@@ -386,6 +430,8 @@ public static class DemoFaiths
             var founder = representatives.Concat(report.Appointments).Where(r => r.SettlementId == s.Id)
                 .OrderBy(r => r.Role).ThenBy(r => r.Id).FirstOrDefault();
             var (tenets, doctrines) = Draw(cultureTraits(s.Id), i => Draw(registry, id, 1000 + i));
+            if (dragonborn?.Invoke(s.Id) == true)
+                (tenets, doctrines) = ForDragons(tenets, doctrines); // 族-16：龍人的異端仍供奉古龍
             var heresy = new DemoFaith(id, $"{s.Name}教派", s.Id, founder?.Id ?? 0, week, tenets, doctrines, ParentId: old.Id, // 第 08-22g 章：記下母信仰
                 HolySiteId: HolySiteFor(faiths, sites, map, s)); // 第 08-82 章：附近已有聖地就認那一座（異端多半另尋遠方，遠了才自立聖地）
             faiths.Add(heresy);

@@ -76,7 +76,7 @@ public partial class Main : Control
         _root.AddChild(world);
         _root.AddChild(new Label
         {
-            Text = $"世界庫資料夾：{LibraryFolder}\n（從 GitHub Release「world-library-v122」下載 index.json 與 world-*.json.gz 放進這個資料夾）",
+            Text = $"世界庫資料夾：{LibraryFolder}\n（從 GitHub Release「world-library-v123」下載 index.json 與 world-*.json.gz 放進這個資料夾）",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
 

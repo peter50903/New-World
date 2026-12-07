@@ -265,10 +265,15 @@ public static class DemoCultures
                 settlements.Add(new DemoSettlementCulture(s.Id, ImmutableList.Create(new DemoCultureShare(id, 1000))));
         }
         var opened = settlements.OrderBy(s => s.SettlementId).ToImmutableList();
+        // New-World 族-16：龍人的聚落群開局就信奉古龍。
+        var dragons = clusters.Select((c, i) => (Cluster: c, Culture: cultures[i])).Where(x => x.Culture.Race == DemoRaces.Dragonborn)
+            .Select(x => (x.Cluster.OrderBy(s => s.Id).First(), (IReadOnlyList<DemoSettlement>)x.Cluster, (IReadOnlyCollection<string>)x.Culture.Traits))
+            .ToList();
         return new DemoCultureState(cultures.ToImmutable(), opened,
             ImmutableList<DemoBatchCulture>.Empty, ImmutableList<DemoRepresentativeCulture>.Empty)
         {
-            MainHistory = opened.Select(s => new DemoMainCulture(s.SettlementId, 0, s.Shares[0].CultureId)).ToImmutableList()
+            MainHistory = opened.Select(s => new DemoMainCulture(s.SettlementId, 0, s.Shares[0].CultureId)).ToImmutableList(),
+            Faith = dragons.Count == 0 ? DemoFaithState.Empty : DemoFaiths.OpenDragonFaiths(dragons, registry),
         };
     }
 
