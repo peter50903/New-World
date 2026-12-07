@@ -1,0 +1,108 @@
+namespace NewWorld.Rpg;
+
+/// <summary>New-World 行-2：可對話的存在（config/rpg/beings.csv）。</summary>
+public sealed record Being(string Name, string Description, int Might, int Will, int Wariness, int Wealth, int Standing,
+    bool Lawful, bool Villain, bool Hostile, bool Trades, IReadOnlyList<string> Excluded, string Gain, string Loss);
+
+/// <summary>New-World 行-3：通用行為（config/rpg/actions.csv）。</summary>
+public sealed record EncounterAction(string Name, string Text, string Occasion, string? Check, int Dc, string Versus, string Conditions,
+    IReadOnlyList<string> Against, string Success, string SuccessText, string Failure, string FailureText, bool UseGain, bool UseLoss);
+
+/// <summary>
+/// New-World 行-1～行-6：遭遇事件。事件寫上對象，遊戲依對象列出能用的通用行為，
+/// 文字與效果裡的 {對象}、{財富}、{半財富}、{地位}、{地位二}、{犯罪}、{殺生}、{可殺} 換成這個對象的值。
+/// </summary>
+public static class Encounters
+{
+    public static readonly IReadOnlyList<string> Occasions = new[] { "全部", "敵意", "和平" };
+    public static readonly IReadOnlyList<string> VersusStats = new[] { "戰力", "意志", "警覺", "" };
+
+    private static readonly Lazy<IReadOnlyDictionary<string, Being>> LoadedBeings = new(() => LoadBeings(Csv.ReadEmbedded("beings.csv")));
+    private static readonly Lazy<IReadOnlyList<EncounterAction>> LoadedActions = new(() => LoadActions(Csv.ReadEmbedded("actions.csv")));
+
+    public static IReadOnlyDictionary<string, Being> Beings => LoadedBeings.Value;
+    public static IReadOnlyList<EncounterAction> Actions => LoadedActions.Value;
+
+    private static int Int(string text, string where)
+        => int.TryParse(text.Length == 0 ? "0" : text, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            ? n : throw new InvalidDataException($"{where}：「{text}」不是整數。");
+
+    private static IReadOnlyList<string> List(string text)
+        => text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public static IReadOnlyDictionary<string, Being> LoadBeings(IEnumerable<Dictionary<string, string>> rows)
+    {
+        var result = new Dictionary<string, Being>(StringComparer.Ordinal);
+        foreach (var r in rows)
+        {
+            var where = $"beings.csv {r["名稱"]}";
+            var b = new Being(r["名稱"], r["說明"], Int(r["戰力"], where), Int(r["意志"], where), Int(r["警覺"], where), Int(r["財富"], where),
+                Int(r["地位"], where), r["執法"] == "是", r["惡人"] == "是", r["敵意"] == "是", r["交易"] == "是", List(r["不可"]), r["得到"], r["失去"]);
+            if (b.Wealth < 0 || b.Standing is < 0 or > 9)
+                throw new InvalidDataException($"{where}：財富不能是負的，地位要在 0～9。");
+            if (!result.TryAdd(b.Name, b))
+                throw new InvalidDataException($"{where}：重複。");
+        }
+        return result;
+    }
+
+    public static IReadOnlyList<EncounterAction> LoadActions(IEnumerable<Dictionary<string, string>> rows)
+    {
+        var list = new List<EncounterAction>();
+        foreach (var r in rows)
+        {
+            var where = $"actions.csv {r["行為"]}";
+            var check = r["檢定"].Length == 0 ? null : r["檢定"];
+            if (check is not null && Rules.Skill(check) is null && Rules.ParseAbility(check) is null)
+                throw new InvalidDataException($"{where}：檢定「{check}」不是技能也不是屬性。");
+            if (!Occasions.Contains(r["場合"]) || !VersusStats.Contains(r["對抗"]))
+                throw new InvalidDataException($"{where}：場合要是 {string.Join("、", Occasions)}；對抗要是 戰力、意志、警覺或空白。");
+            var against = List(r["違背"]);
+            if (against.FirstOrDefault(s => !Temperament.Sides.Contains(s)) is { } bad)
+                throw new InvalidDataException($"{where}：違背的「{bad}」不是 {string.Join("、", Temperament.Sides)}。");
+            list.Add(new EncounterAction(r["行為"], r["選項"], r["場合"], check, Int(r["難度"], where), r["對抗"], r["條件"], against,
+                r["成功效果"], r["成功文字"], r["失敗效果"], r["失敗文字"], r["得到"] == "是", r["失去"] == "是"));
+        }
+        if (list.Select(a => a.Name).Distinct().Count() != list.Count)
+            throw new InvalidDataException("actions.csv：行為重複。");
+        return list;
+    }
+
+    private static string Join(params string[] parts) => string.Join(";", parts.SelectMany(p => p.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+
+    /// <summary>行-1：依對象產生這次遭遇的選項（從 <paramref name="firstNo"/> 開始編號）。</summary>
+    public static IReadOnlyList<LifeEventOption> Options(string beingName, string gain, string loss, int firstNo, string where)
+    {
+        if (!Beings.TryGetValue(beingName, out var b))
+            throw new InvalidDataException($"{where}：對象「{beingName}」不在 beings.csv，可用：{string.Join("、", Beings.Keys)}。");
+        gain = gain.Length > 0 ? gain : b.Gain;
+        loss = loss.Length > 0 ? loss : b.Loss;
+        string T(string s) => s.Replace("{對象}", b.Name, StringComparison.Ordinal)
+            .Replace("{財富}", b.Wealth.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{半財富}", Math.Max(1, b.Wealth / 2).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{地位}", b.Standing.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{地位二}", (b.Standing + 2).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            // 行-6：對執法的對象犯罪會被通緝；對惡人不算犯罪。
+            .Replace("{犯罪}", b.Villain ? "" : b.Lawful ? "通緝" : "惡名+1", StringComparison.Ordinal)
+            .Replace("{殺生}", b.Villain ? "善名+1" : "善惡-10;惡名+1", StringComparison.Ordinal)
+            .Replace("{可殺}", b.Villain ? "" : "善惡<60", StringComparison.Ordinal);
+        var options = new List<LifeEventOption>();
+        var no = firstNo;
+        foreach (var a in Actions)
+        {
+            if (a.Occasion == "敵意" && !b.Hostile || a.Occasion == "和平" && b.Hostile || b.Excluded.Contains(a.Name) || a.Name == "購買" && !b.Trades)
+                continue;
+            var at = $"{where} 行為「{a.Name}」";
+            var versus = a.Versus switch { "戰力" => b.Might, "意志" => b.Will, "警覺" => b.Wariness, _ => 0 };
+            options.Add(new LifeEventOption(no++, T(a.Text), LifeCondition.ParseList(Join(T(a.Conditions)), at), a.Check,
+                a.Check is null ? 0 : Math.Clamp(a.Dc + versus, 1, 30),
+                LifeEffect.ParseList(Join(T(a.Success), a.UseGain ? gain : ""), at), T(a.SuccessText),
+                LifeEffect.ParseList(Join(T(a.Failure), a.UseLoss ? loss : ""), at), T(a.FailureText))
+            {
+                // 行-4：傷害惡人不違背善良。
+                Against = b.Villain ? a.Against.Where(s => s != "善良").ToArray() : a.Against,
+            });
+        }
+        return options;
+    }
+}

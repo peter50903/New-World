@@ -401,6 +401,9 @@ public partial class Main : Control
             lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{score,3}{(score != c.Score(a) ? "＊" : "")}（天賦 {c.Talent[(int)a]}）");
         }
         lines.Add("");
+        // 態-19、態-20：陣營與性格只顯示文字。
+        lines.Add("【為人】");
+        lines.Add(Temperament.Describe(c));
         lines.Add("【熟練技能】");
         lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))));
         lines.Add("");

@@ -21,6 +21,9 @@ public sealed record RaceProfile(string Id, string Name, int AdultAge, int Lifes
     public int Years(int humanAge, bool roundUp = false)
         => DemoRaces.ConvertAge(humanAge, HumanAdult, HumanLifespan, AdultAge, Lifespan, roundUp);
 
+    /// <summary>態-20：種族的輕微性格傾向。</summary>
+    public IReadOnlyDictionary<string, int> Leans { get; init; } = new Dictionary<string, int>();
+
     /// <summary>這個種族的年齡相當於人類幾歲（事件的年齡條件、老化、老死都看這個）。</summary>
     public int HumanAge(int age) => DemoRaces.HumanAge(age, HumanAdult, HumanLifespan, AdultAge, Lifespan);
 
@@ -84,7 +87,16 @@ public sealed record RaceProfile(string Id, string Name, int AdultAge, int Lifes
                     throw new InvalidDataException($"races.csv {name}：出生計數「{bc}」要寫成「名稱=d面數」。");
                 counter = (m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
             }
-            result[id] = new RaceProfile(id, name, rules.AdultAgeYears, rules.TypicalLifespanYears, bonuses, row["特長"]) { BirthCounter = counter };
+            // 態-20：種族的輕微性格傾向（秩序、勇敢、謙遜、清廉）。
+            var leans = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var part in row.GetValueOrDefault("傾向", "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var m = Regex.Match(part, @"^(.+?)([+-]\d+)$");
+                if (!m.Success || !Temperament.IsKey(m.Groups[1].Value))
+                    throw new InvalidDataException($"races.csv {name}：傾向「{part}」要寫成「秩序、勇敢、謙遜或清廉±數字」。");
+                leans[m.Groups[1].Value] = int.Parse(m.Groups[2].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            }
+            result[id] = new RaceProfile(id, name, rules.AdultAgeYears, rules.TypicalLifespanYears, bonuses, row["特長"]) { BirthCounter = counter, Leans = leans };
         }
         return result;
     }

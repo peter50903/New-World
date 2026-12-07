@@ -91,6 +91,7 @@ public sealed partial class LifeSession
         // 族-14：出生時擲的隱藏計數（龍人的龍血濃度）。
         if (Race.BirthCounter is { } bc)
             Character.Counters[bc.Name] = Next(bc.Sides) + 1;
+        BornTemperament(life.Player, options);
         // 族-8：出生就有種族特長。
         if (Race.Feat.Length > 0)
             Character.Feats.Add(Race.Feat);
@@ -560,8 +561,8 @@ public sealed partial class LifeSession
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
-                    $"{CheckTerm(c)} 難度 {p.Option.Dc}",
-                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) + (p.Use is null ? 0 : UseBonus(p.Use, c)), p.Option.Dc))).ToArray());
+                    $"{CheckTerm(c)} 難度 {p.Option.Dc}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}",
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Temperament.Penalty(Character, p.Option.Against) + (p.Use is null ? 0 : UseBonus(p.Use, c)), p.Option.Dc))).ToArray());
     }
 
     /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
@@ -597,7 +598,8 @@ public sealed partial class LifeSession
         }
         else if (option.Check is { } rolled)
         {
-            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) + (use is null ? 0 : UseBonus(use, rolled)), option.Dc);
+            // 行-4：違背本性，成功率降低。
+            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) - Temperament.Penalty(Character, option.Against) + (use is null ? 0 : UseBonus(use, rolled)), option.Dc);
             var roll = Next(100) + 1;
             success = roll <= threshold;
             result.Add($"{CheckTerm(rolled)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
@@ -634,6 +636,9 @@ public sealed partial class LifeSession
                 break;
             case "善惡":
                 c.Morality = Math.Clamp(c.Morality + effect.Amount, -100, 100);
+                break;
+            case "秩序" or "勇敢" or "謙遜" or "清廉":
+                Temperament.Add(c, effect.Key, effect.Amount);
                 break;
             case "善名":
                 c.GoodFame = Math.Max(0, c.GoodFame + effect.Amount);
@@ -826,6 +831,12 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
+        // 態-20：性格=勇敢|貪婪＝偏向其中任一邊 20 以上。
+        if (condition.Key == "性格")
+        {
+            var any = condition.Value.Split('|').Any(side => Temperament.Has(c, side));
+            return condition.Op == "=" ? any : !any;
+        }
         if (condition.Key == "機率")
             return Next(100) < int.Parse(condition.Value, System.Globalization.CultureInfo.InvariantCulture);
         int? number = condition.Key switch
@@ -838,6 +849,11 @@ public sealed partial class LifeSession
             "惡名" => c.BadFame,
             // 判-8：目前位階（凡人 0、英雄 1、傳說 2、半神 3）。
             "超凡" => c.GearMax("超凡", _catalog),
+            "秩序" => c.Order,
+            "勇敢" => c.Courage,
+            "謙遜" => c.Humility,
+            "清廉" => c.Integrity,
+            "地位" => SocialRank.Standing(c.Rank),
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
             // 參-10：能力條件，用含道具與專長加成的屬性值。
             _ when Rules.ParseAbility(condition.Key) is { } ability => c.Infinite(ability, _catalog) ? int.MaxValue : c.EffectiveScore(ability, _catalog),
@@ -867,6 +883,7 @@ public sealed partial class LifeSession
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
+            "陣營" => Temperament.Alignment(c),
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,
@@ -1065,6 +1082,22 @@ public sealed partial class LifeSession
         Character.CauseOfDeath = cause;
         Character.Biography.Add($"{Age} 歲：因{cause}去世。");
         _pending.Clear();
+    }
+
+    /// <summary>【TEMP】態-20：天生的性格。每條刻度＝種族傾向＋（－10～＋10）；再挑一、兩條天生偏向某一邊 20～40。
+    /// 用獨立的亂數（同一個人生編號加「#性格」），不影響其他抽選。</summary>
+    private void BornTemperament(PlayerCharacter player, NewLifeOptions options)
+    {
+        var temper = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, player.SettlementId))),
+            RngStreams.Character, $"{RngNamespace}#{options.StartNumber}#性格");
+        ulong draws = 0;
+        int Roll(int n) => (int)(temper.GetUInt64(draws++) % (ulong)n);
+        var keys = new[] { "秩序", "勇敢", "謙遜", "清廉" };
+        foreach (var k in keys)
+            Temperament.Add(Character, k, Race.Leans.GetValueOrDefault(k) + Roll(21) - 10);
+        var marked = 1 + Roll(2);
+        foreach (var k in keys.OrderBy(_ => Roll(1000)).Take(marked))
+            Temperament.Add(Character, k, (Roll(2) == 0 ? 1 : -1) * (20 + Roll(21)));
     }
 
     /// <summary>判-3：天賦＝4d6 去掉最低一顆，換算成 20～80。</summary>

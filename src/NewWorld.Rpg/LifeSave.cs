@@ -42,6 +42,10 @@ public sealed record LifeSaveData
     public int MaxHealth { get; init; }
     public long Gold { get; init; }
     public int Morality { get; init; }
+    public int Order { get; init; }
+    public int Courage { get; init; }
+    public int Humility { get; init; }
+    public int Integrity { get; init; }
     public int GoodFame { get; init; }
     public int BadFame { get; init; }
     public string[] Biography { get; init; } = Array.Empty<string>();
@@ -178,6 +182,10 @@ public sealed partial class LifeSession
             MaxHealth = c.MaxHealth,
             Gold = c.Gold,
             Morality = c.Morality,
+            Order = c.Order,
+            Courage = c.Courage,
+            Humility = c.Humility,
+            Integrity = c.Integrity,
             GoodFame = c.GoodFame,
             BadFame = c.BadFame,
             Biography = c.Biography.ToArray(),
@@ -215,6 +223,10 @@ public sealed partial class LifeSession
             Health = data.Health,
             MaxHealth = data.MaxHealth,
             Morality = data.Morality,
+            Order = data.Order,
+            Courage = data.Courage,
+            Humility = data.Humility,
+            Integrity = data.Integrity,
             GoodFame = data.GoodFame,
             BadFame = data.BadFame,
         };
