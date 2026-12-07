@@ -1221,7 +1221,8 @@ public sealed partial class DemoObserverWorld
                     id => ChronicleOf(id).Tier, // 第 08-10l 節：創立者的稱號依聚落等級
                     LiegeOf(Realms()), // 第 08-22g 章：改宗（上級＝上週結束時的隸屬）
                     _weeks.IsEmpty ? null : _weeks[_weeks.Count - 1].Events, // 第 08-94 章：上一週的宣戰與征服（聖地之戰）
-                    DemoAges.HolyFervor(AgeAtWeek(report.Week))); // 第 08-101 章：烈日時代朝聖
+                    DemoAges.HolyFervor(AgeAtWeek(report.Week)), // 第 08-101 章：烈日時代朝聖
+                    id => culture.MainCultureOf(id) is { } dc && culture.Culture(dc)?.Race == DemoRaces.Dragonborn); // New-World 族-16
                 culture = culture with { Faith = faith };
                 DemoPerf.Mark("信仰");
                 // 第 12-1 章 C1：野生動物年結算（狩獵用本週習得後的知識）；C3b：熱浪、野火的開始與結束（事件接在信仰之後）。

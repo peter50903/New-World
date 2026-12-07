@@ -62,6 +62,28 @@ public sealed class DemoRacesTests
     }
 
     [Fact]
+    public void DragonbornClustersOpenWithAnAncientDragonFaith()
+    {
+        // 族-16：龍人的聚落群開局就信奉古龍信仰（封閉信仰、限制奴役、祖先）；其他種族開局沒有信仰。
+        var world = new DemoObserverWorld(DemoScenario.Sample(3), DemoWeeklyTempConfig.LivingForagingSample);
+        var dragons = DemoCultures.Open(world.Map, world.Sites, RngRegistry.Create(3), world.Sites.Settlements.ToDictionary(s => s.Id, _ => DemoRaces.Dragonborn));
+        Assert.NotEmpty(dragons.Faith.Faiths);
+        foreach (var s in world.Sites.Settlements)
+        {
+            var f = dragons.Faith.Faith(dragons.Faith.MainFaithOf(s.Id)!.Value)!;
+            Assert.EndsWith("古龍信仰", f.Name, StringComparison.Ordinal);
+            Assert.Contains("RDX_ISOLATIONIST", f.Doctrines);
+            Assert.Contains("RDS_RESTRICT", f.Doctrines);
+            Assert.DoesNotContain(f.Doctrines, d => d is "RDX_MISSIONARY" or "RDX_PLURALIST" or "RDX_EXCLUSIVIST" or "RDS_OPPOSE" or "RDS_ACCEPT");
+            Assert.Contains(DemoFaiths.DragonTenet, f.Tenets);
+            Assert.InRange(f.Tenets.Count, 2, DemoFaiths.MaxTenets);
+            Assert.Equal(f.FounderSettlementId, f.HolySite);
+        }
+        var humans = DemoCultures.Open(world.Map, world.Sites, RngRegistry.Create(3), world.Sites.Settlements.ToDictionary(s => s.Id, _ => DemoRaces.Human));
+        Assert.Empty(humans.Faith.Faiths);
+    }
+
+    [Fact]
     public void BatchesCarryTheirRaceToNewSettlementsAndSnapshotsKeepIt()
     {
         var rules = DemoHumanLifecycle.Rules;
