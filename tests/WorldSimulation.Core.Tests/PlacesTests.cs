@@ -57,4 +57,22 @@ public sealed class PlacesTests
         Assert.True(Places.Living(s.World, s.Here));
         Assert.Contains(s.Character.Biography, b => b.Contains("被", StringComparison.Ordinal) && b.Contains("通緝", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void TitlesGiveBonusesAndPenalties()
+    {
+        // 職-5：稱號的加成可以是負的；條件 稱號:／無稱號:。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var catalog = LifeCatalog.Default;
+        var before = (Threat: s.Character.GearBonus("威嚇", catalog), Talk: s.Character.GearBonus("說服", catalog));
+        Assert.True(s.HoldsForTest("無稱號:傭兵團長"));
+        s.ApplyForTest("稱號:傭兵團長");
+        Assert.True(s.HoldsForTest("稱號:傭兵團長"));
+        Assert.Equal(before.Threat + 10, s.Character.GearBonus("威嚇", catalog));
+        Assert.Equal(before.Talk - 5, s.Character.GearBonus("說服", catalog));
+        Assert.Contains("身為此稱號", catalog.Describe("稱號", "傭兵團長"), StringComparison.Ordinal);
+        s.ApplyForTest("失去稱號:傭兵團長");
+        Assert.Equal(before.Threat, s.Character.GearBonus("威嚇", catalog));
+    }
 }
