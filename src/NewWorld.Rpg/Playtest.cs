@@ -38,18 +38,24 @@ public static class Playtest
         var start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
         var world = NewLifeStarter.Start(start).World;
         var places = NewLifeStarter.BirthPlaces(world);
-        var races = RaceProfile.Names.Where(r => places.Any(p => p.RaceOdds.GetValueOrDefault(r) > 0)).ToList();
-        var report = new PlaytestReport(options, catalog, races);
+        var living = RaceProfile.Names.Where(r => places.Any(p => p.RaceOdds.GetValueOrDefault(r) > 0)).ToList();
+        var races = RaceProfile.Names;
+        var report = new PlaytestReport(options, catalog, living);
         for (var i = 0; i < options.Lives; i++)
         {
             progress?.Invoke(i);
             var policy = (Policy)(i % 3);
             var random = new Dice(options.Seed, i);
-            var life = start with { StartNumber = (ulong)i + 1, Race = races.Count == 0 ? null : races[i / 3 % races.Count] };
+            // 六族輪流；這個世界住不到的種族，就照常出生後把種族改掉（外族待遇看當地）。
+            var race = races[i / 3 % races.Count];
+            var life = start with { StartNumber = (ulong)i + 1, Race = living.Contains(race) ? race : null };
             LifeSession session;
             try
             {
-                session = LifeSession.Start(NewLifeStarter.Born(world, life), life, catalog);
+                var born = NewLifeStarter.Born(world, life);
+                if (born.Player.Race != race)
+                    born = born with { Player = born.Player with { Race = race } };
+                session = LifeSession.Start(born, life, catalog);
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException)
             {
@@ -223,7 +229,7 @@ public sealed class PlaytestReport
         L("# 自動試玩報告（參-11）");
         L();
         L($"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPercent}% 機率出現）。");
-        L($"住得到的種族：{string.Join("、", _races)}。玩法輪流：隨便選、偏好善行、偏好惡行。");
+        L($"六族輪流（這個世界住得到的：{string.Join("、", _races)}；其他種族照常出生後改寫種族）。玩法輪流：隨便選、偏好善行、偏好惡行。");
         L();
         L($"**{Summary}**");
         L();
