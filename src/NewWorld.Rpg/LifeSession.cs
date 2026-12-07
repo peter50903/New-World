@@ -388,6 +388,15 @@ public sealed partial class LifeSession
 
     private long RulerId() => Places.RulerOf(World, Places.RealmOf(World, Here));
 
+    /// <summary>所在國度統治者的名字（文字代換 {君主}；沒有統治者＝「這裡的領主」）。</summary>
+    private string RulerName()
+    {
+        var realm = Places.RealmOf(World, Here);
+        return World.RepresentativesOf(realm).Where(r => r.Role == DemoRepresentativeRole.Leader).OrderBy(r => r.Id).FirstOrDefault() is { } leader
+            ? LifeText.Mark("人物", leader.Name)
+            : "這裡的領主";
+    }
+
     /// <summary>態-18：目前所在的聚落。</summary>
     public int Here => Character.Residence != 0 ? Character.Residence : Character.Birth.SettlementId;
 
@@ -896,6 +905,7 @@ public sealed partial class LifeSession
         text = text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
             .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{所在地}", LifeText.Mark("地點", HereName))
+            .Replace("{君主}", RulerName())
             .Replace("{統治者}", World.RulerLine(Here) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
             .Replace("{世界事件}", _currentNews is { } news ? NewsText(news) : "")
             .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName))
