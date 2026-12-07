@@ -117,6 +117,12 @@ public sealed class Character
 
     /// <summary>態-5：本心（－100～＋100）與名聲。</summary>
     public int Morality { get; set; }
+
+    /// <summary>態-19：秩序（守序＋～混亂－）；態-20：勇敢、謙遜、清廉（負＝膽怯、傲慢、貪婪）。都是 －100～＋100、隱藏。</summary>
+    public int Order { get; set; }
+    public int Courage { get; set; }
+    public int Humility { get; set; }
+    public int Integrity { get; set; }
     public int GoodFame { get; set; }
     public int BadFame { get; set; }
 

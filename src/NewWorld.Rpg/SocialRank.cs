@@ -25,6 +25,19 @@ public static class SocialRank
     /// <summary>身分高低（All 的位置）。</summary>
     public static int Level(string name) => Array.IndexOf(All, name);
 
+    /// <summary>【TEMP】行-5：地位（命令、使用特權比的是這個）。</summary>
+    public static int Standing(string name) => name switch
+    {
+        "奴隸" => 0,
+        "流民" or "農民" or "工匠" => 1,
+        "士兵" or "商人" or "奴隸商人" or "神職" => 2,
+        "騎士" => 3,
+        "男爵" or "子爵" => 4,
+        "伯爵" or "侯爵" or "公爵" => 5,
+        "王族" => 6,
+        _ => 1,
+    };
+
     public static bool IsRank(string name) => All.Contains(name, StringComparer.Ordinal);
 
     public static bool IsRankOrGroup(string name) => IsRank(name) || Groups.ContainsKey(name);

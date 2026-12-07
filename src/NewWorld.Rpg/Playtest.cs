@@ -138,6 +138,8 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _birth = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _feats = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _alignments = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _traits = new(StringComparer.Ordinal);
     private readonly Dictionary<int, int> _tiers = new();
     private readonly List<int> _humanAges = new();
     private readonly List<int> _choices = new();
@@ -196,6 +198,11 @@ public sealed class PlaytestReport
             Add(_feats, f);
         foreach (var it in c.Items.Distinct())
             Add(_items, it);
+        // 態-19、態-20：死時的陣營與性格。
+        Add(_alignments, Temperament.Alignment(c));
+        foreach (var k in Temperament.TraitKeys)
+            if (Math.Abs(Temperament.Value(c, k)) >= Temperament.TempLeanThreshold)
+                Add(_traits, Temperament.Value(c, k) > 0 ? Temperament.Axes.First(a => a.Key == k).Plus : Temperament.Axes.First(a => a.Key == k).Minus);
         _tiers[c.GearMax("超凡", _catalog)] = _tiers.GetValueOrDefault(c.GearMax("超凡", _catalog)) + 1;
         _humanAges.Add(s.HumanAge);
         _choices.Add(s.ChoicesMade);
@@ -271,6 +278,8 @@ public sealed class PlaytestReport
         string Share(Func<GlossaryEntry, bool> kind) => string.Join("、", _catalog.Glossary.Values.Where(g => g.Category == "道具" && kind(g))
             .OrderBy(g => g.Name, StringComparer.Ordinal).Select(g => $"{g.Name} {Pct(_items.GetValueOrDefault(g.Name))}"));
         L($"- 詛咒裝備：{Share(g => g.Cursed)}");
+        L("- 死時的陣營：" + string.Join("、", _alignments.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
+        L("- 死時的性格（偏 20 以上）：" + string.Join("、", _traits.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
         L($"- 世界道具：{Share(g => g.World.Length > 0)}；成為真神 {Pct(_feats.GetValueOrDefault("真神"))}");
         L();
         var never = NeverSeen;

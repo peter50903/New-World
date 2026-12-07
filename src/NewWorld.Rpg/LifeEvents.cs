@@ -6,8 +6,8 @@ namespace NewWorld.Rpg;
 public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
-    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地" };
+    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -61,6 +61,11 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badHere}」不是 家鄉、異鄉。");
                 if (key == "外族待遇" && value.Split('|').FirstOrDefault(v => !Treatment.Levels.Contains(v)) is { } badTreat)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badTreat}」不是 同族、歡迎、冷淡、排斥。");
+                // 態-19、態-20：陣營與性格。
+                if (key == "陣營" && value.Split('|').FirstOrDefault(v => !Temperament.Alignments.Contains(v)) is { } badAlign)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badAlign}」不是九種陣營之一。");
+                if (key == "性格" && value.Split('|').FirstOrDefault(v => !Temperament.Sides.Contains(v)) is { } badTrait)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badTrait}」不是 {string.Join("、", Temperament.Sides)}。");
                 if (key == "領地" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badLand)
                     throw new InvalidDataException($"{where}：條件「{text}」的種族「{badLand}」不存在，可用：{string.Join("、", RaceProfile.Names)}。");
                 if (key == "種族" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badRace)
@@ -81,7 +86,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 /// <summary>事件效果（企劃書 時-3、態-）。</summary>
 public sealed record LifeEffect(string Key, string Target, int Amount)
 {
-    private static readonly string[] AmountKeys = { "金幣", "健康", "健康上限", "善惡", "善名", "惡名", "暗中惡行", "晉爵" };
+    private static readonly string[] AmountKeys = { "金幣", "健康", "健康上限", "善惡", "善名", "惡名", "暗中惡行", "晉爵", "秩序", "勇敢", "謙遜", "清廉" };
 
     public static IReadOnlyList<LifeEffect> ParseList(string text, string where)
         => LifeCondition.Split(text).Select(t => Parse(t, where)).ToArray();
@@ -156,7 +161,11 @@ public sealed record LifeEventOption(
     IReadOnlyList<LifeEffect> Success,
     string SuccessText,
     IReadOnlyList<LifeEffect> Failure,
-    string FailureText);
+    string FailureText)
+{
+    /// <summary>行-4：這個選項違背的傾向（例：善良、守序）；玩家偏向那一邊越多，成功率越低。</summary>
+    public IReadOnlyList<string> Against { get; init; } = Array.Empty<string>();
+}
 
 public sealed record LifeEvent(
     string Id,
@@ -215,7 +224,7 @@ public sealed class LifeCatalog
     }
 
     private static readonly Lazy<LifeCatalog> Loaded = new(() => Load(
-        Csv.ReadEmbedded("events.csv"), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv")));
+        Csv.ReadEmbedded("events.csv").Concat(Csv.ReadEmbedded("encounters.csv")).ToList(), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv")));
 
     /// <summary>介-8：名詞說明；人物、地點等沒有登錄的回傳 null。</summary>
     public string? Describe(string category, string name)
@@ -251,7 +260,7 @@ public sealed class LifeCatalog
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(options);
-        var allEvents = Csv.ReadEmbedded("events.csv").Concat(events.SelectMany(e => Csv.Read(e.Text, e.Name))).ToList();
+        var allEvents = Csv.ReadEmbedded("events.csv").Concat(Csv.ReadEmbedded("encounters.csv")).Concat(events.SelectMany(e => Csv.Read(e.Text, e.Name))).ToList();
         var allOptions = Csv.ReadEmbedded("event_options.csv").Concat(options.SelectMany(o => Csv.Read(o.Text, o.Name))).ToList();
         // 參-6：草稿提案的新道具、新專長（glossary_proposal*.csv）一起驗證。
         var allGlossary = Csv.ReadEmbedded("glossary.csv").Concat((glossary ?? Array.Empty<(string, string)>()).SelectMany(g => Csv.Read(g.Text, g.Name))).ToList();
@@ -318,17 +327,9 @@ public sealed class LifeCatalog
         var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"),
             f.GetValueOrDefault("適用身分", ""))).ToArray();
         var focusNames = focusList.Select(f => f.Name).ToHashSet();
-        var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>
+        // 選項裡提到的道具、稱號、部屬、專長都要在 glossary.csv（手寫與遭遇產生的選項都檢查）。
+        LifeEventOption Checked(LifeEventOption option, string where)
         {
-            var where = $"event_options.csv 事件 {o["事件"]} 選項 {o["序號"]}";
-            var check = o["檢定"].Length == 0 ? null : o["檢定"];
-            if (check is not null && Rules.Skill(check) is null && Rules.ParseAbility(check) is null)
-                throw new InvalidDataException($"{where}：檢定「{check}」不是技能也不是屬性。");
-            var dc = o["難度"].Length == 0 ? 0 : Int(o["難度"], where);
-            if (check is not null && dc is < 1 or > 30)
-                throw new InvalidDataException($"{where}：難度須在 1～30。");
-            var option = new LifeEventOption(Int(o["序號"], where), o["選項"], LifeCondition.ParseList(o["條件"], where), check, dc,
-                LifeEffect.ParseList(o["成功效果"], where), o["成功文字"], LifeEffect.ParseList(o["失敗效果"], where), o["失敗文字"]);
             foreach (var text in new[] { option.Text, option.SuccessText, option.FailureText })
                 CheckTerms(text, where);
             foreach (var item in option.Success.Concat(option.Failure).Where(x => x.Key is "道具" or "失去道具" or "解咒").Select(x => x.Target)
@@ -350,7 +351,23 @@ public sealed class LifeCatalog
                 if (!terms.ContainsKey(("專長", feat)))
                     throw new InvalidDataException($"{where}：專長「{feat}」不在 glossary.csv。");
             return option;
+        }
+        var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>
+        {
+            var where = $"event_options.csv 事件 {o["事件"]} 選項 {o["序號"]}";
+            var check = o["檢定"].Length == 0 ? null : o["檢定"];
+            if (check is not null && Rules.Skill(check) is null && Rules.ParseAbility(check) is null)
+                throw new InvalidDataException($"{where}：檢定「{check}」不是技能也不是屬性。");
+            var dc = o["難度"].Length == 0 ? 0 : Int(o["難度"], where);
+            if (check is not null && dc is < 1 or > 30)
+                throw new InvalidDataException($"{where}：難度須在 1～30。");
+            var option = new LifeEventOption(Int(o["序號"], where), o["選項"], LifeCondition.ParseList(o["條件"], where), check, dc,
+                LifeEffect.ParseList(o["成功效果"], where), o["成功文字"], LifeEffect.ParseList(o["失敗效果"], where), o["失敗文字"]);
+            return Checked(option, where);
         }).OrderBy(x => x.No).ToArray());
+        // 行-2、行-3：每種對象都要能產生合法的行為選項。
+        foreach (var being in Encounters.Beings.Keys)
+            Encounters.Options(being, "", "", 1, $"beings.csv {being}");
         var list = new List<LifeEvent>();
         foreach (var e in events)
         {
@@ -361,7 +378,12 @@ public sealed class LifeCatalog
             var focus = e["重心"].Length == 0 ? null : e["重心"];
             if (focus is not null && !focusNames.Contains(focus))
                 throw new InvalidDataException($"{where}：人生重心「{focus}」不在 focus.csv。");
-            if (!optionsByEvent.TryGetValue(id, out var opts) || !opts.Any(o => o.Conditions.Count == 0))
+            var opts = optionsByEvent.GetValueOrDefault(id) ?? Array.Empty<LifeEventOption>();
+            // 行-1：遭遇事件（有對象）自動列出通用行為，接在手寫選項後面。
+            if (e.GetValueOrDefault("對象", "") is { Length: > 0 } being)
+                opts = opts.Concat(Encounters.Options(being, e.GetValueOrDefault("得到", ""), e.GetValueOrDefault("失去", ""),
+                    opts.Length == 0 ? 1 : opts.Max(o => o.No) + 1, where).Select(o => Checked(o, where))).ToArray();
+            if (!opts.Any(o => o.Conditions.Count == 0))
                 throw new InvalidDataException($"{where}：至少要有一個沒有條件的選項。");
             CheckTerms(e["內容"], where);
             foreach (var w in LifeCondition.ParseList(e["條件"], where).Where(c => c.Key == "世界"))
