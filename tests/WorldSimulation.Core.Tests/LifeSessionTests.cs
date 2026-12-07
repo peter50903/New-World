@@ -76,7 +76,7 @@ public sealed class LifeSessionTests
         Assert.True(life.ChoicesMade > 10);
         Assert.StartsWith("0 歲：出生於", life.Character.Biography[0], StringComparison.Ordinal);
         Assert.Contains(life.Prompt.Lines, l => l.Contains("享年", StringComparison.Ordinal));
-        Assert.All(life.Character.Abilities, a => Assert.InRange(a, 0, 99));
+        Assert.All(life.Character.Abilities, a => Assert.InRange(a, 0, life.Character.ScoreCap(LifeCatalog.Default))); // 判-8：上限看位階（英雄 119…）
 
         var (again, logAgain) = PlayWholeLife(1);
         Assert.Equal(life.Character.Biography, again.Character.Biography);
