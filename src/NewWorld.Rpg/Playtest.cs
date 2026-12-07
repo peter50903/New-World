@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using WorldSimulation.Core.Entity;
+using WorldSimulation.Core.Rng;
 using WorldSimulation.Core.World.Demo;
 
 namespace NewWorld.Rpg;
@@ -42,7 +44,7 @@ public static class Playtest
         {
             progress?.Invoke(i);
             var policy = (Policy)(i % 3);
-            var random = new Random(unchecked((int)(options.Seed * 1_000_003UL) ^ (i * 7919)));
+            var random = new Dice(options.Seed, i);
             var life = start with { StartNumber = (ulong)i + 1, Race = races.Count == 0 ? null : races[i / 3 % races.Count] };
             LifeSession session;
             try
@@ -75,10 +77,20 @@ public static class Playtest
 
     internal enum Policy { Random, Good, Evil }
 
+    /// <summary>試玩器自己的抽選（歷史引擎的實體局部亂數，命名空間與遊戲分開；不影響人生本身的亂數）。</summary>
+    private sealed class Dice(ulong seed, int life)
+    {
+        private readonly EntityLocalRandom _random = EntityLocalRandom.Create(RngRegistry.Create(seed), EntityId.From(checked((ulong)life + 1UL)),
+            RngStreams.Character, "NEWWORLD-PLAYTEST-v1");
+        private ulong _index;
+
+        public int Next(int count) => (int)(_random.GetUInt64(_index++) % (ulong)count);
+    }
+
     internal static string PolicyName(Policy p) => p switch { Policy.Good => "偏好善行", Policy.Evil => "偏好惡行", _ => "隨便選" };
 
     /// <summary>六成照玩法挑最合的選項，四成隨便選（人生重心一律隨便選）。</summary>
-    private static int Pick(LifeSession session, Policy policy, Random random)
+    private static int Pick(LifeSession session, Policy policy, Dice random)
     {
         var count = session.Prompt.Choices.Count;
         var opts = session.PresentedOptions;
