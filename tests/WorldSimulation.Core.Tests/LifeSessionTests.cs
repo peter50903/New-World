@@ -192,6 +192,7 @@ public sealed class LifeSessionTests
         var catalog = LifeCatalog.Default;
         Assert.Equal(60, c.Target("運動", catalog));
         c.Items.Add("精鋼長劍");
+        c.Equipped.Add("精鋼長劍"); // 物-1：穿戴中才算
         Assert.Equal(70, c.Target("運動", catalog));
         c.Proficiencies.Add("運動");
         Assert.Equal(80, c.Target("運動", catalog));
@@ -213,6 +214,7 @@ public sealed class LifeSessionTests
             new BirthParent("父", DemoTempSex.Male, 30, 0, "農民"), new BirthParent("母", DemoTempSex.Female, 28, 0, "農民"));
         var c = new Character(birth, new[] { 95, 50, 50, 50, 50, 50 }, 0);
         c.Items.Add("食人魔力量護手");
+        c.Equipped.Add("食人魔力量護手"); // 物-1：穿戴中才算
         Assert.Equal(99, c.ScoreCap(LifeCatalog.Default));
         Assert.Equal(99, c.EffectiveScore(Ability.Strength, LifeCatalog.Default));
         c.Feats.Add("神之騎士");   // 判-8：超凡+1＝英雄位階，上限 119
@@ -264,6 +266,7 @@ public sealed class LifeSessionTests
         var c = new Character(birth, new[] { 10, 10, 10, 10, 10, 10 }, 0);
         Assert.Equal(0, c.GearBonus("每年回復", LifeCatalog.Default));
         c.Items.Add("火精暖石");
+        c.Equipped.Add("火精暖石"); // 物-1：穿戴中才算
         Assert.Equal(4, c.GearBonus("每年回復", LifeCatalog.Default));
         Assert.Contains("每年回復 +4", LifeCatalog.Default.Describe("道具", "火精暖石"), StringComparison.Ordinal);
         // 態-16：部屬的加成和道具一樣常駐。
@@ -303,11 +306,13 @@ public sealed class LifeSessionTests
         var c = new Character(birth, new[] { 50, 50, 50, 50, 50, 50 }, 0);
         var catalog = LifeCatalog.Default;
         c.Items.Add("食人魔力量護手");
+        c.Equipped.Add("食人魔力量護手"); // 物-1：穿戴中才算
         Assert.Equal(70, c.EffectiveScore(Ability.Strength, catalog));
         Assert.Equal(70, c.Target("運動", catalog));
         c.Feats.Add("擒抱者");
         Assert.Equal(80, c.Target("運動", catalog));
         c.Items.Add("強健護符");
+        c.Equipped.Add("強健護符"); // 物-1：穿戴中才算
         Assert.Equal(10, c.GearBonus("健康上限", catalog));
         Assert.NotEmpty(catalog.Glossary[("道具", "治療藥水")].Consume);
         Assert.Contains("效果", catalog.Describe("專長", "警覺"), StringComparison.Ordinal);

@@ -59,6 +59,7 @@ public sealed partial class LifeSession
     private int _days;
     private LifeEvent? _current;
     private IReadOnlyList<LifeEventOption> _currentOptions = Array.Empty<LifeEventOption>();
+    private IReadOnlyList<string?> _currentUses = Array.Empty<string?>(); // 物-5：和 _currentOptions 同順序，這個選擇要用掉的消耗品
     private string? _focus;
     private bool _choosingFocus;
     private long _ruler;
@@ -174,7 +175,7 @@ public sealed partial class LifeSession
         }
         else if (_current is { } e)
         {
-            Resolve(e, _currentOptions[index], result);
+            Resolve(e, _currentOptions[index], result, _currentUses[index]);
             _current = null;
         }
         Proceed();
@@ -542,12 +543,25 @@ public sealed partial class LifeSession
         _lastSeenDay[e.Id] = _days;
         _current = e;
         _currentNews = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
-        _currentOptions = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
-        OnPresent?.Invoke(e, _currentOptions);
+        var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
+        OnPresent?.Invoke(e, available);
+        // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
+        var pairs = new List<(LifeEventOption Option, string? Use)>();
+        foreach (var o in available)
+        {
+            pairs.Add((o, null));
+            if (o.Check is { } check && !InfiniteFor(check))
+                foreach (var item in Character.Items.Distinct().Where(i => UseBonus(i, check) > 0).OrderBy(i => i, StringComparer.Ordinal))
+                    pairs.Add((o, item));
+        }
+        _currentOptions = pairs.Select(p => p.Option).ToArray();
+        _currentUses = pairs.Select(p => p.Use).ToArray();
         Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
-            _currentOptions.Select(o => o.Check is null
-                ? new LifeChoice(Format(o.Text), null, null)
-                : new LifeChoice(Format(o.Text), $"{CheckTerm(o.Check)} 難度 {o.Dc}", Rules.Chance(CheckTarget(e, o.Check), o.Dc))).ToArray());
+            pairs.Select(p => p.Option.Check is not { } c
+                ? new LifeChoice(Format(p.Option.Text), null, null)
+                : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
+                    $"{CheckTerm(c)} 難度 {p.Option.Dc}",
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) + (p.Use is null ? 0 : UseBonus(p.Use, c)), p.Option.Dc))).ToArray());
     }
 
     /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
@@ -560,15 +574,33 @@ public sealed partial class LifeSession
         return target + (int)Math.Round(Character.Talent[(int)ability] * (1 - Character.Growth(Age, AdultYears)));
     }
 
-    private void Resolve(LifeEvent e, LifeEventOption option, List<string> result)
+    /// <summary>物-5：這件消耗品對這個檢定的加成（技能或它的屬性；不是消耗品＝0）。</summary>
+    private int UseBonus(string item, string check)
+    {
+        if (!_catalog.Glossary.TryGetValue(("道具", item), out var g) || g.Slot != "消耗")
+            return 0;
+        var ability = Rules.Name(Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check)!.Value);
+        return g.Bonuses.GetValueOrDefault(check) + (check != ability ? g.Bonuses.GetValueOrDefault(ability) : 0);
+    }
+
+    /// <summary>物-4：這個檢定用的屬性因世界道具而無限。</summary>
+    private bool InfiniteFor(string check) => Character.Infinite(Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check)!.Value, _catalog);
+
+    private void Resolve(LifeEvent e, LifeEventOption option, List<string> result, string? use = null)
     {
         var success = true;
-        if (option.Check is { } check)
+        if (use is not null && Character.Items.Remove(use))
+            result.Add($"你用了{LifeText.Mark("道具", use)}。");
+        if (option.Check is { } check && InfiniteFor(check))
         {
-            var threshold = Rules.SuccessThreshold(CheckTarget(e, check), option.Dc);
+            result.Add($"{CheckTerm(check)}檢定：你的{Rules.Name(Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check)!.Value)}是無限的，一定成功。");
+        }
+        else if (option.Check is { } rolled)
+        {
+            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) + (use is null ? 0 : UseBonus(use, rolled)), option.Dc);
             var roll = Next(100) + 1;
             success = roll <= threshold;
-            result.Add($"{CheckTerm(check)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
+            result.Add($"{CheckTerm(rolled)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
         }
         OnResolve?.Invoke(e, option, success);
         var text = success ? option.SuccessText : option.FailureText;
@@ -625,6 +657,17 @@ public sealed partial class LifeSession
             case "道具":
                 c.Items.Add(effect.Target);
                 result.Add($"獲得{LifeText.Mark("道具", effect.Target)}。");
+                Wear(effect.Target, result);
+                if (_catalog.Glossary.TryGetValue(("道具", effect.Target), out var worldItem) && worldItem.World.Length > 0)
+                    c.Biography.Add($"{Age} 歲：得到世界道具「{effect.Target}」，{worldItem.World}從此無限。");
+                break;
+            case "解咒":
+                if (c.Items.Remove(effect.Target))
+                {
+                    c.Equipped.Remove(effect.Target);
+                    result.Add($"{LifeText.Mark("道具", effect.Target)}的詛咒解開了，它從你身上脫落。");
+                    Refill(effect.Target, result);
+                }
                 break;
             case "專長":
                 if (!c.Feats.Contains(effect.Target))
@@ -660,8 +703,18 @@ public sealed partial class LifeSession
                     result.Add($"{LifeText.Mark("部屬", effect.Target)}離開了你。");
                 break;
             case "失去道具":
+                // 物-3：穿在身上的詛咒裝備拿不掉。
+                if (c.Equipped.Contains(effect.Target) && IsCursed(effect.Target))
+                {
+                    result.Add($"{LifeText.Mark("道具", effect.Target)}緊緊附在你身上，拿不下來。");
+                    break;
+                }
                 if (c.Items.Remove(effect.Target))
+                {
                     result.Add($"失去了{LifeText.Mark("道具", effect.Target)}。");
+                    if (!c.Items.Contains(effect.Target) && c.Equipped.Remove(effect.Target))
+                        Refill(effect.Target, result);
+                }
                 break;
             case "標記":
                 c.Flags.Add(effect.Target);
@@ -772,7 +825,7 @@ public sealed partial class LifeSession
             "超凡" => c.GearMax("超凡", _catalog),
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
             // 參-10：能力條件，用含道具與專長加成的屬性值。
-            _ when Rules.ParseAbility(condition.Key) is { } ability => c.EffectiveScore(ability, _catalog),
+            _ when Rules.ParseAbility(condition.Key) is { } ability => c.Infinite(ability, _catalog) ? int.MaxValue : c.EffectiveScore(ability, _catalog),
             _ => null,
         };
         if (number is { } n)
@@ -917,6 +970,53 @@ public sealed partial class LifeSession
     // ── 規則細節 ──
 
     /// <summary>受傷；致命時若持有能回復健康的消耗品就自動用掉（參-3，例：治療藥水）。</summary>
+    // ── 物-1、物-3：穿戴 ──
+
+    private GlossaryEntry? ItemEntry(string item) => _catalog.Glossary.TryGetValue(("道具", item), out var g) ? g : null;
+
+    private bool IsCursed(string item) => ItemEntry(item)?.Cursed == true;
+
+    /// <summary>物-1：拿到裝備時，那一欄有空位或它比較好就換上；詛咒裝備一定穿上（除非那一欄全是詛咒）。</summary>
+    private void Wear(string item, List<string> result)
+    {
+        if (ItemEntry(item) is not { Wearable: true } g || Character.Equipped.Contains(item))
+            return;
+        var worn = Character.Equipped.Where(n => ItemEntry(n)?.Slot == g.Slot).ToList();
+        if (worn.Count < Gear.Capacity(g.Slot))
+        {
+            Character.Equipped.Add(item);
+            result.Add(g.Cursed ? $"你穿上了{LifeText.Mark("道具", item)}——它一碰到你，就再也脫不下來了。" : $"你穿戴上了{LifeText.Mark("道具", item)}。");
+            return;
+        }
+        var weakest = worn.Where(n => !IsCursed(n)).OrderBy(n => Gear.Score(ItemEntry(n)!)).ThenBy(n => n, StringComparer.Ordinal).FirstOrDefault();
+        if (weakest is null)
+        {
+            result.Add($"身上的詛咒裝備卸不下來，{LifeText.Mark("道具", item)}只能收進背包。");
+            return;
+        }
+        if (!g.Cursed && Gear.Score(g) <= Gear.Score(ItemEntry(weakest)!))
+            return;
+        Character.Equipped.Remove(weakest);
+        Character.Equipped.Add(item);
+        result.Add(g.Cursed
+            ? $"你換上了{LifeText.Mark("道具", item)}——它一碰到你，就再也脫不下來了。"
+            : $"你換上了{LifeText.Mark("道具", item)}，把{LifeText.Mark("道具", weakest)}收進背包。");
+    }
+
+    /// <summary>物-1：拿掉某件裝備後，從背包挑最好的（不挑詛咒裝備）補上那一欄。</summary>
+    private void Refill(string removed, List<string> result)
+    {
+        if (ItemEntry(removed) is not { Wearable: true } g)
+            return;
+        while (Character.Equipped.Count(n => ItemEntry(n)?.Slot == g.Slot) < Gear.Capacity(g.Slot)
+            && Character.Items.Distinct().Where(n => !Character.Equipped.Contains(n) && ItemEntry(n) is { Wearable: true, Cursed: false } e && e.Slot == g.Slot)
+                .OrderByDescending(n => Gear.Score(ItemEntry(n)!)).ThenBy(n => n, StringComparer.Ordinal).FirstOrDefault() is { } next)
+        {
+            Character.Equipped.Add(next);
+            result.Add($"你換上了{LifeText.Mark("道具", next)}。");
+        }
+    }
+
     private void Hurt(int amount, string cause, List<string>? result = null)
     {
         Character.Health = Math.Max(0, Character.Health - amount);
