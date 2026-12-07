@@ -89,6 +89,19 @@ public sealed class ItemsTests
     }
 
     [Fact]
+    public void ChanceConditionIsSometimesTrue()
+    {
+        // 參-12：機率=50 有時成立、有時不成立；寫錯就擋下。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var results = Enumerable.Range(0, 200).Select(_ => s.HoldsForTest("機率=50")).ToList();
+        Assert.Contains(true, results);
+        Assert.Contains(false, results);
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("機率=0", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("機率>=5", "測試"));
+    }
+
+    [Fact]
     public void BadItemColumnsAreRejected()
     {
         Assert.Throws<InvalidDataException>(() => LifeCatalog.LoadWithExtra(Array.Empty<(string, string)>(), Array.Empty<(string, string)>(),

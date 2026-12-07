@@ -37,6 +37,13 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 return new LifeCondition(key, op, text[(i + op.Length)..]);
             }
             var value = text[(i + op.Length)..];
+            // 參-12：機率=5＝排事件時只有 5% 的機會成立。
+            if (key == "機率")
+            {
+                if (op != "=" || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var percent) || percent is < 1 or > 99)
+                    throw new InvalidDataException($"{where}：條件「{text}」要寫成 機率=1～99。");
+                return new LifeCondition(key, op, value);
+            }
             if (NumberKeys.Contains(key) || Rules.ParseAbility(key) is not null)
             {
                 if (!int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
