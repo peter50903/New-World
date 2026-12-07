@@ -1,0 +1,23 @@
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 參-11：自動試玩。</summary>
+public sealed class PlaytestTests
+{
+    [Fact]
+    public void PlaytestRunsManyLivesWithoutCrashingAndIsReproducible()
+    {
+        var options = new PlaytestOptions { Lives = 24, Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20 };
+        var report = Playtest.Run(options);
+        Assert.Equal(24, report.Lives);
+        Assert.Empty(report.Crashes);
+        var md = report.ToMarkdown();
+        foreach (var section in new[] { "## 崩潰與卡住", "## 一生", "## 結局", "## 從沒出現的事件", "## 事件出現過、選項卻從沒出現", "## 記號" })
+            Assert.Contains(section, md, StringComparison.Ordinal);
+        Assert.True(report.NeverSeen.Count < LifeCatalog.Default.Events.Count); // 至少有事件出現過
+        Assert.Equal(md, Playtest.Run(options).ToMarkdown()); // 同樣的設定＝同樣的報告
+    }
+}

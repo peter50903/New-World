@@ -1,0 +1,273 @@
+using System.Globalization;
+using System.Text;
+using WorldSimulation.Core.World.Demo;
+
+namespace NewWorld.Rpg;
+
+/// <summary>參-11：自動試玩的設定。</summary>
+public sealed record PlaytestOptions
+{
+    /// <summary>模擬幾個人生。</summary>
+    public int Lives { get; init; } = 300;
+
+    public ulong Seed { get; init; } = 7;
+    public DemoMapSize MapSize { get; init; } = DemoMapSize.Small;
+    public int PrehistoryYears { get; init; } = 40;
+
+    /// <summary>一生最多幾個選擇（超過就當成卡住）。</summary>
+    public int MaxChoices { get; init; } = 5000;
+
+    /// <summary>【TEMP】凍結世界時，每段每個世界記號出現的機率（百分比）。</summary>
+    public int WorldFlagPercent { get; init; } = 4;
+}
+
+/// <summary>
+/// 參-11：自動試玩。世界只生成一次並凍結（世界事件改成隨機丟世界記號），模擬大量人生：
+/// 三種玩法輪流（隨便選、偏好善行、偏好惡行），種族在這個世界住得到的種族間輪流、出身隨機。
+/// 統計事件與選項有沒有出現、檢定成功率、死因、結局（身分、位階、專長、屬性、金幣）、記號，寫成報告。
+/// 同樣的設定＝同樣的報告。
+/// </summary>
+public static class Playtest
+{
+    public static PlaytestReport Run(PlaytestOptions options, LifeCatalog? catalog = null, Action<int>? progress = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        catalog ??= LifeCatalog.Default;
+        var start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
+        var world = NewLifeStarter.Start(start).World;
+        var places = NewLifeStarter.BirthPlaces(world);
+        var races = RaceProfile.Names.Where(r => places.Any(p => p.RaceOdds.GetValueOrDefault(r) > 0)).ToList();
+        var report = new PlaytestReport(options, catalog, races);
+        for (var i = 0; i < options.Lives; i++)
+        {
+            progress?.Invoke(i);
+            var policy = (Policy)(i % 3);
+            var random = new Random(unchecked((int)(options.Seed * 1_000_003UL) ^ (i * 7919)));
+            var life = start with { StartNumber = (ulong)i + 1, Race = races.Count == 0 ? null : races[i / 3 % races.Count] };
+            LifeSession session;
+            try
+            {
+                session = LifeSession.Start(NewLifeStarter.Born(world, life), life, catalog);
+            }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+            {
+                report.Crash(i, "出生", e);
+                continue;
+            }
+            session.FrozenWorld = true;
+            session.ExtraWorldFlags = () => LifeSession.WorldFlags.Where(_ => random.Next(100) < options.WorldFlagPercent).ToArray();
+            var presented = new HashSet<string>(StringComparer.Ordinal);
+            session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
+            session.OnResolve = report.Resolved;
+            try
+            {
+                while (!session.Ended && session.ChoicesMade < options.MaxChoices)
+                    session.Choose(Pick(session, policy, random));
+                report.Finished(session, policy);
+            }
+            catch (Exception e)
+            {
+                report.Crash(i, $"{session.Age} 歲、第 {session.ChoicesMade} 個選擇（{session.Prompt.Title}）", e);
+            }
+        }
+        return report;
+    }
+
+    internal enum Policy { Random, Good, Evil }
+
+    internal static string PolicyName(Policy p) => p switch { Policy.Good => "偏好善行", Policy.Evil => "偏好惡行", _ => "隨便選" };
+
+    /// <summary>六成照玩法挑最合的選項，四成隨便選（人生重心一律隨便選）。</summary>
+    private static int Pick(LifeSession session, Policy policy, Random random)
+    {
+        var count = session.Prompt.Choices.Count;
+        var opts = session.PresentedOptions;
+        if (policy == Policy.Random || opts.Count != count || random.Next(10) >= 6)
+            return random.Next(count);
+        var sign = policy == Policy.Good ? 1 : -1;
+        int Rate(LifeEventOption o)
+        {
+            var s = o.Success.Sum(e => e.Key switch { "善惡" => e.Amount, "暗中惡行" => -e.Amount, _ => 0 });
+            s += o.Conditions.Sum(c => c.Key == "善惡" ? (c.Op.StartsWith('>') ? 20 : -20) : 0);
+            return sign * s;
+        }
+        var best = opts.Select((o, i) => (Score: Rate(o), i)).OrderByDescending(x => x.Score).ThenBy(_ => random.Next()).First();
+        return best.i;
+    }
+}
+
+/// <summary>參-11：自動試玩的統計與報告。</summary>
+public sealed class PlaytestReport
+{
+    private readonly PlaytestOptions _options;
+    private readonly LifeCatalog _catalog;
+    private readonly IReadOnlyList<string> _races;
+    private readonly Dictionary<string, int> _eventLives = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string, int), int> _optionShown = new();
+    private readonly Dictionary<(string, int), (int Checks, int Successes)> _optionRolls = new();
+    private readonly Dictionary<string, int> _flags = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _deaths = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _ranks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _birth = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _feats = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, int> _tiers = new();
+    private readonly List<int> _humanAges = new();
+    private readonly List<int> _choices = new();
+    private readonly List<long> _gold = new();
+    private readonly List<int> _bestScore = new();
+    private readonly List<int> _featCounts = new();
+    private readonly List<string> _crashes = new();
+    private int _stuck;
+
+    internal PlaytestReport(PlaytestOptions options, LifeCatalog catalog, IReadOnlyList<string> races)
+    {
+        _options = options;
+        _catalog = catalog;
+        _races = races;
+    }
+
+    public int Lives { get; private set; }
+    public IReadOnlyList<string> Crashes => _crashes;
+
+    /// <summary>從來沒出現過的事件。</summary>
+    public IReadOnlyList<LifeEvent> NeverSeen => _catalog.Events.Where(e => !_eventLives.ContainsKey(e.Id)).ToList();
+
+    /// <summary>事件出現過、但這個選項從來沒出現過（條件也許永遠不會成立）。</summary>
+    public IReadOnlyList<(LifeEvent Event, LifeEventOption Option)> NeverOffered
+        => _catalog.Events.Where(e => _eventLives.ContainsKey(e.Id))
+            .SelectMany(e => e.Options.Where(o => !_optionShown.ContainsKey((e.Id, o.No))).Select(o => (e, o))).ToList();
+
+    internal void Presented(LifeEvent e, IReadOnlyList<LifeEventOption> options, HashSet<string> seenThisLife)
+    {
+        if (seenThisLife.Add(e.Id))
+            _eventLives[e.Id] = _eventLives.GetValueOrDefault(e.Id) + 1;
+        foreach (var o in options)
+            _optionShown[(e.Id, o.No)] = _optionShown.GetValueOrDefault((e.Id, o.No)) + 1;
+    }
+
+    internal void Resolved(LifeEvent e, LifeEventOption o, bool success)
+    {
+        if (o.Check is null)
+            return;
+        var (checks, successes) = _optionRolls.GetValueOrDefault((e.Id, o.No));
+        _optionRolls[(e.Id, o.No)] = (checks + 1, successes + (success ? 1 : 0));
+    }
+
+    internal void Finished(LifeSession s, Playtest.Policy policy)
+    {
+        Lives++;
+        var c = s.Character;
+        if (!s.Ended)
+            _stuck++;
+        Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : "（超過選擇上限，沒有結束）");
+        Add(_ranks, c.Rank);
+        Add(_birth, $"{c.Birth.Race}・{BirthStatuses.Name(c.Birth.Status)}");
+        foreach (var f in c.Flags)
+            Add(_flags, f);
+        foreach (var f in c.Feats.Distinct())
+            Add(_feats, f);
+        foreach (var it in c.Items.Distinct())
+            Add(_items, it);
+        _tiers[c.GearMax("超凡", _catalog)] = _tiers.GetValueOrDefault(c.GearMax("超凡", _catalog)) + 1;
+        _humanAges.Add(s.HumanAge);
+        _choices.Add(s.ChoicesMade);
+        _gold.Add(c.Gold);
+        _bestScore.Add(Enum.GetValues<Ability>().Max(a => c.EffectiveScore(a, _catalog)));
+        _featCounts.Add(c.Feats.Distinct().Count());
+        _ = policy;
+    }
+
+    internal void Crash(int life, string where, Exception e)
+    {
+        Lives++;
+        _crashes.Add($"第 {life + 1} 個人生，{where}：{e.GetType().Name}：{e.Message}");
+    }
+
+    private static void Add(Dictionary<string, int> d, string key) => d[key] = d.GetValueOrDefault(key) + 1;
+
+    private static double Median<T>(IReadOnlyList<T> xs) where T : IConvertible
+    {
+        if (xs.Count == 0)
+            return 0;
+        var sorted = xs.Select(x => x.ToDouble(CultureInfo.InvariantCulture)).Order().ToList();
+        return sorted.Count % 2 == 1 ? sorted[sorted.Count / 2] : (sorted[sorted.Count / 2 - 1] + sorted[sorted.Count / 2]) / 2;
+    }
+
+    private string Pct(int n) => Lives == 0 ? "0%" : (100.0 * n / Lives).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+
+    private static string Conds(IEnumerable<LifeCondition> cs)
+        => string.Join(";", cs.Select(c => c.Op.Length == 0 ? $"{c.Key}:{c.Value}" : $"{c.Key}{c.Op}{c.Value}")) is { Length: > 0 } t ? t : "（無）";
+
+    /// <summary>一行摘要（給命令列與 CI 註記）。</summary>
+    public string Summary
+        => $"{Lives} 個人生｜崩潰 {_crashes.Count}｜卡住 {_stuck}｜事件出現 {_eventLives.Count}/{_catalog.Events.Count}｜"
+           + $"從沒出現的選項 {NeverOffered.Count}｜選擇數中位 {Median(_choices):0}｜相當人類壽命中位 {Median(_humanAges):0} 歲";
+
+    public string ToMarkdown()
+    {
+        var sb = new StringBuilder();
+        void L(string line = "") => sb.Append(line).Append('\n');
+        L("# 自動試玩報告（參-11）");
+        L();
+        L($"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPercent}% 機率出現）。");
+        L($"住得到的種族：{string.Join("、", _races)}。玩法輪流：隨便選、偏好善行、偏好惡行。");
+        L();
+        L($"**{Summary}**");
+        L();
+        L("## 崩潰與卡住");
+        if (_crashes.Count == 0 && _stuck == 0)
+            L("沒有。");
+        foreach (var c in _crashes)
+            L($"- {c}");
+        if (_stuck > 0)
+            L($"- {_stuck} 個人生超過 {_options.MaxChoices} 個選擇還沒結束。");
+        L();
+        L("## 一生");
+        L($"- 選擇數：中位 {Median(_choices):0}、最少 {(_choices.Count == 0 ? 0 : _choices.Min())}、最多 {(_choices.Count == 0 ? 0 : _choices.Max())}");
+        L($"- 相當人類的壽命：中位 {Median(_humanAges):0} 歲；未滿 16 歲就死的 {Pct(_humanAges.Count(a => a < 16))}");
+        L("- 死因：" + string.Join("、", _deaths.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(12).Select(x => $"{x.Key} {Pct(x.Value)}")));
+        L("- 出生：" + string.Join("、", _birth.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
+        L();
+        L("## 結局");
+        L("- 死時的身分：" + string.Join("、", _ranks.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
+        L("- 位階：" + string.Join("、", _tiers.OrderBy(x => x.Key).Select(x => $"{Rules.TierName(x.Key)} {Pct(x.Value)}")));
+        L($"- 最高屬性（含加成）：中位 {Median(_bestScore):0}；達 90 的 {Pct(_bestScore.Count(x => x >= 90))}、破 100 的 {Pct(_bestScore.Count(x => x >= 100))}");
+        L($"- 專長數：中位 {Median(_featCounts):0}、最多 {(_featCounts.Count == 0 ? 0 : _featCounts.Max())}；遺產金幣：中位 {Median(_gold):0}、最多 {(_gold.Count == 0 ? 0 : _gold.Max())}");
+        L("- 最常拿到的專長：" + string.Join("、", _feats.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(15).Select(x => $"{x.Key} {Pct(x.Value)}")));
+        L("- 最常拿到的道具：" + string.Join("、", _items.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(15).Select(x => $"{x.Key} {Pct(x.Value)}")));
+        var neverFeats = _catalog.Glossary.Keys.Where(k => k.Category == "專長" && !_feats.ContainsKey(k.Name)).Select(k => k.Name).Order(StringComparer.Ordinal).ToList();
+        var neverItems = _catalog.Glossary.Keys.Where(k => k.Category == "道具" && !_items.ContainsKey(k.Name)).Select(k => k.Name).Order(StringComparer.Ordinal).ToList();
+        L($"- 沒人拿到的專長（{neverFeats.Count}）：{string.Join("、", neverFeats)}");
+        L($"- 沒人拿到的道具（{neverItems.Count}）：{string.Join("、", neverItems)}");
+        L();
+        var never = NeverSeen;
+        L($"## 從沒出現的事件（{never.Count}）");
+        foreach (var e in never.OrderBy(e => e.Id, StringComparer.Ordinal))
+            L($"- {e.Id}〈{e.Title}〉{e.Stage}{(e.Focus is null ? "" : "／" + e.Focus)}｜條件 {Conds(e.Conditions)}");
+        L();
+        var rare = _catalog.Events.Where(e => _eventLives.TryGetValue(e.Id, out var n) && n * 100 < Lives).OrderBy(e => e.Id, StringComparer.Ordinal).ToList();
+        L($"## 很少出現的事件（不到 1% 的人生，{rare.Count}）");
+        foreach (var e in rare)
+            L($"- {e.Id}〈{e.Title}〉{_eventLives[e.Id]} 次｜條件 {Conds(e.Conditions)}");
+        L();
+        var offered = NeverOffered;
+        L($"## 事件出現過、選項卻從沒出現（{offered.Count}）");
+        foreach (var (e, o) in offered)
+            L($"- {e.Id}#{o.No}〈{e.Title}〉「{LifeText.Plain(o.Text)}」｜條件 {Conds(o.Conditions)}");
+        L();
+        var skewed = _optionRolls.Where(x => x.Value.Checks >= 20 && (x.Value.Successes * 100 >= x.Value.Checks * 95 || x.Value.Successes * 100 <= x.Value.Checks * 5))
+            .OrderBy(x => x.Key.Item1, StringComparer.Ordinal).ThenBy(x => x.Key.Item2).ToList();
+        L($"## 檢定太簡單或太難（擲過 20 次以上、成功率 ≥95% 或 ≤5%，{skewed.Count}）");
+        foreach (var ((id, no), (checks, ok)) in skewed)
+        {
+            var e = _catalog.Events.First(x => x.Id == id);
+            var o = e.Options.First(x => x.No == no);
+            L($"- {id}#{no}〈{e.Title}〉{o.Check} 難度 {o.Dc}：{ok}/{checks}（{100.0 * ok / checks:0}%）");
+        }
+        L();
+        L("## 記號（拿到的人生比例）");
+        L(string.Join("、", _flags.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
+        return sb.ToString();
+    }
+}

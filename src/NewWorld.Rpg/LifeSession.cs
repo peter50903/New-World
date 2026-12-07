@@ -245,7 +245,7 @@ public sealed partial class LifeSession
             // 時-10：背景已先推進的天數不再推進世界，只推進角色。
             if (_worldAheadDays > 0)
                 _worldAheadDays--;
-            else
+            else if (!FrozenWorld)
                 World.AdvanceOneDay();
             _days++;
             // 判-7、時-12：每滿一年依年齡重算屬性（成長、衰老）與健康上限。
@@ -262,6 +262,13 @@ public sealed partial class LifeSession
     /// <summary>時-7：世界事件找上玩家（統治者更替、家鄉成廢墟）。</summary>
     private void UpdateWorldFlags()
     {
+        // 參-11：自動試玩凍結世界時，改由試玩器隨機丟世界記號，讓世界事件也跑得到。
+        if (FrozenWorld)
+        {
+            foreach (var flag in ExtraWorldFlags?.Invoke() ?? Array.Empty<string>())
+                _worldFlags.Add(flag);
+            return;
+        }
         var ruler = RulerId();
         if (_ruler != 0 && ruler != 0 && ruler != _ruler)
             _worldFlags.Add("統治者更替");
@@ -437,6 +444,20 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】時-15：每段最多幾個世界事件。</summary>
     public const int TempWorldEventsPerPeriod = 2;
 
+    // ── 參-11：自動試玩用的掛勾（只給同一個組件裡的試玩器用）──
+
+    /// <summary>世界不推進（自動試玩：一生只花毫秒；世界事件改用 <see cref="ExtraWorldFlags"/>）。</summary>
+    internal bool FrozenWorld { get; set; }
+
+    internal Func<IEnumerable<string>>? ExtraWorldFlags { get; set; }
+
+    internal Action<LifeEvent, IReadOnlyList<LifeEventOption>>? OnPresent { get; set; }
+
+    internal Action<LifeEvent, LifeEventOption, bool>? OnResolve { get; set; }
+
+    /// <summary>目前畫面上的事件選項（和 <see cref="Prompt"/> 的選擇同順序）；選人生重心時是空的。</summary>
+    internal IReadOnlyList<LifeEventOption> PresentedOptions => _current is null ? Array.Empty<LifeEventOption>() : _currentOptions;
+
     private void Present(LifeEvent e)
     {
         Character.SeenEvents.Add(e.Id);
@@ -444,6 +465,7 @@ public sealed partial class LifeSession
         _current = e;
         _currentNews = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
         _currentOptions = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
+        OnPresent?.Invoke(e, _currentOptions);
         Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
             _currentOptions.Select(o => o.Check is null
                 ? new LifeChoice(Format(o.Text), null, null)
@@ -470,6 +492,7 @@ public sealed partial class LifeSession
             success = roll <= threshold;
             result.Add($"{CheckTerm(check)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
         }
+        OnResolve?.Invoke(e, option, success);
         var text = success ? option.SuccessText : option.FailureText;
         if (text.Length > 0)
             result.Add(Format(text));
