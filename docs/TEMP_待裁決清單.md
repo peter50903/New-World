@@ -675,7 +675,7 @@
 | `src/NewWorld.Rpg/Birth.cs` | 2 | New-World 生-4：全隨機開局的出身權重；預設前史 150 年（世-4） |
 | `src/NewWorld.Rpg/NewLifeStarter.cs` | 5 | New-World 生-5：當父母的年齡（父 18～55、母 18～45，其他種族照 族-4 換算）；一般人父母的年齡（父 18～40、母 18～37）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
 | `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
-| `src/NewWorld.Rpg/Playtest.cs` | 1 | New-World 參-11：自動試玩凍結世界時，每段每個世界記號 4% 機率出現 |
+| `src/NewWorld.Rpg/Playtest.cs` | 1 | New-World 參-11：自動試玩凍結世界時，每段每個世界記號 40‰、罕見大事 3‰ 機率出現 |
 | `src/NewWorld.Rpg/Treatment.cs` | 2 | New-World 族-11：被排斥的外族每半年開銷 +2 金幣；受封騎士以上要善名 5 |
 | `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |
 | `src/NewWorld.Rpg/WorldLibrary.cs` | 1 | New-World 世-8：世界庫 30 個世界、大地圖、前史 150 年 |

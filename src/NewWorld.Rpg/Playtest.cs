@@ -19,8 +19,16 @@ public sealed record PlaytestOptions
     /// <summary>一生最多幾個選擇（超過就當成卡住）。</summary>
     public int MaxChoices { get; init; } = 5000;
 
-    /// <summary>【TEMP】凍結世界時，每段每個世界記號出現的機率（百分比）。</summary>
-    public int WorldFlagPercent { get; init; } = 4;
+    /// <summary>【TEMP】凍結世界時，每段每個世界記號出現的機率（千分比）；罕見的大事（魔王崛起、帝國建立…）另用 <see cref="RareWorldFlagPermille"/>。</summary>
+    public int WorldFlagPermille { get; init; } = 40;
+
+    public int RareWorldFlagPermille { get; init; } = 3;
+
+    /// <summary>罕見的世界大事：一生多半遇不到一次。</summary>
+    public static readonly IReadOnlySet<string> RareWorldFlags = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "魔王崛起", "帝國建立", "篡位", "內戰", "家鄉被征服", "家鄉成遺跡",
+    };
 }
 
 /// <summary>
@@ -63,7 +71,8 @@ public static class Playtest
                 continue;
             }
             session.FrozenWorld = true;
-            session.ExtraWorldFlags = () => LifeSession.WorldFlags.Where(_ => random.Next(100) < options.WorldFlagPercent).ToArray();
+            session.ExtraWorldFlags = () => LifeSession.WorldFlags
+                .Where(f => random.Next(1000) < (PlaytestOptions.RareWorldFlags.Contains(f) ? options.RareWorldFlagPermille : options.WorldFlagPermille)).ToArray();
             var presented = new HashSet<string>(StringComparer.Ordinal);
             session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
             session.OnResolve = report.Resolved;
@@ -228,7 +237,7 @@ public sealed class PlaytestReport
         void L(string line = "") => sb.Append(line).Append('\n');
         L("# 自動試玩報告（參-11）");
         L();
-        L($"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPercent}% 機率出現）。");
+        L($"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰）。");
         L($"六族輪流（這個世界住得到的：{string.Join("、", _races)}；其他種族照常出生後改寫種族）。玩法輪流：隨便選、偏好善行、偏好惡行。");
         L();
         L($"**{Summary}**");
