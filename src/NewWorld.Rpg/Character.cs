@@ -69,6 +69,9 @@ public sealed class Character
     /// <summary>態-16：部屬（收來的奴隸、追隨者），加成和道具一樣常駐。</summary>
     public List<string> Followers { get; } = new();
 
+    /// <summary>職-5：稱號（走完職業路線得到，有好有壞；加成常駐）。</summary>
+    public List<string> Titles { get; } = new();
+
     /// <summary>參-1：專長（常駐加成）。</summary>
     public List<string> Feats { get; } = new();
 
@@ -111,7 +114,7 @@ public sealed class Character
             return 0;
         int Max(string category, IEnumerable<string> names)
             => names.Select(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Max();
-        return Math.Max(Math.Max(Max("道具", Items), Max("專長", Feats)), Max("部屬", Followers));
+        return new[] { Max("道具", Items), Max("專長", Feats), Max("部屬", Followers), Max("稱號", Titles) }.Max();
     }
 
     /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
@@ -121,7 +124,7 @@ public sealed class Character
             return 0;
         int Sum(string category, IEnumerable<string> names)
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
-        return Sum("道具", Items) + Sum("專長", Feats) + Sum("部屬", Followers);
+        return Sum("道具", Items) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles);
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>
