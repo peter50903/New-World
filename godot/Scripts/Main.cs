@@ -68,6 +68,14 @@ public partial class Main : Control
         _root.AddChild(new Label { Text = "New-World｜冒險人生", ThemeTypeVariation = "HeaderLarge" });
         _root.AddChild(new Label { Text = "在一個有數百年歷史的世界裡出生，一路活到死亡。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
 
+        // 介-10：有存檔就能繼續上一次的人生。
+        if (LifeSave.Exists(SaveFolder))
+        {
+            var resume = new Button { Text = "繼續上一次的人生", CustomMinimumSize = new Vector2(0, 48) };
+            resume.Pressed += () => _ = ResumeLife();
+            _root.AddChild(resume);
+        }
+
         _root.AddChild(new Label { Text = "── 世界 ──" });
         var world = new OptionButton();
         foreach (var w in WorldChoices)
@@ -130,6 +138,35 @@ public partial class Main : Control
         ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "worlds"))
         : Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? ".", "worlds");
 
+    /// <summary>介-10：人生存檔的資料夾。</summary>
+    private static string SaveFolder => ProjectSettings.GlobalizePath("user://life");
+
+    private async Task ResumeLife()
+    {
+        Clear();
+        _waitLabel = new Label();
+        _root.AddChild(_waitLabel);
+        _waited = 0;
+        _waitingText = "正在讀取存檔";
+        try
+        {
+            var session = await Task.Run(() => LifeSave.Load(SaveFolder));
+            _waitingText = null;
+            _waitLabel = null;
+            Begin(session, resumed: true);
+        }
+        catch (Exception e)
+        {
+            _waitingText = null;
+            _waitLabel = null;
+            Clear();
+            _root.AddChild(new Label { Text = $"無法讀取存檔：{e.Message}", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+            var back = new Button { Text = "回到開局" };
+            back.Pressed += ShowStart;
+            _root.AddChild(back);
+        }
+    }
+
     private async Task StartLife(int worldChoice, NewLifeOptions options)
     {
         Clear();
@@ -160,7 +197,7 @@ public partial class Main : Control
             });
             _waitingText = null;
             _waitLabel = null;
-            Begin(life, options);
+            Begin(LifeSession.Start(life, options));
         }
         catch (Exception e)
         {
@@ -176,10 +213,10 @@ public partial class Main : Control
 
     // ── 遊玩 ──
 
-    private void Begin(NewLife life, NewLifeOptions options)
+    private void Begin(LifeSession session, bool resumed = false)
     {
         Clear();
-        _session = LifeSession.Start(life, options);
+        _session = session;
         // 介-4、介-9：左邊故事與選項，右邊常駐角色欄（能力值、熟練技能、道具）。
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 16);
@@ -204,6 +241,12 @@ public partial class Main : Control
         columns.AddChild(panel);
         _sheet = new RichTextLabel { BbcodeEnabled = true, SizeFlagsVertical = SizeFlags.ExpandFill, FitContent = false };
         panel.AddChild(_sheet);
+        if (resumed)
+        {
+            _log.AppendText("（讀取存檔，接著上次的人生。）\n\n── 生平 ──\n");
+            foreach (var line in session.Character.Biography)
+                _log.AppendText(Rich(line) + "\n");
+        }
         ShowPrompt();
     }
 
@@ -226,6 +269,7 @@ public partial class Main : Control
             child.QueueFree();
         if (prompt.Choices.Count == 0)
         {
+            LifeSave.Delete(SaveFolder); // 介-10：這一生結束了，存檔也跟著刪掉
             var again = new Button { Text = "再活一次", CustomMinimumSize = new Vector2(0, 44) };
             again.Pressed += ShowStart;
             _choices.AddChild(again);
@@ -246,9 +290,27 @@ public partial class Main : Control
             button.Pressed += () => _ = Choose(index);
             _choices.AddChild(button);
         }
-        // 時-10：玩家閱讀與選擇時，背景先推進下一段世界。
-        if (session.CanPrepareWorld)
-            _prepare = Task.Run(session.PrepareWorld);
+        // 介-10：輪到選人生重心時自動存檔；時-10：存完再在背景先推進下一段世界（兩件事都不能和選擇同時進行）。
+        var save = session.CanSave;
+        if (save || session.CanPrepareWorld)
+        {
+            _prepare = Task.Run(() =>
+            {
+                if (save)
+                {
+                    try
+                    {
+                        LifeSave.Save(session, SaveFolder);
+                    }
+                    catch (Exception e)
+                    {
+                        GD.PrintErr($"自動存檔失敗：{e.Message}");
+                    }
+                }
+                if (session.CanPrepareWorld)
+                    session.PrepareWorld();
+            });
+        }
     }
 
     private async Task Choose(int index)

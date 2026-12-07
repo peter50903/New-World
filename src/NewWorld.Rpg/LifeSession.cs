@@ -15,7 +15,7 @@ public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IRead
 /// 第 03 步：一段人生（企劃書 時-、態-、判-）。童年依階段帶過；16 歲成年後每半年選人生重心，世界跟著推進，再觸發事件。
 /// 同一個世界存檔＋同樣的開局設定＋同樣的選擇＝同樣的人生（總綱法則 8）。
 /// </summary>
-public sealed class LifeSession
+public sealed partial class LifeSession
 {
     public const string RngNamespace = "NEWWORLD-LIFE-v1";
 
@@ -55,12 +55,16 @@ public sealed class LifeSession
     private int _worldAheadDays;
     private readonly int _birthWorldDay;
     private int _agedHumanYears;
+    private readonly ulong _seed;
+    private readonly ulong _startNumber;
 
     private LifeSession(NewLife life, NewLifeOptions options, LifeCatalog catalog)
     {
         World = life.World;
         _birthWorldDay = checked(life.World.CommittedWeeks * 7);
         _catalog = catalog;
+        _seed = options.Seed;
+        _startNumber = options.StartNumber;
         Race = RaceProfile.Of(life.Player.Race);
         AdultYears = Race.Years(AdultAge, roundUp: true); // 向上取整：成年時相當的人類年齡一定滿 16
         // 族-4：童年事件的年齡照種族換算（換算後同一年的只留一個）。

@@ -1,0 +1,239 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using WorldSimulation.Core.Entity;
+using WorldSimulation.Core.Rng;
+using WorldSimulation.Core.World;
+
+namespace NewWorld.Rpg;
+
+/// <summary>介-10：人生存檔裡角色的部分（世界另存一個檔）。</summary>
+public sealed record LifeSaveData
+{
+    public int Version { get; init; } = LifeSave.Version;
+
+    /// <summary>世界存檔（world.json.gz 解壓後的文字）的 SHA-256：相同就略過世界的重複驗證（同 世-13）。</summary>
+    public string WorldSha256 { get; init; } = "";
+
+    public ulong Seed { get; init; }
+    public ulong StartNumber { get; init; }
+    public PlayerCharacter Birth { get; init; } = null!;
+
+    // 角色
+    public int[] Talent { get; init; } = Array.Empty<int>();
+    public int[] Trained { get; init; } = Array.Empty<int>();
+    public int[] Aging { get; init; } = Array.Empty<int>();
+    public string[] Proficiencies { get; init; } = Array.Empty<string>();
+    public string[] Expertise { get; init; } = Array.Empty<string>();
+    public string[] Flags { get; init; } = Array.Empty<string>();
+    public string[] SeenEvents { get; init; } = Array.Empty<string>();
+    public string[] Items { get; init; } = Array.Empty<string>();
+    public string[] Followers { get; init; } = Array.Empty<string>();
+    public string[] Feats { get; init; } = Array.Empty<string>();
+    public Dictionary<string, int> Counters { get; init; } = new();
+    public string Rank { get; init; } = "";
+    public int Health { get; init; }
+    public int MaxHealth { get; init; }
+    public long Gold { get; init; }
+    public int Morality { get; init; }
+    public int GoodFame { get; init; }
+    public int BadFame { get; init; }
+    public string[] Biography { get; init; } = Array.Empty<string>();
+
+    // 人生時鐘
+    public int Days { get; init; }
+    public ulong Draws { get; init; }
+    public Dictionary<string, int> LastSeenDay { get; init; } = new();
+    public string[] WorldFlags { get; init; } = Array.Empty<string>();
+    public int LastNewsWeek { get; init; }
+    public long Ruler { get; init; }
+    public int BirthWorldDay { get; init; }
+    public int WorldAheadDays { get; init; }
+    public int AgedHumanYears { get; init; }
+    public int ChoicesMade { get; init; }
+}
+
+/// <summary>
+/// 介-10：人生存檔。只在輪到選人生重心時存（事件進行中不存）；存的是世界的現狀與角色的狀態，
+/// 讀回後接著玩，結果和沒有中斷一樣（總綱法則 8）。檔案：life.json（角色）＋world.json.gz（世界）。
+/// </summary>
+public static class LifeSave
+{
+    public const int Version = 1;
+    public const string LifeFileName = "life.json";
+    public const string WorldFileName = "world.json.gz";
+
+    internal static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    /// <summary>存成兩段文字：角色（JSON）與世界（歷史引擎的存檔 JSON）。</summary>
+    public static (string Life, string World) Export(LifeSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var world = session.World.ExportTempSave();
+        var data = session.ToSaveData() with { WorldSha256 = Sha256(world) };
+        return (JsonSerializer.Serialize(data, Json), world);
+    }
+
+    public static LifeSession Import(string life, string world, LifeCatalog? catalog = null)
+    {
+        ArgumentNullException.ThrowIfNull(life);
+        ArgumentNullException.ThrowIfNull(world);
+        var data = JsonSerializer.Deserialize<LifeSaveData>(life, Json) ?? throw new InvalidDataException("人生存檔是空的。");
+        if (data.Version != Version)
+            throw new InvalidDataException($"人生存檔的版本不符（存檔第 {data.Version} 版，目前第 {Version} 版）。");
+        if (data.Birth is null || data.Talent.Length != 6 || data.Trained.Length != 6 || data.Aging.Length != 6)
+            throw new InvalidDataException("人生存檔不完整。");
+        var loaded = data.WorldSha256.Length > 0 && string.Equals(Sha256(world), data.WorldSha256, StringComparison.Ordinal)
+            ? DemoObserverWorld.ImportPreverifiedTempSave(world)
+            : DemoObserverWorld.ImportTempSave(world);
+        return LifeSession.Restore(data, loaded, catalog ?? LifeCatalog.Default);
+    }
+
+    /// <summary>存到資料夾（覆蓋）。先寫暫存檔再換名，存到一半中斷也不會弄壞舊存檔。</summary>
+    public static void Save(LifeSession session, string folder)
+    {
+        var (life, world) = Export(session);
+        Directory.CreateDirectory(folder);
+        var worldTemp = Path.Combine(folder, WorldFileName + ".tmp");
+        using (var file = File.Create(worldTemp))
+        using (var gzip = new GZipStream(file, CompressionLevel.Fastest))
+        {
+            var bytes = Encoding.UTF8.GetBytes(world);
+            gzip.Write(bytes, 0, bytes.Length);
+        }
+        var lifeTemp = Path.Combine(folder, LifeFileName + ".tmp");
+        File.WriteAllText(lifeTemp, life, Encoding.UTF8);
+        File.Move(worldTemp, Path.Combine(folder, WorldFileName), overwrite: true);
+        File.Move(lifeTemp, Path.Combine(folder, LifeFileName), overwrite: true);
+    }
+
+    public static bool Exists(string folder)
+        => File.Exists(Path.Combine(folder, LifeFileName)) && File.Exists(Path.Combine(folder, WorldFileName));
+
+    public static LifeSession Load(string folder, LifeCatalog? catalog = null)
+    {
+        using var file = File.OpenRead(Path.Combine(folder, WorldFileName));
+        using var gzip = new GZipStream(file, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        return Import(File.ReadAllText(Path.Combine(folder, LifeFileName), Encoding.UTF8), reader.ReadToEnd(), catalog);
+    }
+
+    /// <summary>這一生結束時刪掉存檔（不能繼續已經死去的人生）。</summary>
+    public static void Delete(string folder)
+    {
+        foreach (var name in new[] { LifeFileName, WorldFileName })
+        {
+            var path = Path.Combine(folder, name);
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    private static string Sha256(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+}
+
+public sealed partial class LifeSession
+{
+    /// <summary>介-10：現在可以存檔嗎（輪到選人生重心、沒有進行中的事件）。</summary>
+    public bool CanSave => !Ended && _choosingFocus && _current is null && _pending.Count == 0 && _childhood.Count == 0;
+
+    internal LifeSaveData ToSaveData()
+    {
+        if (!CanSave)
+            throw new InvalidOperationException("只能在選人生重心時存檔。");
+        var c = Character;
+        return new LifeSaveData
+        {
+            Seed = _seed,
+            StartNumber = _startNumber,
+            Birth = c.Birth,
+            Talent = (int[])c.Talent.Clone(),
+            Trained = (int[])c.Trained.Clone(),
+            Aging = (int[])c.Aging.Clone(),
+            Proficiencies = c.Proficiencies.Order(StringComparer.Ordinal).ToArray(),
+            Expertise = c.Expertise.Order(StringComparer.Ordinal).ToArray(),
+            Flags = c.Flags.Order(StringComparer.Ordinal).ToArray(),
+            SeenEvents = c.SeenEvents.Order(StringComparer.Ordinal).ToArray(),
+            Items = c.Items.ToArray(),
+            Followers = c.Followers.ToArray(),
+            Feats = c.Feats.ToArray(),
+            Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
+            Rank = c.Rank,
+            Health = c.Health,
+            MaxHealth = c.MaxHealth,
+            Gold = c.Gold,
+            Morality = c.Morality,
+            GoodFame = c.GoodFame,
+            BadFame = c.BadFame,
+            Biography = c.Biography.ToArray(),
+            Days = _days,
+            Draws = _draws,
+            LastSeenDay = new Dictionary<string, int>(_lastSeenDay, StringComparer.Ordinal),
+            WorldFlags = _worldFlags.Order(StringComparer.Ordinal).ToArray(),
+            LastNewsWeek = _lastNewsWeek,
+            Ruler = _ruler,
+            BirthWorldDay = _birthWorldDay,
+            WorldAheadDays = _worldAheadDays,
+            AgedHumanYears = _agedHumanYears,
+            ChoicesMade = ChoicesMade,
+        };
+    }
+
+    internal static LifeSession Restore(LifeSaveData data, DemoObserverWorld world, LifeCatalog catalog) => new(data, world, catalog);
+
+    private LifeSession(LifeSaveData data, DemoObserverWorld world, LifeCatalog catalog)
+    {
+        World = world;
+        _catalog = catalog;
+        _seed = data.Seed;
+        _startNumber = data.StartNumber;
+        _birthWorldDay = data.BirthWorldDay;
+        Race = RaceProfile.Of(data.Birth.Race);
+        AdultYears = Race.Years(AdultAge, roundUp: true);
+        _childhood = new Queue<(int Age, string Stage)>();
+        _random = EntityLocalRandom.Create(RngRegistry.Create(data.Seed), EntityId.From(checked((ulong)Math.Max(1, data.Birth.SettlementId))),
+            RngStreams.Character, $"{RngNamespace}#{data.StartNumber}");
+        Character = new Character(data.Birth, (int[])data.Talent.Clone(), data.Gold)
+        {
+            Rank = data.Rank,
+            Health = data.Health,
+            MaxHealth = data.MaxHealth,
+            Morality = data.Morality,
+            GoodFame = data.GoodFame,
+            BadFame = data.BadFame,
+        };
+        var c = Character;
+        data.Trained.CopyTo(c.Trained, 0);
+        data.Aging.CopyTo(c.Aging, 0);
+        c.Proficiencies.UnionWith(data.Proficiencies);
+        c.Expertise.UnionWith(data.Expertise);
+        c.Flags.UnionWith(data.Flags);
+        c.SeenEvents.UnionWith(data.SeenEvents);
+        c.Items.AddRange(data.Items);
+        c.Followers.AddRange(data.Followers);
+        c.Feats.AddRange(data.Feats);
+        foreach (var (k, v) in data.Counters)
+            c.Counters[k] = v;
+        c.Biography.AddRange(data.Biography);
+        _days = data.Days;
+        _draws = data.Draws;
+        foreach (var (k, v) in data.LastSeenDay)
+            _lastSeenDay[k] = v;
+        _worldFlags.UnionWith(data.WorldFlags);
+        _lastNewsWeek = data.LastNewsWeek;
+        _ruler = data.Ruler;
+        _worldAheadDays = data.WorldAheadDays;
+        _agedHumanYears = data.AgedHumanYears;
+        ChoicesMade = data.ChoicesMade;
+        c.Recompute(Age, AdultYears, _catalog);
+        _choosingFocus = true;
+        Prompt = FocusPrompt();
+    }
+}
