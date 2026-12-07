@@ -83,7 +83,7 @@ public sealed class ItemsTests
         Assert.Equal(new LifeEffect("遷居", "矮人", 0), LifeEffect.Parse("遷居:矮人", "測試"));
         Assert.Equal(new LifeEffect("昇神", "", 0), LifeEffect.Parse("昇神", "測試"));
         Assert.Null(Places.Destination(s.World, s.Here, s.Here, "人類", here, _ => 0));
-        foreach (var race in Races.Names.Where(r => r != here))
+        foreach (var race in RaceProfile.Names.Where(r => r != here))
             if (Places.Destination(s.World, s.Here, s.Here, "人類", race, _ => 0) is { } to)
                 Assert.Equal(race, DemoRaces.Name(s.World.RaceOf(to)));
     }

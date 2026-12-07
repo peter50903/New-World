@@ -10,7 +10,7 @@ public sealed record WantedRecord(int Realm, long Ruler);
 public static class Places
 {
     /// <summary>態-18：遷居的目的地。</summary>
-    public static readonly IReadOnlyList<string> Destinations = new[] { "鄰近", "城市", "他國", "同族", "家鄉", "遠方" }.Concat(Races.Names).ToArray();
+    public static readonly IReadOnlyList<string> Destinations = new[] { "鄰近", "城市", "他國", "同族", "家鄉", "遠方" }.Concat(RaceProfile.Names).ToArray();
 
     /// <summary>【TEMP】態-18：「鄰近」在幾格內、「遠方」至少幾格外。</summary>
     public const int TempNearCells = 6;
@@ -61,7 +61,7 @@ public static class Places
             "家鄉" => birthplace != here && Living(world, birthplace) ? birthplace : null,
             "遠方" => candidates.Where(s => Distance(s) >= TempFarCells).OrderBy(s => s.Id).ToList() is { Count: > 0 } far ? far[next(far.Count)].Id : null,
             // 物-4：遷居:矮人＝最近的矮人聚落；已經在矮人的地方就不搬。
-            _ when Races.Names.Contains(destination) => DemoRaces.Name(world.RaceOf(here)) == destination ? null
+            _ when RaceProfile.Names.Contains(destination) => DemoRaces.Name(world.RaceOf(here)) == destination ? null
                 : Nearest(candidates.Where(s => DemoRaces.Name(world.RaceOf(s.Id)) == destination)),
             _ => throw new ArgumentException($"沒有遷居目的地「{destination}」。", nameof(destination)),
         };
