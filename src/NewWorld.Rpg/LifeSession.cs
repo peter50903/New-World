@@ -73,6 +73,9 @@ public sealed class LifeSession
         {
             Rank = SocialRank.AtBirth(life.Player),
         };
+        // 族-14：出生時擲的隱藏計數（龍人的龍血濃度）。
+        if (Race.BirthCounter is { } bc)
+            Character.Counters[bc.Name] = Next(bc.Sides) + 1;
         // 族-8：出生就有種族特長。
         if (Race.Feat.Length > 0)
             Character.Feats.Add(Race.Feat);

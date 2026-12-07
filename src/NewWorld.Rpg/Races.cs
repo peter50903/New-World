@@ -10,6 +10,9 @@ namespace NewWorld.Rpg;
 /// </summary>
 public sealed record RaceProfile(string Id, string Name, int AdultAge, int Lifespan, IReadOnlyDictionary<string, int> Bonuses, string Feat)
 {
+    /// <summary>族-14：出生時擲的隱藏計數（例：龍人的龍血濃度「龍血=d100」→ 1～100）；null＝沒有。</summary>
+    public (string Name, int Sides)? BirthCounter { get; init; }
+
     /// <summary>族-4 的人類基準（02_種族 RACE_HUMAN）。</summary>
     public static int HumanAdult => Human.AdultAge;
     public static int HumanLifespan => Human.Lifespan;
@@ -73,7 +76,15 @@ public sealed record RaceProfile(string Id, string Name, int AdultAge, int Lifes
                     throw new InvalidDataException($"races.csv {name}：加值「{part}」要寫成「屬性±數字」。");
                 bonuses[m.Groups[1].Value] = int.Parse(m.Groups[2].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
             }
-            result[id] = new RaceProfile(id, name, rules.AdultAgeYears, rules.TypicalLifespanYears, bonuses, row["特長"]);
+            (string, int)? counter = null;
+            if (row.GetValueOrDefault("出生計數", "") is { Length: > 0 } bc)
+            {
+                var m = Regex.Match(bc, @"^(.+)=d(\d+)$");
+                if (!m.Success)
+                    throw new InvalidDataException($"races.csv {name}：出生計數「{bc}」要寫成「名稱=d面數」。");
+                counter = (m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+            }
+            result[id] = new RaceProfile(id, name, rules.AdultAgeYears, rules.TypicalLifespanYears, bonuses, row["特長"]) { BirthCounter = counter };
         }
         return result;
     }

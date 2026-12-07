@@ -97,6 +97,8 @@ public sealed class LifeSessionTests
         Assert.Equal((2, "一年"), (RaceProfile.Of("矮人").HalfYearsPerPeriod, RaceProfile.Of("矮人").PeriodName));
         Assert.Equal((3, "一年半"), (RaceProfile.Of("魔族").HalfYearsPerPeriod, RaceProfile.Of("魔族").PeriodName));
         Assert.Equal(1, RaceProfile.Of("獸人").HalfYearsPerPeriod);
+        Assert.Equal(("龍血", 100), RaceProfile.Of("龍人").BirthCounter);
+        Assert.Null(RaceProfile.Human.BirthCounter);
         // 族-7、族-8：每族都有特長，而且特長在詞彙表裡；加值總和照壽命排。
         Assert.All(RaceProfile.All, r => Assert.True(LifeCatalog.Default.Glossary.ContainsKey(("專長", r.Feat)), r.Name));
         Assert.Equal(0, RaceProfile.Human.Bonuses.Values.Sum());
@@ -116,6 +118,9 @@ public sealed class LifeSessionTests
             Assert.Equal(home.Race == race.Name, session.Treated == "同族");
             Assert.Contains(session.Treated, Treatment.Levels);
             Assert.Contains(race.Feat, session.Character.Feats);
+            // 族-14：龍人出生就有隱藏的龍血濃度。
+            if (race.BirthCounter is { } bc)
+                Assert.InRange(session.Character.Counters[bc.Name], 1, bc.Sides);
             var n = 0;
             while (session.Prompt.Title != "人生重心" && !session.Ended && n++ < 200)
                 session.Choose(0);
