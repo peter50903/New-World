@@ -97,6 +97,8 @@ public sealed class LifeSessionTests
         Assert.Equal((2, "一年"), (RaceProfile.Of("矮人").HalfYearsPerPeriod, RaceProfile.Of("矮人").PeriodName));
         Assert.Equal((3, "一年半"), (RaceProfile.Of("魔族").HalfYearsPerPeriod, RaceProfile.Of("魔族").PeriodName));
         Assert.Equal(1, RaceProfile.Of("獸人").HalfYearsPerPeriod);
+        Assert.Equal(("龍血", 100), RaceProfile.Of("龍人").BirthCounter);
+        Assert.Null(RaceProfile.Human.BirthCounter);
         // 族-7、族-8：每族都有特長，而且特長在詞彙表裡；加值總和照壽命排。
         Assert.All(RaceProfile.All, r => Assert.True(LifeCatalog.Default.Glossary.ContainsKey(("專長", r.Feat)), r.Name));
         Assert.Equal(0, RaceProfile.Human.Bonuses.Values.Sum());
@@ -111,7 +113,14 @@ public sealed class LifeSessionTests
             var o = options with { Race = race.Name };
             var session = LifeSession.Start(NewLifeStarter.Born(world, o), o);
             Assert.Same(race, session.Race);
+            // 族-11：生在同族為主的地方＝同族；生為外族時是另外三種待遇之一。
+            var home = places.Single(p => p.SettlementId == session.Character.Birth.SettlementId);
+            Assert.Equal(home.Race == race.Name, session.Treated == "同族");
+            Assert.Contains(session.Treated, Treatment.Levels);
             Assert.Contains(race.Feat, session.Character.Feats);
+            // 族-14：龍人出生就有隱藏的龍血濃度。
+            if (race.BirthCounter is { } bc)
+                Assert.InRange(session.Character.Counters[bc.Name], 1, bc.Sides);
             var n = 0;
             while (session.Prompt.Title != "人生重心" && !session.Ended && n++ < 200)
                 session.Choose(0);
@@ -131,6 +140,9 @@ public sealed class LifeSessionTests
         // 族-12：種族條件、{種族}、{族:鍵}。
         Assert.Equal(new LifeCondition("種族", "=", "精靈|矮人"), LifeCondition.Parse("種族=精靈|矮人", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("種族=半身人", "測試"));
+        // 族-11：外族待遇的條件只接受四個等級。
+        Assert.Equal(new LifeCondition("外族待遇", "=", "排斥"), LifeCondition.Parse("外族待遇=排斥", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("外族待遇=討厭", "測試"));
         Assert.Equal("森林長老", RaceText.Lookup("精靈", "長者"));
         Assert.Equal("麥酒", RaceText.Lookup("人類", "酒"));   // 沒有專屬文字時用「任何」
         Assert.Equal("氏族長端來了烈性黑啤。", RaceText.Fill("{族:長者}端來了{族:酒}。", "矮人"));
