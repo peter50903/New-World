@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -48,6 +48,10 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 // 態-13：身分條件只接受身分或群組名稱（平民、上流）。
                 if (key == "奴隸制" && value.Split('|').FirstOrDefault(v => !Slavery.Stances.Contains(v)) is { } badStance)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
+                if (key == "通緝" && value.Split('|').FirstOrDefault(v => v is not ("此地" or "他國" or "無")) is { } badWanted)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badWanted}」不是 此地、他國、無。");
+                if (key == "所在地" && value.Split('|').FirstOrDefault(v => v is not ("家鄉" or "異鄉")) is { } badHere)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badHere}」不是 家鄉、異鄉。");
                 if (key == "外族待遇" && value.Split('|').FirstOrDefault(v => !Treatment.Levels.Contains(v)) is { } badTreat)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badTreat}」不是 同族、歡迎、冷淡、排斥。");
                 if (key == "種族" && value.Split('|').FirstOrDefault(v => !RaceProfile.Names.Contains(v)) is { } badRace)
@@ -90,6 +94,15 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             if (!SocialRank.IsRank(text[3..]))
                 throw new InvalidDataException($"{where}：「{text}」的身分不存在，可用：{string.Join("、", SocialRank.All)}。");
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
+        }
+        // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
+        if (text is "通緝" or "赦免")
+            return new LifeEffect(text, "", 0);
+        if (text.StartsWith("遷居:", StringComparison.Ordinal))
+        {
+            if (!Places.Destinations.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：「{text}」的目的地不存在，可用：{string.Join("、", Places.Destinations)}。");
+            return new LifeEffect("遷居", text[3..], 0);
         }
         foreach (var prefix in new[] { "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:", "失去部屬:", "部屬:" })
         {

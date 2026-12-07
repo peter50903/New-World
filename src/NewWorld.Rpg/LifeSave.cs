@@ -34,6 +34,8 @@ public sealed record LifeSaveData
     public string[] Feats { get; init; } = Array.Empty<string>();
     public Dictionary<string, int> Counters { get; init; } = new();
     public string Rank { get; init; } = "";
+    public int Residence { get; init; }
+    public WantedRecord[] Wanted { get; init; } = Array.Empty<WantedRecord>();
     public int Health { get; init; }
     public int MaxHealth { get; init; }
     public long Gold { get; init; }
@@ -166,6 +168,8 @@ public sealed partial class LifeSession
             Feats = c.Feats.ToArray(),
             Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
             Rank = c.Rank,
+            Residence = c.Residence,
+            Wanted = c.Wanted.ToArray(),
             Health = c.Health,
             MaxHealth = c.MaxHealth,
             Gold = c.Gold,
@@ -203,6 +207,7 @@ public sealed partial class LifeSession
         Character = new Character(data.Birth, (int[])data.Talent.Clone(), data.Gold)
         {
             Rank = data.Rank,
+            Residence = data.Residence,
             Health = data.Health,
             MaxHealth = data.MaxHealth,
             Morality = data.Morality,
@@ -222,6 +227,7 @@ public sealed partial class LifeSession
         foreach (var (k, v) in data.Counters)
             c.Counters[k] = v;
         c.Biography.AddRange(data.Biography);
+        c.Wanted.AddRange(data.Wanted);
         _days = data.Days;
         _draws = data.Draws;
         foreach (var (k, v) in data.LastSeenDay)

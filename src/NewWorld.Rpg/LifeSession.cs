@@ -269,12 +269,25 @@ public sealed partial class LifeSession
                 _worldFlags.Add(flag);
             return;
         }
+        // 態-18：所在地成了遺跡——記下世界記號，流落到最近的有人聚落。
+        if (!Places.Living(World, Here))
+        {
+            _worldFlags.Add("家鄉成遺跡");
+            int? Find(string where) => Places.Destination(World, Here, Character.Birth.SettlementId, Character.Birth.Race, where, Next);
+            if ((Find("鄰近") ?? Find("城市") ?? Find("遠方")) is { } refuge)
+                MoveTo(refuge, "流離失所");
+        }
         var ruler = RulerId();
         if (_ruler != 0 && ruler != 0 && ruler != _ruler)
             _worldFlags.Add("統治者更替");
         _ruler = ruler;
-        if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Character.Birth.SettlementId) is { IsRuin: true })
-            _worldFlags.Add("家鄉成遺跡");
+        // 態-17：改朝換代，舊的通緝令作廢。
+        foreach (var w in Character.Wanted.Where(w => Places.RulerOf(World, w.Realm) != w.Ruler).ToList())
+        {
+            Character.Wanted.Remove(w);
+            Character.Flags.Add("通緝令作廢");
+            Character.Biography.Add($"{Age} 歲：{Places.NameOf(World, w.Realm)}改朝換代，通緝你的命令作廢了。");
+        }
         CollectWorldNews();
     }
 
@@ -321,7 +334,7 @@ public sealed partial class LifeSession
     private void CollectWorldNews()
     {
         _worldNews.Clear();
-        var home = Character.Birth.SettlementId;
+        var home = Here; // 態-18：「家鄉」範圍看所在地
         var liege = World.Realms().Liege;
         int Top(int id)
         {
@@ -360,13 +373,29 @@ public sealed partial class LifeSession
         }
     }
 
-    private long RulerId()
+    private long RulerId() => Places.RulerOf(World, Places.RealmOf(World, Here));
+
+    /// <summary>態-18：目前所在的聚落。</summary>
+    public int Here => Character.Residence != 0 ? Character.Residence : Character.Birth.SettlementId;
+
+    /// <summary>態-18：目前所在聚落的名字。</summary>
+    public string HereName => Places.NameOf(World, Here);
+
+    /// <summary>態-17：在目前所在的國度被通緝。</summary>
+    public bool WantedHere
     {
-        var liege = World.Realms().Liege;
-        var top = Character.Birth.SettlementId;
-        for (var guard = 0; guard < 64 && liege.TryGetValue(top, out var up); guard++)
-            top = up;
-        return World.RepresentativesOf(top).Where(r => r.Role == DemoRepresentativeRole.Leader).Select(r => r.Id).DefaultIfEmpty(0).Min();
+        get
+        {
+            var realm = Places.RealmOf(World, Here);
+            return Character.Wanted.Any(w => w.Realm == realm && Places.RulerOf(World, realm) == w.Ruler);
+        }
+    }
+
+    private void MoveTo(int settlement, string why)
+    {
+        Character.Residence = settlement;
+        _ruler = RulerId(); // 換了國度不算統治者更替
+        Character.Biography.Add($"{Age} 歲：{why}，到了{Places.NameOf(World, settlement)}。");
     }
 
     /// <summary>時-5、時-12、時-13：過完半年——世界推進、收支、壽命，再觸發這一段的事件。</summary>
@@ -375,6 +404,9 @@ public sealed partial class LifeSession
         var focus = _catalog.Focuses.First(f => f.Name == _focus);
         AdvanceDays(PeriodLength);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
+        // 態-17【TEMP】：被通緝的人不能安心營生，收入減半。
+        if (WantedHere)
+            income /= 2;
         income += SocialRank.Stipend(Character.Rank);
         // 態-16【TEMP】：奴隸商人手上的奴隸存貨，每 5 個每半年多賺 1 金幣。
         if (Character.Rank == "奴隸商人")
@@ -454,6 +486,18 @@ public sealed partial class LifeSession
     internal Action<LifeEvent, IReadOnlyList<LifeEventOption>>? OnPresent { get; set; }
 
     internal Action<LifeEvent, LifeEventOption, bool>? OnResolve { get; set; }
+
+    /// <summary>測試用：直接套用效果（多個用「;」分隔），回傳結果文字。</summary>
+    internal IReadOnlyList<string> ApplyForTest(string effects)
+    {
+        var result = new List<string>();
+        foreach (var e in LifeEffect.ParseList(effects, "測試"))
+            Apply(e, result);
+        return result;
+    }
+
+    /// <summary>測試用：條件成不成立。</summary>
+    internal bool HoldsForTest(string condition) => Holds(LifeCondition.Parse(condition, "測試"));
 
     /// <summary>目前畫面上的事件選項（和 <see cref="Prompt"/> 的選擇同順序）；選人生重心時是空的。</summary>
     internal IReadOnlyList<LifeEventOption> PresentedOptions => _current is null ? Array.Empty<LifeEventOption>() : _currentOptions;
@@ -610,19 +654,56 @@ public sealed partial class LifeSession
             case "死亡":
                 Die(effect.Target);
                 break;
+            case "通緝":
+                var realm = Places.RealmOf(World, Here);
+                if (!WantedHere)
+                {
+                    c.Wanted.RemoveAll(w => w.Realm == realm);
+                    c.Wanted.Add(new WantedRecord(realm, Places.RulerOf(World, realm)));
+                    c.Biography.Add($"{Age} 歲：被{Places.NameOf(World, realm)}通緝。");
+                    result.Add($"你被{LifeText.Mark("地點", Places.NameOf(World, realm))}通緝了。");
+                }
+                break;
+            case "赦免":
+                var here = Places.RealmOf(World, Here);
+                if (c.Wanted.RemoveAll(w => w.Realm == here) > 0)
+                {
+                    c.Biography.Add($"{Age} 歲：{Places.NameOf(World, here)}撤銷了對你的通緝。");
+                    result.Add("你的通緝令撤銷了。");
+                }
+                break;
+            case "遷居":
+                if (Places.Destination(World, Here, c.Birth.SettlementId, c.Birth.Race, effect.Target, Next) is { } to)
+                {
+                    MoveTo(to, effect.Target == "家鄉" ? "回到故鄉" : "遷居");
+                    result.Add($"你來到了{LifeText.Mark("地點", Places.NameOf(World, to))}（{BirthStatuses.TierName(World.ChronicleOf(to).Tier)}）。");
+                }
+                else
+                {
+                    result.Add("你找不到可以去的地方，只好留了下來。");
+                }
+                break;
         }
     }
 
     /// <summary>族-11：家鄉怎麼對待玩家這個種族（同族、歡迎、冷淡、排斥；信仰會變，所以每次重看）。</summary>
-    public string Treated => Treatment.At(World, Character.Birth.SettlementId, Character.Birth.Race);
+    public string Treated => Treatment.At(World, Here, Character.Birth.Race);
 
     /// <summary>
     /// 族-11：被排斥的外族，善名不夠就受封不了騎士以上（晉爵也一樣）；被擋下時記下「冊封受阻」，讓後續事件接手。
     /// </summary>
     private bool UpperBlocked(string rank, List<string> result)
     {
-        if (!SocialRank.Groups["上流"].Contains(rank, StringComparer.Ordinal) || Treated != "排斥"
-            || Character.GoodFame >= Treatment.TempShunnedFameForUpper)
+        if (!SocialRank.Groups["上流"].Contains(rank, StringComparer.Ordinal))
+            return false;
+        // 態-17：被通緝的人不能受封。
+        if (WantedHere)
+        {
+            Character.Flags.Add("冊封受阻");
+            result.Add($"可是你正被通緝，受封{rank}的事只能作罷。");
+            return true;
+        }
+        if (Treated != "排斥" || Character.GoodFame >= Treatment.TempShunnedFameForUpper)
             return false;
         Character.Flags.Add("冊封受阻");
         Character.Biography.Add($"{Age} 歲：因為是{Character.Birth.Race}，受封{rank}的事被擱置了。");
@@ -668,7 +749,9 @@ public sealed partial class LifeSession
             "身分" => c.Rank,
             "種族" => c.Birth.Race,
             "外族待遇" => Treated,
-            "奴隸制" => Slavery.StanceAt(World, c.Birth.SettlementId),
+            "奴隸制" => Slavery.StanceAt(World, Here),
+            "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
+            "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,
@@ -703,7 +786,7 @@ public sealed partial class LifeSession
         var lines = new[]
         {
             $"第 {Year} 年，你 {Age} 歲。",
-            $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}",
+            $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}｜在{HereName}{(WantedHere ? "（被通緝）" : "")}",
             $"接下來的{Race.PeriodName}，你要把心力放在哪裡？",
         };
         return new LifePrompt("人生重心", lines, AvailableFocuses().Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
@@ -772,7 +855,8 @@ public sealed partial class LifeSession
         var c = Character;
         text = text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
             .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .Replace("{統治者}", World.RulerLine(c.Birth.SettlementId) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
+            .Replace("{所在地}", LifeText.Mark("地點", HereName))
+            .Replace("{統治者}", World.RulerLine(Here) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
             .Replace("{世界事件}", _currentNews is { } news ? NewsText(news) : "")
             .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName))
             .Replace("{身分}", c.Rank).Replace("{種族}", c.Birth.Race);

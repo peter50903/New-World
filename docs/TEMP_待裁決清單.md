@@ -674,10 +674,11 @@
 | `src/WorldSimulation.Core/World/Demo/DemoUnification.cs` | 4 | 第 08-98 章征服時代的大一統：一統要 80%、最後 10 年天下歸心、最後 13 週強制歸附、指定的征服時代 30 年為期、霸主交戰 ×120%、霸主出兵兵力 100%、逼降 300%、帝國保住 50%；第 08-107 章：帝國國運（稱帝時的國運、每年的變動） |
 | `src/NewWorld.Rpg/Birth.cs` | 2 | New-World 生-4：全隨機開局的出身權重；預設前史 150 年（世-4） |
 | `src/NewWorld.Rpg/NewLifeStarter.cs` | 5 | New-World 生-5：當父母的年齡（父 18～55、母 18～45，其他種族照 族-4 換算）；一般人父母的年齡（父 18～40、母 18～37）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
+| `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
 | `src/NewWorld.Rpg/Playtest.cs` | 1 | New-World 參-11：自動試玩凍結世界時，每段每個世界記號 4% 機率出現 |
 | `src/NewWorld.Rpg/Treatment.cs` | 2 | New-World 族-11：被排斥的外族每半年開銷 +2 金幣；受封騎士以上要善名 5 |
 | `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |
 | `src/NewWorld.Rpg/WorldLibrary.cs` | 1 | New-World 世-8：世界庫 30 個世界、大地圖、前史 150 年 |
-| `src/NewWorld.Rpg/LifeSession.cs` | 11 | New-World 態-16：奴隸商人每 5 個存貨每半年 +1 金幣；判-7：人類 50 歲起力敏體每年 −1、60 歲起智感魅每三年 −1；時-15：附近 6 格、每段最多 2 個世界事件、世界事件冷卻 2 年；時-11～時-14、態-3、態-5、態-9：結算時世人評語、可重複事件冷卻 4 年、成年 16 歲與童年事件年齡、半年一段 2 事件、暗中惡行曝光 30%、起始金幣 |
+| `src/NewWorld.Rpg/LifeSession.cs` | 12 | New-World 態-17：被通緝時營生收入減半；態-16：奴隸商人每 5 個存貨每半年 +1 金幣；判-7：人類 50 歲起力敏體每年 −1、60 歲起智感魅每三年 −1；時-15：附近 6 格、每段最多 2 個世界事件、世界事件冷卻 2 年；時-11～時-14、態-3、態-5、態-9：結算時世人評語、可重複事件冷卻 4 年、成年 16 歲與童年事件年齡、半年一段 2 事件、暗中惡行曝光 30%、起始金幣 |
 | `src/NewWorld.Rpg/SocialRank.cs` | 3 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位 |
 | `src/NewWorld.Rpg/Rules.cs` | 4 | New-World 判-3：天賦 4d6 去最低換算 20～80；判-5：難度修正 5×(11－難度)；判-6：熟練 +10；態-7：本心區間名稱 |

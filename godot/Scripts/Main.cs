@@ -255,7 +255,7 @@ public partial class Main : Control
         var session = _session!;
         var c = session.Character;
         // 介-4、態-9：善惡與名聲是隱藏的道德指標，不顯示。
-        _status.Text = $"{c.Name}｜{c.Birth.Race}｜{session.Age} 歲｜{c.Rank}｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
+        _status.Text = $"{c.Name}｜{c.Birth.Race}｜{session.Age} 歲｜{c.Rank}｜在{session.HereName}{(session.WantedHere ? "（被通緝）" : "")}｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
             + (c.Items.Count == 0 ? "" : $"｜道具 {c.Items.Distinct().Count()} 件");
         RefreshSheet();
         var prompt = session.Prompt;

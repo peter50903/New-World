@@ -1,0 +1,60 @@
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 態-17 通緝、態-18 所在地。</summary>
+public sealed class PlacesTests
+{
+    [Fact]
+    public void EffectsAndConditionsParse()
+    {
+        Assert.Equal(new LifeEffect("遷居", "他國", 0), LifeEffect.Parse("遷居:他國", "測試"));
+        Assert.Equal(new LifeEffect("通緝", "", 0), LifeEffect.Parse("通緝", "測試"));
+        Assert.Equal(new LifeEffect("赦免", "", 0), LifeEffect.Parse("赦免", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("遷居:月亮", "測試"));
+        Assert.Equal(new LifeCondition("通緝", "=", "此地|他國"), LifeCondition.Parse("通緝=此地|他國", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("通緝=天下", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("所在地=月亮", "測試"));
+    }
+
+    [Fact]
+    public void WantedFollowsTheRealmAndMovingChangesWhereYouAre()
+    {
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3, Status = BirthStatus.Peasant };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var birth = s.Character.Birth.SettlementId;
+        Assert.Equal(birth, s.Here);
+        Assert.True(s.HoldsForTest("所在地=家鄉"));
+        Assert.True(s.HoldsForTest("通緝=無"));
+
+        s.ApplyForTest("通緝");
+        Assert.True(s.WantedHere);
+        Assert.True(s.HoldsForTest("通緝=此地"));
+        // 態-17：被通緝時不能受封。
+        s.ApplyForTest("身分:騎士");
+        Assert.Equal("農民", s.Character.Rank);
+        Assert.Contains("冊封受阻", s.Character.Flags);
+
+        var realm = Places.RealmOf(s.World, birth);
+        s.ApplyForTest("遷居:他國");
+        if (s.Here != birth)
+        {
+            Assert.NotEqual(realm, Places.RealmOf(s.World, s.Here));
+            Assert.False(s.WantedHere);
+            Assert.True(s.HoldsForTest("通緝=他國"));
+            Assert.True(s.HoldsForTest("所在地=異鄉"));
+            s.ApplyForTest("遷居:家鄉");
+            Assert.Equal(birth, s.Here);
+            Assert.True(s.WantedHere);
+        }
+        s.ApplyForTest("赦免");
+        Assert.False(s.WantedHere);
+        Assert.True(s.HoldsForTest("通緝=無"));
+
+        s.ApplyForTest("遷居:鄰近");
+        Assert.True(Places.Living(s.World, s.Here));
+        Assert.Contains(s.Character.Biography, b => b.Contains("被", StringComparison.Ordinal) && b.Contains("通緝", StringComparison.Ordinal));
+    }
+}
