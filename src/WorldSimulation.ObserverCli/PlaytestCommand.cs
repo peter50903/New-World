@@ -1,0 +1,62 @@
+using System.Globalization;
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+
+namespace WorldSimulation.ObserverCli;
+
+/// <summary>
+/// 參-11：自動試玩。用法：--playtest [--lives N] [--seed S] [--map small|large|vast] [--years N] [--out 報告.md]
+/// 印出一行摘要；有 --out 就寫出完整報告（Markdown）。有崩潰時結束碼 1。
+/// </summary>
+public static class PlaytestCommand
+{
+    public static int Run(IReadOnlyList<string> args, TextWriter output)
+    {
+        var options = new PlaytestOptions();
+        string? outPath = null;
+        for (var i = 0; i < args.Count; i++)
+        {
+            var value = i + 1 < args.Count ? args[i + 1] : null;
+            switch (args[i])
+            {
+                case "--lives" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var lives) && lives is >= 1 and <= 100_000:
+                    options = options with { Lives = lives };
+                    i++;
+                    break;
+                case "--seed" when ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seed):
+                    options = options with { Seed = seed };
+                    i++;
+                    break;
+                case "--years" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var years) && years is >= 1 and <= 1000:
+                    options = options with { PrehistoryYears = years };
+                    i++;
+                    break;
+                case "--map" when value is "small" or "large" or "vast":
+                    options = options with { MapSize = value switch { "large" => DemoMapSize.Large, "vast" => DemoMapSize.Vast, _ => DemoMapSize.Small } };
+                    i++;
+                    break;
+                case "--out" when value is not null:
+                    outPath = value;
+                    i++;
+                    break;
+                default:
+                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--out 報告.md]");
+                    return 2;
+            }
+        }
+        var report = Playtest.Run(options, progress: i =>
+        {
+            if (i > 0 && i % 100 == 0)
+                output.WriteLine($"……已模擬 {i} 個人生");
+        });
+        output.WriteLine(report.Summary);
+        if (outPath is not null)
+        {
+            File.WriteAllText(outPath, report.ToMarkdown());
+            output.WriteLine($"報告：{outPath}");
+        }
+        foreach (var crash in report.Crashes.Take(20))
+            output.WriteLine($"崩潰：{crash}");
+        return report.Crashes.Count == 0 ? 0 : 1;
+    }
+}

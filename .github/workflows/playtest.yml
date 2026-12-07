@@ -1,0 +1,43 @@
+name: 自動試玩
+
+# New-World 參-11：手動執行。模擬大量人生，報告上傳成 artifact，摘要寫在註記。
+on:
+  workflow_dispatch:
+    inputs:
+      lives:
+        description: 人生數
+        default: '1000'
+      seed:
+        description: 世界種子
+        default: '7'
+
+permissions:
+  contents: read
+
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 自動試玩
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build src/WorldSimulation.ObserverCli --configuration Release > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
+          status=0
+          dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
+            --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --out playtest.md | tee /tmp/playtest.txt || status=$?
+          echo "::notice title=自動試玩::$(grep -v '^……' /tmp/playtest.txt | head -30 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playtest-report
+          path: playtest.md
+          if-no-files-found: ignore

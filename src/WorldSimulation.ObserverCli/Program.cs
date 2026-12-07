@@ -28,6 +28,10 @@ if (args.Length > 0 && args[0] == "--build-world")
 if (args.Length > 0 && args[0] == "--check-events")
     return CheckEventsCommand.Run(args.Skip(1).ToArray(), Console.Out);
 
+// New-World 參-11：自動試玩。
+if (args.Length > 0 && args[0] == "--playtest")
+    return PlaytestCommand.Run(args.Skip(1).ToArray(), Console.Out);
+
 // New-World 第 03 步：純文字玩一生。
 if (args.Length > 0 && args[0] == "--play")
     return PlayCommand.Run(args.Skip(1).ToArray(), Console.In, Console.Out);
