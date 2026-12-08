@@ -1167,7 +1167,8 @@ public sealed partial class LifeSession
     {
         get
         {
-            if (!Character.Alive || RuledSettlements.FirstOrDefault(id => Places.Living(World, id)) is not { } seat || seat == 0)
+            var seat = RuledSettlements.FirstOrDefault(id => Places.Living(World, id));
+            if (!Character.Alive || seat == 0)
                 return null;
             return DemoRealms.Top(seat, World.Realms().Liege);
         }

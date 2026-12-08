@@ -28,6 +28,10 @@ public sealed class PolicyTests
         Assert.Contains(DemoPolicies.Loyalty("平常", "迫害異教", sameFaith: true), f => f.Text == "同奉國教");
         Assert.Contains(DemoPolicies.Loyalty("輕徭", "信仰自由", sameFaith: false), f => f.Text == "信仰自由");
         Assert.Null(DemoPolicies.Parse("賦稅=亂收"));
+        // 權-13：徵兵讓王軍變多、臣屬不滿。
+        Assert.Equal(150, DemoPolicies.LevyPercent("徵兵"));
+        Assert.Contains(DemoPolicies.Loyalty("平常", "不干涉", true, "徵兵"), f => f.Text == "強徵兵丁");
+        Assert.Equal(DemoRealms.LoyalArmy(1, fold, _ => 1000) * 3 / 2, DemoRealms.LoyalArmy(1, fold, _ => 1000, 150));
     }
 
     [Fact]

@@ -3,17 +3,19 @@ namespace WorldSimulation.Core.World.Demo;
 /// <summary>New-World 權-10～權-12：玩家的國策（記在王座所在的聚落，對整個國度生效，直到再改）。</summary>
 public static class DemoPolicies
 {
-    public const string Tax = "賦稅", Faith = "宗教";
+    public const string Tax = "賦稅", Faith = "宗教", Levy = "兵役";
 
     /// <summary>每種國策可選的值（第一個是預設）。</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Choices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
     {
         [Tax] = new[] { "平常", "苛徵", "輕徭" },
         [Faith] = new[] { "不干涉", "信仰自由", "立國教", "迫害異教" },
+        [Levy] = new[] { "募兵", "徵兵", "裁軍" },
     };
 
     /// <summary>【TEMP】權-11：糧稅比例（%）與忠誠；權-12：宗教國策的忠誠。</summary>
     public const long TempHeavyTaxPercent = 20, TempLightTaxPercent = 5;
+    public const int TempConscriptionPercent = 150, TempDisarmPercent = 70, TempConscriptionLoyalty = -10, TempDisarmLoyalty = 5;
     public const int TempHeavyTaxLoyalty = -15, TempLightTaxLoyalty = 10, TempToleranceLoyalty = 10, TempStateFaithLoyalty = 5, TempPersecutionLoyalty = -20;
 
     public static bool IsValid(string key, string value) => Choices.TryGetValue(key, out var values) && values.Contains(value);
@@ -54,9 +56,21 @@ public static class DemoPolicies
         _ => DemoFoodTax.TempTaxPercent,
     };
 
-    /// <summary>權-11、權-12：國策對某個臣屬忠誠的影響。</summary>
-    public static IEnumerable<DemoLoyaltyFactor> Loyalty(string tax, string faith, bool sameFaith)
+    /// <summary>權-13：國策下王軍的兵力（%）。</summary>
+    public static int LevyPercent(string levy) => levy switch
     {
+        "徵兵" => TempConscriptionPercent,
+        "裁軍" => TempDisarmPercent,
+        _ => 100,
+    };
+
+    /// <summary>權-11～權-13：國策對某個臣屬忠誠的影響。</summary>
+    public static IEnumerable<DemoLoyaltyFactor> Loyalty(string tax, string faith, bool sameFaith, string levy = "募兵")
+    {
+        if (levy == "徵兵")
+            yield return new("強徵兵丁", TempConscriptionLoyalty);
+        else if (levy == "裁軍")
+            yield return new("解甲歸田", TempDisarmLoyalty);
         if (tax == "苛徵")
             yield return new("苛捐雜稅", TempHeavyTaxLoyalty);
         else if (tax == "輕徭")

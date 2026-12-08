@@ -306,7 +306,7 @@ public static partial class DemoRealms
         {
             var realm = Top(liege, fold.Liege);
             var same = ctx.Faith(vassal) is { } vf && ctx.Faith(realm) is { } rf && vf == rf;
-            factors.AddRange(DemoPolicies.Loyalty(policy(realm, DemoPolicies.Tax), policy(realm, DemoPolicies.Faith), same));
+            factors.AddRange(DemoPolicies.Loyalty(policy(realm, DemoPolicies.Tax), policy(realm, DemoPolicies.Faith), same, policy(realm, DemoPolicies.Levy)));
         }
         // 第 08-106 章：征服時代各項扣分只剩 25%（下級少有怨言），混沌時代放大到 150%。
         // 第 08-107 章：帝國的下級再乘國運的倍率（國運 100＝25%、0＝100%）。
@@ -344,13 +344,17 @@ public static partial class DemoRealms
     }
 
     /// <summary>上級方的兵力：上級加上不在反它的派系裡的直屬下級。</summary>
-    public static long LoyalArmy(int liege, Fold fold, Func<int, long> residents)
+    public static long LoyalArmy(int liege, Fold fold, Func<int, long> residents, int percent = 100) // New-World 權-13：兵役國策
     {
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(residents);
-        return Army(residents(liege)) + fold.Liege.Where(kv => kv.Value == liege && !(fold.Faction.TryGetValue(kv.Key, out var f) && f.Liege == liege))
-            .Sum(kv => Army(residents(kv.Key)));
+        return (Army(residents(liege)) + fold.Liege.Where(kv => kv.Value == liege && !(fold.Faction.TryGetValue(kv.Key, out var f) && f.Liege == liege))
+            .Sum(kv => Army(residents(kv.Key)))) * percent / 100;
     }
+
+    /// <summary>New-World 權-13：某上級所屬國度的王軍兵力（%）。</summary>
+    private static int Levy(DemoRealmContext ctx, int liege, Fold fold)
+        => ctx.Policy is { } policy ? DemoPolicies.LevyPercent(policy(Top(liege, fold.Liege), DemoPolicies.Levy)) : 100;
 
     /// <summary>本週獨立戰爭的交戰（首領與上級；開戰的下一週起）；<paramref name="taken"/>＝本週已有天災或怪物的聚落。</summary>
     public static IReadOnlyDictionary<int, DemoDisasterStrike> Battles(int week, Fold fold, DemoWorldSites sites, Func<int, long> residents, IReadOnlySet<int> taken, RngRegistry rng,
@@ -358,7 +362,8 @@ public static partial class DemoRealms
         DemoHexWorld? map = null, // 第 08-22b 章：地形（守方據守丘陵、森林，攻方渡河）
         Func<int, string?>? heroOf = null, // 第 08-22f 章：聚落在世的英雄（名字；沒有＝null）帶兵
         Func<int, DemoDefense>? defense = null, // 第 08-34 章：戰爭目標的城牆讓攻方死傷變少
-        int hegemon = 0) // 第 08-98 章：征服時代的霸主（交戰死傷加成；0＝沒有）
+        int hegemon = 0, // 第 08-98 章：征服時代的霸主（交戰死傷加成；0＝沒有）
+        Func<int, int>? levyPercent = null) // New-World 權-13：上級的王軍兵力（%）
     {
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(sites);
@@ -369,7 +374,7 @@ public static partial class DemoRealms
         foreach (var s in fold.Struggles.Values.Where(x => x.Armed && week > x.StartWeek && week <= x.EndWeek).OrderBy(x => x.VassalId))
         {
             var rebels = s.Members.Sum(m => Army(residents(m)));
-            var loyal = LoyalArmy(s.LiegeId, fold, residents);
+            var loyal = LoyalArmy(s.LiegeId, fold, residents, levyPercent?.Invoke(s.LiegeId) ?? 100);
             long Deaths(long enemy, long here, int k) => WarDeaths(enemy, here, Draw(rng, week, s.VassalId, k));
             if (!taken.Contains(s.VassalId) && !strikes.ContainsKey(s.VassalId) && residents(s.VassalId) > 0)
                 strikes[s.VassalId] = new DemoDisasterStrike(s.VassalId, DemoSettlementEventKind.SecessionBattle,
@@ -497,7 +502,7 @@ public static partial class DemoRealms
                 var differs = ctx.Culture(leader) is { } a && ctx.Culture(s.LiegeId) is { } b && a != b;
                 // 第 08-19j 節：強大的上級很少向弱小的派系讓步——讓步機率乘上派系兵力占上級方的比例（首領所知的兵力）。
                 var rebels = s.Members.Where(Alive).Sum(m => Army(ctx.Residents(m)));
-                var loyal = Math.Max(1L, LoyalArmy(s.LiegeId, fold, id => ctx.KnownResidents(leader, id)));
+                var loyal = Math.Max(1L, LoyalArmy(s.LiegeId, fold, id => ctx.KnownResidents(leader, id), Levy(ctx, s.LiegeId, fold)));
                 var power = Math.Min(100L, rebels * 100 / loyal);
                 if ((int)(Draw(rng, week, leader, 0) % 100UL) < (TempPeacefulWinPercent + (differs ? TempCultureBonusPercent : 0)) * power / 100
                     + DemoTraits.Petition(ctx.Leader?.Invoke(fold.Seat(s.LiegeId))?.Traits ?? DemoTrait.None)) // 第 08-10g 章：寬厚的領袖容易讓步、嚴苛的很少
@@ -568,7 +573,7 @@ public static partial class DemoRealms
             if (week - faction[leader].Week < DemoAges.DiscontentWeeks(ctx.AgeOfWeek?.Invoke(week), TempDiscontentWeeks)) // 第 08-101 章：混沌時代不滿累積得快
                 continue;
             var rebels = members.Sum(m => Army(ctx.Residents(m)));
-            var loyal = Math.Max(1L, LoyalArmy(liege, fold, id => ctx.KnownResidents(leader, id))); // 第 14-1 章★4：首領所知的上級兵力
+            var loyal = Math.Max(1L, LoyalArmy(liege, fold, id => ctx.KnownResidents(leader, id), Levy(ctx, liege, fold))); // 第 14-1 章★4：首領所知的上級兵力
             var power = rebels * 100 / loyal;
             var who = members.Count == 1 ? Name(leader) : $"{Name(leader)}等 {members.Count} 個聚落";
             if (CivilFaction(leader, liege, lieges, ctx, conquestEra))

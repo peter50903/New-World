@@ -1184,7 +1184,9 @@ public sealed partial class DemoObserverWorld
                     id => leadersNow.GetValueOrDefault(id)?.Traits ?? DemoTrait.None, Map, // 第 08-22b 章：地形
                     id => _demography.Representatives.FirstOrDefault(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id)?.Name, // 第 08-22f 章：英雄帶兵
                     Defense, // 第 08-34 章：城牆
-                    Hegemon() ?? 0); // 第 08-98 章：征服時代的霸主
+                    Hegemon() ?? 0, // 第 08-98 章：征服時代的霸主
+                    PolicyAt(checked(CommittedWeeks + 1)) is { } levyPolicy // New-World 權-13：兵役國策
+                        ? liege => DemoPolicies.LevyPercent(levyPolicy(DemoRealms.Top(liege, Realms().Liege), DemoPolicies.Levy)) : null);
                 if (battles.Count > 0)
                     strikes = strikes.Concat(battles).ToDictionary(kv => kv.Key, kv => kv.Value);
             }
