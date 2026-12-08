@@ -803,7 +803,8 @@ public sealed partial class DemoObserverWorld
         var previous = 0;
         foreach (var d in decrees)
         {
-            if (d is null || d.Week < previous || d.Week < 1 || d.Week > weekCount + 1 || !Enum.IsDefined(d.Kind) || string.IsNullOrWhiteSpace(d.Cause))
+            if (d is null || d.Week < previous || d.Week < 1 || d.Week > weekCount + 1 || !Enum.IsDefined(d.Kind) || string.IsNullOrWhiteSpace(d.Cause)
+                || (d.Kind == DemoDecreeKind.Policy && DemoPolicies.Parse(d.Policy) is null))
                 Reject("玩家詔令的紀錄不合法");
             previous = d!.Week;
         }

@@ -19,15 +19,15 @@ public static class DemoFoodTax
     public const long TempKeepWeeks = 2;
 
     /// <summary>這一週該繳的稅（無條件捨去）。</summary>
-    public static long Due(long foodClosing, long populationClosing, long foodPerPersonPerWeek)
+    public static long Due(long foodClosing, long populationClosing, long foodPerPersonPerWeek, long percent = TempTaxPercent)
     {
         var keep = checked(populationClosing * foodPerPersonPerWeek * TempKeepWeeks);
-        return foodClosing <= keep ? 0 : checked(foodClosing - keep) * TempTaxPercent / 100;
+        return foodClosing <= keep ? 0 : checked(foodClosing - keep) * percent / 100;
     }
 
     /// <summary>依期末存糧收稅：改寫週帳（繳稅、收稅、期末存糧）與下週的期初存糧。</summary>
     public static void Collect(List<DemoSettlementWeekLedger> ledgers, IDictionary<int, long> nextFood,
-        Func<int, int?> liegeOf, long foodPerPersonPerWeek)
+        Func<int, int?> liegeOf, long foodPerPersonPerWeek, Func<int, long>? percentOf = null) // New-World 權-11：依上級國度的賦稅國策
     {
         ArgumentNullException.ThrowIfNull(ledgers);
         ArgumentNullException.ThrowIfNull(nextFood);
@@ -41,7 +41,7 @@ public static class DemoFoodTax
             if (liegeOf(ledger.SettlementId) is not { } liege || liege == ledger.SettlementId
                 || !index.TryGetValue(liege, out var at) || ledgers[at].PopulationClosing <= 0)
                 continue;
-            var tax = Due(ledger.FoodClosing, ledger.PopulationClosing, foodPerPersonPerWeek);
+            var tax = Due(ledger.FoodClosing, ledger.PopulationClosing, foodPerPersonPerWeek, percentOf?.Invoke(liege) ?? TempTaxPercent);
             if (tax > 0)
                 due.Add((ledger.SettlementId, liege, tax));
         }

@@ -627,6 +627,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoProvinceMap.cs` | 4 | 第 08-21 章省份往外長的代價與最遠距離（D9） |
 | `src/WorldSimulation.Core/World/Demo/DemoContinentGenerator.cs` | 20 | 第 06-4 章高度圖大陸：陸地與丘陵比例、淺灘間隔、源頭間隔、最短河長、亂數命名空間（D06-4）；第 06-5 章多塊大陸：陸地 44%、大陸數 2／3～4／4～6、中心間距與半徑、海峽寬 260；第 08-20h 章大陸連成一塊時最多重來 8 次；第 06-6 章自然的世界：起伏 45% 五層、海岸兩層扭曲、主體＋旁支、山脈折線、群島、海峽寬窄、崎嶇度選丘陵、風帶與雨影的濕度（D06-6） |
 | `src/WorldSimulation.Core/World/Demo/DemoDecrees.cs` | 1 | New-World 權-7：開拓詔令最多帶走 30 人 |
+| `src/WorldSimulation.Core/World/Demo/DemoPolicies.cs` | 1 | New-World 權-11／12：國策的稅率與忠誠 |
 | `src/WorldSimulation.Core/World/Demo/DemoDefense.cs` | 4 | 第 08-34 章城防：城牆、塔樓的守方戰力加成、攻城死傷與圍城週數、獸潮攻不破的耐久度（D08-34）；第 08-37 章城堡（D08-37） |
 | `src/WorldSimulation.Core/World/Demo/DemoBuildingEffects.cs` | 4 | 第 08-37 章建築的作用：研究、存糧、施工、備料、士兵、醫護的加成（D08-37） |
 | `src/WorldSimulation.Core/World/Demo/DemoBuildings.cs` | 13 | 第 08-32 章正式建築第一版：人手（成年人 6%、每人每週 20 小時）、住宅容量、採集工時、閒時備料、修理工時、同時開工數與建築格、破壞量、農田歸屬（D08-32）；第 08-36 章保留建築格（升下一級還差幾種本級設施就保留幾格） |
@@ -682,6 +683,6 @@
 | `src/NewWorld.Rpg/Treatment.cs` | 2 | New-World 族-11：被排斥的外族每半年開銷 +2 金幣；受封騎士以上要善名 5 |
 | `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |
 | `src/NewWorld.Rpg/WorldLibrary.cs` | 1 | New-World 世-8：世界庫 30 個世界、大地圖、前史 150 年 |
-| `src/NewWorld.Rpg/LifeSession.cs` | 16 | New-World 時-18：路線事件 75% 機率優先；時-17：自然恢復每半年 +10、休養生息 +20；態-17：被通緝時營生收入減半；態-16：奴隸商人每 5 個存貨每半年 +1 金幣；判-7：人類 50 歲起力敏體每年 −1、60 歲起智感魅每三年 −1；時-15：附近 6 格、每段最多 2 個世界事件、世界事件冷卻 2 年；時-11～時-14、態-3、態-5、態-9：結算時世人評語、可重複事件冷卻 4 年、成年 16 歲與童年事件年齡、半年一段 2 事件、暗中惡行曝光 30%、起始金幣；態-20 天生性格的亂數範圍；態-20 安分過日子秩序上限 30 |
+| `src/NewWorld.Rpg/LifeSession.cs` | 17 | New-World 時-18：路線事件 75% 機率優先；時-17：自然恢復每半年 +10、休養生息 +20；態-17：被通緝時營生收入減半；態-16：奴隸商人每 5 個存貨每半年 +1 金幣；判-7：人類 50 歲起力敏體每年 −1、60 歲起智感魅每三年 −1；時-15：附近 6 格、每段最多 2 個世界事件、世界事件冷卻 2 年；時-11～時-14、態-3、態-5、態-9：結算時世人評語、可重複事件冷卻 4 年、成年 16 歲與童年事件年齡、半年一段 2 事件、暗中惡行曝光 30%、起始金幣；態-20 天生性格的亂數範圍；態-20 安分過日子秩序上限 30；權-11 賦稅國策的收入倍率 |
 | `src/NewWorld.Rpg/SocialRank.cs` | 4 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位；行-5 地位換算 |
 | `src/NewWorld.Rpg/Rules.cs` | 4 | New-World 判-3：天賦 4d6 去最低換算 20～80；判-5：難度修正 5×(11－難度)；判-6：熟練 +10；態-7：本心區間名稱 |

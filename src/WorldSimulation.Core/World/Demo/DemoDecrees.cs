@@ -17,6 +17,9 @@ public enum DemoDecreeKind
 
     /// <summary>開拓：玩家帶著追隨者離開所在聚落，到附近的空地建新聚落（照開拓隊的規則走，抵達後新聚落本來就不屬於任何國度）。</summary>
     Found = 5,
+
+    /// <summary>國策：玩家在朝會上定下的國策（<see cref="DemoDecree.Policy"/>＝「鍵=值」），記在王座所在的聚落。</summary>
+    Policy = 6,
 }
 
 /// <summary>
@@ -24,7 +27,7 @@ public enum DemoDecreeKind
 /// 存在世界狀態裡，讀檔重播週報時一起重播，存檔驗證照樣成立。
 /// </summary>
 public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId, string Cause,
-    string Person = "", DemoTempSex Sex = DemoTempSex.Male, int BirthYear = 0)
+    string Person = "", DemoTempSex Sex = DemoTempSex.Male, int BirthYear = 0, string Policy = "")
 {
     /// <summary>【TEMP】權-7：開拓詔令最多帶走幾個人（也不超過聚落倖存者的一半）。</summary>
     public const long TempFoundingParty = 30;
