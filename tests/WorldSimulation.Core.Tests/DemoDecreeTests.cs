@@ -88,4 +88,32 @@ public sealed class DemoDecreeTests
         Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
         Assert.Throws<ArgumentOutOfRangeException>(() => world.IssueDecree((DemoDecreeKind)9, target, "x"));
     }
+
+    [Fact]
+    public void PlayerCrownedThenPassesByLaw()
+    {
+        // 權-8：即位——原本的領袖讓位，玩家成為具名領袖；辭世——照繼承法另立一位，存檔重播照樣一致。
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(3UL, null, DemoMapSize.Small), DemoWeeklyTempConfig.LivingForagingSample);
+        for (var i = 0; i < 14; i++)
+            world.AdvanceOneDay();
+        var (site, old) = world.Sites.Settlements.Where(s => !s.IsRuin)
+            .Select(s => (s.Id, Leader: world.RepresentativesOf(s.Id).FirstOrDefault(r => r.Role == DemoRepresentativeRole.Leader)))
+            .First(x => x.Leader is not null);
+        world.IssueDecree(DemoDecreeKind.Crown, site, "玩家即位", "測試·玩家", old!.Sex, old.BirthYear);
+        for (var i = 0; i < 7; i++)
+            world.AdvanceOneDay();
+        var leader = Assert.Single(world.RepresentativesOf(site), r => r.Role == DemoRepresentativeRole.Leader);
+        Assert.Equal("測試·玩家", leader.Name);
+        Assert.Contains(world.WeekReports()[^1].RepresentativeExits, x => x.Id == old.Id && x.Reason.Contains("讓位給測試·玩家", StringComparison.Ordinal));
+        Assert.True(DemoDecree.PlayerAt(world.Decrees, world.CommittedWeeks)(leader));
+
+        world.IssueDecree(DemoDecreeKind.Passing, site, "玩家辭世", "測試·玩家", old.Sex, old.BirthYear);
+        for (var i = 0; i < 7; i++)
+            world.AdvanceOneDay();
+        Assert.Contains(world.WeekReports()[^1].RepresentativeExits, x => x.Id == leader.Id && x.Reason.StartsWith("辭世", StringComparison.Ordinal));
+        Assert.DoesNotContain(world.RepresentativesOf(site), r => r.Name == "測試·玩家");
+        Assert.False(DemoDecree.PlayerAt(world.Decrees, world.CommittedWeeks + 1)(leader));
+        Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
+        Assert.Throws<ArgumentException>(() => world.IssueDecree(DemoDecreeKind.Crown, site, "沒名字"));
+    }
 }

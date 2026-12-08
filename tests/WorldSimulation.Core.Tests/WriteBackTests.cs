@@ -15,9 +15,14 @@ public sealed class WriteBackTests
         Assert.Empty(s.World.Decrees);
         s.ApplyForTest("建國");
         s.ApplyForTest("登基");
-        Assert.Equal(new[] { DemoDecreeKind.Independence, DemoDecreeKind.Usurp }, s.World.Decrees.Select(d => d.Kind));
-        Assert.All(s.World.Decrees, d => Assert.Equal(s.Here, d.SettlementId));
+        Assert.Equal(new[] { DemoDecreeKind.Independence, DemoDecreeKind.Crown, DemoDecreeKind.Usurp, DemoDecreeKind.Crown }, s.World.Decrees.Select(d => d.Kind));
+        Assert.Equal(s.Here, s.World.Decrees[0].SettlementId);
         Assert.All(s.World.Decrees, d => Assert.Contains(s.Character.Name, d.Cause, StringComparison.Ordinal));
+        Assert.Contains(s.Here, s.RuledSettlements);
+        // 權-7：玩家死了，領袖位子照繼承法傳下去。
+        s.ApplyForTest("死亡:測試");
+        Assert.Empty(s.RuledSettlements);
+        Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Passing && d.SettlementId == s.Here);
         Assert.Equal(s.World.CommittedWeeks + 1, s.World.Decrees[0].Week);
         Assert.Equal(LifeEffect.Parse("建國", "測試"), new LifeEffect("建國", "", 0));
     }

@@ -773,10 +773,13 @@ public sealed partial class LifeSession
             // 權-7：玩家寫回世界——下一次週結算由歷史引擎套用，記進週報與史書。
             case "建國":
                 World.IssueDecree(DemoDecreeKind.Independence, Here, $"{c.Name}在{HereName}起事，自立為一方之主");
+                Crown(Here);
                 c.Biography.Add($"{Age} 歲：在{HereName}自立。");
                 break;
             case "登基":
                 World.IssueDecree(DemoDecreeKind.Usurp, Here, $"{c.Name}奪得了王位");
+                var realms = World.Realms();
+                Crown(realms.Seat(DemoRealms.Top(Here, realms.Liege)));
                 c.Biography.Add($"{Age} 歲：奪得王位。");
                 break;
             case "昇神":
@@ -785,6 +788,7 @@ public sealed partial class LifeSession
                 Character.CauseOfDeath = "登上神座，成為真神";
                 Character.Biography.Add($"{Age} 歲：登上神座，成為真神。");
                 _pending.Clear();
+                Pass();
                 break;
             case "通緝":
                 var realm = Places.RealmOf(World, Here);
@@ -1097,6 +1101,25 @@ public sealed partial class LifeSession
         Character.CauseOfDeath = cause;
         Character.Biography.Add($"{Age} 歲：因{cause}去世。");
         _pending.Clear();
+        Pass();
+    }
+
+    // ── 權-7、權-8：玩家在歷史引擎裡的領袖身分 ──
+
+    /// <summary>玩家成為某聚落的具名領袖（原本的領袖讓位）。</summary>
+    private void Crown(int settlementId)
+        => World.IssueDecree(DemoDecreeKind.Crown, settlementId, $"{Character.Name}成為{Places.NameOf(World, settlementId)}的主人",
+            Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));
+
+    /// <summary>玩家在歷史引擎裡還擔任領袖的聚落（即位過、還沒辭世）。</summary>
+    public IReadOnlyList<int> RuledSettlements => World.Decrees.Where(d => d.Person == Character.Name)
+        .GroupBy(d => d.SettlementId).Where(g => g.Last().Kind == DemoDecreeKind.Crown).Select(g => g.Key).ToArray();
+
+    /// <summary>玩家死了（或昇神）：他的領袖位子照當地繼承法傳下去。</summary>
+    private void Pass()
+    {
+        foreach (var id in RuledSettlements)
+            World.IssueDecree(DemoDecreeKind.Passing, id, $"{Character.Name}辭世", Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));
     }
 
     /// <summary>【TEMP】態-20：天生的性格。每條刻度＝種族傾向＋（－10～＋10）；再挑一、兩條天生偏向某一邊 20～40。
