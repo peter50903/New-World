@@ -791,7 +791,8 @@ internal static class DemoWeeklySettlement
         Func<int, IEnumerable<(int Market, int Distance)>>? seaMarkets = null, // 第 08-42 章：海運（經港口與暢通的航線賣到對岸的市集）
         Func<int, int>? sailReach = null, // 第 08-44 章：開拓隊渡海最遠幾格海路（0＝出不了海）
         IReadOnlySet<DemoCellRef>? seaBlocked = null, // 第 08-44 章：海上怪物佔的海（航路避開）
-        Func<int, int>? spoilageCutPercent = null) // 第 08-37 章：糧倉讓存糧腐敗少幾 %
+        Func<int, int>? spoilageCutPercent = null, // 第 08-37 章：糧倉讓存糧腐敗少幾 %
+        Func<int, string?>? decreedFounding = null) // New-World 權-7：本週玩家下令開拓的聚落 → 原因（沒有＝null）
     {
         // 第 08-6 章 b 節：希望時代的「不餓死」是時代特性——世界進入開拓時代後恢復餓死（使用者 2026-10-23）。
         var hope = hopeRules ?? config.HopeEra;
@@ -1192,9 +1193,12 @@ internal static class DemoWeeklySettlement
                 && config.SharedCatchmentEnabled && config.HumanLifecycleEnabled
                 && DemoCrowding.Crowded(shortage, demand, survivors, slack)
                 && !(cultureTraits is not null && DemoCultures.StaysPut(cultureTraits(settlement.Id))); // 第 08-8 章 B2：守土不因擁擠分家
-            var wantsToLeave = map is not null && config.MigrationEnabled && (shortage > 0 || crowded)
+            // New-World 權-7：玩家下令開拓——不管缺不缺糧，帶一隊人到附近的空地建新聚落（照開拓隊的選址與帳目）。
+            var decreed = map is not null && config.MigrationEnabled && survivors >= config.MinPopulationToEmigrate
+                ? decreedFounding?.Invoke(settlement.Id) : null;
+            var wantsToLeave = map is not null && config.MigrationEnabled && (shortage > 0 || crowded || decreed is not null)
                 && survivors >= config.MinPopulationToEmigrate;
-            var target = wantsToLeave && !crowded
+            var target = wantsToLeave && !crowded && decreed is null
                 // 第 08-3 章：希望時代只搬去「已知來源餘量養得起這批人」的聚落，避免缺糧者湧入別村、別村再缺糧外移的連鎖。
                 ? ChooseDestination(map!, weekSites, settlement, week, publishedWeeks, config,
                     config.HopeEra ? checked(survivors / config.EmigrationShareDivisor * config.FoodPerPersonPerWeek) : 0,
@@ -1203,7 +1207,7 @@ internal static class DemoWeeklySettlement
             // 第 08-12 章【TEMP 規則】聚集：擁擠分家時，先找已知、走得到、來源餘量至少是這批人需求
             // TempJoinSlackFactor 倍的聚落搬進去（人往養得起的地方聚），沒有才去開拓新聚落。
             var joining = false;
-            if (wantsToLeave && crowded && config.HumanLifecycleEnabled
+            if (wantsToLeave && crowded && decreed is null && config.HumanLifecycleEnabled
                 && !nextMigrations.Any(b => b.FromSettlementId == settlement.Id)) // 同時最多一支隊伍在路上（與開拓相同）
             {
                 var party = survivors / DemoCrowding.TempCrowdingShareDivisor;
@@ -1211,9 +1215,9 @@ internal static class DemoWeeklySettlement
                     checked(party * config.FoodPerPersonPerWeek * DemoCrowding.TempJoinSlackFactor), CommittedTo);
                 joining = target is not null;
             }
-            if (wantsToLeave && target is null && !joining && config.FoundingEnabled
+            if (wantsToLeave && target is null && !joining && (config.FoundingEnabled || decreed is not null)
                 && !nextMigrations.Any(b => b.Founding && b.FromSettlementId == settlement.Id)
-                && (crowded || AllReachableNewsArrived(map!, weekSites, settlement, week, publishedWeeks, config)))
+                && (decreed is not null || crowded || AllReachableNewsArrived(map!, weekSites, settlement, week, publishedWeeks, config)))
             {
                 // V0-06B：已知範圍內每個可達聚落的消息都已傳到、沒有一個有糧（或根本沒有可達聚落）→
                 // 改派開拓隊到附近 TEMP 範圍內有水源的空格（不能是聚落，也不能是別支開拓隊的目的格）。
@@ -1222,7 +1226,8 @@ internal static class DemoWeeklySettlement
                 // 主水道是水域，不能建村）。第 12-2i 章【TEMP】：遺跡格可以重建（收復被怪物、饑荒毀掉的土地；怪物佔據的地照樣不能建村）。
                 var occupiedNow = weekSites.OccupiedCells();
                 // 第 08-1 章：人類採集世界的開拓隊只選可持續餘量養得起預計人數的空地，並挑餘量最大者。
-                var partyLimit = crowded ? survivors / DemoCrowding.TempCrowdingShareDivisor : survivors / config.EmigrationShareDivisor;
+                var partyLimit = decreed is not null ? Math.Min(DemoDecree.TempFoundingParty, survivors / 2)
+                    : crowded ? survivors / DemoCrowding.TempCrowdingShareDivisor : survivors / config.EmigrationShareDivisor;
                 var scoreSites = config.SharedCatchmentEnabled && config.HumanLifecycleEnabled;
                 // New-World 第 02-3 步（效能）：別支開拓隊的目的格先建集合；條件都是純判斷，便宜的先查（結果相同）。
                 var foundingTargets = nextMigrations.Where(b => b.Founding).Select(b => b.Destination).ToHashSet();
@@ -1274,7 +1279,9 @@ internal static class DemoWeeklySettlement
 
                     events.Add(Stamp(new DemoSettlementEvent(week, worldTime, settlement.Id, settlement.Name,
                         DemoSettlementEventKind.Emigration, emigrants,
-                        (crowded
+                        (decreed is not null
+                            ? $"{decreed}，"
+                            : crowded
                             ? $"人口接近附近來源上限：本週取用來源只剩 {slack}（＜需求 {demand} 的 TEMP {DemoCrowding.TempCrowdingSlackPercent}%），"
                               + "在挨餓之前分出一戶，"
                             : $"本週缺糧 {shortage}；TEMP {config.KnownRouteMaxSteps} 格內可達聚落的消息都已傳到、沒有一個有糧，")
@@ -1283,7 +1290,7 @@ internal static class DemoWeeklySettlement
                               + $"航程 {site.Length - 1} 格（TEMP 每週 1 格），攜帶糧食 {foodOut}"
                             : $"前往 {destination} 開拓新聚落（TEMP 選址：{searchSteps} 格內有水源的空地），"
                               + $"路線 {site.Length - 1} 格（TEMP 每週 1 格），攜帶糧食 {foodOut}"),
-                        batch.Id), crowded ? 0 : hungerEventId));
+                        batch.Id), crowded || decreed is not null ? 0 : hungerEventId));
                     migrationLedgers.Add(new DemoMigrationWeekLedger(
                         week, batch.Id, settlement.Id, 0,
                         batch.Cell, batch.Cell, Departed: true, Arrived: false,

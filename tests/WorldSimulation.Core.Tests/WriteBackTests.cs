@@ -26,4 +26,15 @@ public sealed class WriteBackTests
         Assert.Equal(s.World.CommittedWeeks + 1, s.World.Decrees[0].Week);
         Assert.Equal(LifeEffect.Parse("建國", "測試"), new LifeEffect("建國", "", 0));
     }
+    [Fact]
+    public void FoundingIssuesADecreeAndWaits()
+    {
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        s.ApplyForTest("開拓");
+        var d = Assert.Single(s.World.Decrees);
+        Assert.Equal((DemoDecreeKind.Found, s.Here, s.Character.Name), (d.Kind, d.SettlementId, d.Person));
+        Assert.True(s.HoldsForTest("標記:開拓中"));
+        Assert.Contains("建城成功", LifeSession.WorldFlags);
+    }
 }
