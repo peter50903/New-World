@@ -105,4 +105,19 @@ public sealed class ActionsTests
         Assert.Contains(count, o => o.Text == "命令高階貴族照你的話做");
         Assert.DoesNotContain(count, o => o.Text.StartsWith("亮出你的身分", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void StoryEventsCanUseGenericActions()
+    {
+        // 行-7：攔路強盜（A_A02）掛上盜匪：手寫的拔刀、說服之外多了欺騙、逃跑……，但不重複列戰鬥、說服，也不列離開。
+        var robbers = LifeCatalog.Default.Events.Single(e => e.Id == "A_A02");
+        var texts = robbers.Options.Select(o => o.Text).ToList();
+        Assert.Contains("拔刀應戰", texts);
+        Assert.Contains("編個謊騙過盜匪", texts);
+        Assert.Contains("轉身逃跑", texts);
+        Assert.DoesNotContain("和盜匪打一場", texts);
+        Assert.DoesNotContain("說服盜匪", texts);
+        Assert.Equal(texts.Count, robbers.Options.Select(o => o.No).Distinct().Count());
+        Assert.Throws<InvalidDataException>(() => Encounters.Options("盜匪", "", "", 1, "測試", new[] { "跳舞" }));
+    }
 }

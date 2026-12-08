@@ -365,6 +365,9 @@ public sealed class LifeCatalog
                 LifeEffect.ParseList(o["成功效果"], where), o["成功文字"], LifeEffect.ParseList(o["失敗效果"], where), o["失敗文字"]);
             return Checked(option, where);
         }).OrderBy(x => x.No).ToArray());
+        var targets = Csv.ReadEmbedded("event_targets.csv").ToDictionary(r => r["事件"], StringComparer.Ordinal);
+        foreach (var id in targets.Keys.Where(id => events.All(e => e["編號"] != id)))
+            throw new InvalidDataException($"event_targets.csv：事件「{id}」不存在。");
         // 行-2、行-3：每種對象都要能產生合法的行為選項。
         foreach (var being in Encounters.Beings.Keys)
             Encounters.Options(being, "", "", 1, $"beings.csv {being}");
@@ -383,6 +386,11 @@ public sealed class LifeCatalog
             if (e.GetValueOrDefault("對象", "") is { Length: > 0 } being)
                 opts = opts.Concat(Encounters.Options(being, e.GetValueOrDefault("得到", ""), e.GetValueOrDefault("失去", ""),
                     opts.Length == 0 ? 1 : opts.Max(o => o.No) + 1, where).Select(o => Checked(o, where))).ToArray();
+            // 行-7：劇情事件掛上對象（event_targets.csv），手寫選項之外也能用通用行為；已有的出路不重複列「離開」。
+            else if (targets.TryGetValue(id, out var t))
+                opts = opts.Concat(Encounters.Options(t["對象"], t["得到"], t["失去"], opts.Max(o => o.No) + 1, $"event_targets.csv {id}",
+                    t["不用"].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Append("離開").ToArray())
+                    .Select(o => Checked(o, where))).ToArray();
             if (!opts.Any(o => o.Conditions.Count == 0))
                 throw new InvalidDataException($"{where}：至少要有一個沒有條件的選項。");
             CheckTerms(e["內容"], where);
