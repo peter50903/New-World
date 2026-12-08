@@ -79,8 +79,12 @@ public static class Encounters
     private static string Join(params string[] parts) => string.Join(";", parts.SelectMany(p => p.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
 
     /// <summary>行-1：依對象產生這次遭遇的選項（從 <paramref name="firstNo"/> 開始編號）。</summary>
-    public static IReadOnlyList<LifeEventOption> Options(string beingName, string gain, string loss, int firstNo, string where)
+    public static IReadOnlyList<LifeEventOption> Options(string beingName, string gain, string loss, int firstNo, string where,
+        IReadOnlyCollection<string>? skip = null)
     {
+        skip ??= Array.Empty<string>();
+        if (skip.FirstOrDefault(n => Actions.All(a => a.Name != n)) is { } unknown)
+            throw new InvalidDataException($"{where}：不用的行為「{unknown}」不在 actions.csv。");
         if (!Beings.TryGetValue(beingName, out var b))
             throw new InvalidDataException($"{where}：對象「{beingName}」不在 beings.csv，可用：{string.Join("、", Beings.Keys)}。");
         gain = gain.Length > 0 ? gain : b.Gain;
@@ -98,7 +102,8 @@ public static class Encounters
         var no = firstNo;
         foreach (var a in Actions)
         {
-            if (a.Occasion == "敵意" && !b.Hostile || a.Occasion == "和平" && b.Hostile || b.Excluded.Contains(a.Name) || a.Name == "購買" && !b.Trades)
+            if (a.Occasion == "敵意" && !b.Hostile || a.Occasion == "和平" && b.Hostile || b.Excluded.Contains(a.Name) || a.Name == "購買" && !b.Trades
+                || skip.Contains(a.Name))
                 continue;
             var at = $"{where} 行為「{a.Name}」";
             var conditions = LifeCondition.ParseList(Join(T(a.Conditions)), at);
