@@ -348,12 +348,14 @@ public sealed partial class DemoObserverWorld
     /// New-World 權-7、權-8：玩家下詔令——在下一次還沒結算的週套用（勢力變化的最前面），記進那一週的週報。
     /// 希望時代沒有勢力，詔令照樣記下但不生效。
     /// </summary>
-    public DemoDecree IssueDecree(DemoDecreeKind kind, int settlementId, string cause)
+    public DemoDecree IssueDecree(DemoDecreeKind kind, int settlementId, string cause, string person = "", DemoTempSex sex = DemoTempSex.Male, int birthYear = 0)
     {
+        if (kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing)
+            ArgumentException.ThrowIfNullOrWhiteSpace(person);
         if (!Enum.IsDefined(kind))
             throw new ArgumentOutOfRangeException(nameof(kind));
         ArgumentException.ThrowIfNullOrWhiteSpace(cause);
-        var decree = new DemoDecree(CommittedWeeks + 1, kind, settlementId, cause);
+        var decree = new DemoDecree(CommittedWeeks + 1, kind, settlementId, cause, person, sex, birthYear);
         _decrees = _decrees.Add(decree);
         return decree;
     }
@@ -1196,7 +1198,8 @@ public sealed partial class DemoObserverWorld
                     id => _culture.MainCultureOf(id) is { } c && _culture.Culture(c)?.Traits.Contains("CT_STRONG_RULE") == true, // 第 08-8 章 B2
                     HeroDeeds(checked(CommittedWeeks + 1)), // 第 08-10i 章：上一週立下事蹟的聚落出一位英雄；第 08-101 章：奇蹟時代鄰近的聚落也出一位
                     HouseGivenNames, // 第 08-10k 節：世襲取名避開這一脈用過的名
-                    SuccessionLawOf); // New-World 權-5：繼位照聚落主要文化的繼承法
+                    SuccessionLawOf, // New-World 權-5：繼位照聚落主要文化的繼承法
+                    _decrees); // New-World 權-8：玩家即位、辭世
                 DemoPerf.Mark("生死");
                 // 第 08-6 章：生死之後累積知識（習得技術、時代開始的事件接在本週事件之後）。
                 var report = lifecycle.Outcome.Report;

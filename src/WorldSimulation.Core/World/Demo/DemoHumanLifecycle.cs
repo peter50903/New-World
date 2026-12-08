@@ -37,7 +37,8 @@ internal static class DemoHumanLifecycle
     public static (DemoWeeklyOutcome Outcome, DemoCohortDemography Population) Apply(
         DemoWeeklyOutcome weekly, DemoCohortDemography opening, DemoPopulationDraws draws, DemoNames names, long firstNewEventId = 1,
         DemoKnowledgeState? knowledge = null, Func<int, bool>? strongRule = null, IReadOnlySet<int>? heroDeeds = null,
-        Func<long, IReadOnlyCollection<string>>? houseGiven = null, Func<int, DemoSuccessionLaw>? succession = null)
+        Func<long, IReadOnlyCollection<string>>? houseGiven = null, Func<int, DemoSuccessionLaw>? succession = null,
+        IReadOnlyList<DemoDecree>? decrees = null) // New-World 權-8：玩家的即位與辭世詔令（全部；依週篩選）
     {
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(weekly);
@@ -99,7 +100,10 @@ internal static class DemoHumanLifecycle
         }
 
         // 第 07-1 章 b 節：代表人物本人的老死（以本人的實體 ID 抽 POP 流局部亂數），所屬年齡群至少死這麼多人。
+        // New-World 權-8：玩家本人活著時不老死（他死了會有辭世詔令）。
+        var isPlayer = decrees is { Count: > 0 } ? DemoDecree.PlayerAt(decrees, report.Week) : (_ => false);
         var repDeaths = moved.Representatives
+            .Where(r => !isPlayer(r))
             // 第 14-1 章第 5 項：編號夠大、可能等於某個年齡群抽樣鍵的代表人物改用自己的動作碼（小編號照舊，既有世界不變）。
             .Where(r => draws.Hit(r.Id, report.Week,
                 r.Id < DemoCohortDemography.MinCohortKey ? DemoPopulationAction.NaturalDeath : DemoPopulationAction.RepresentativeDeath,
@@ -128,7 +132,8 @@ internal static class DemoHumanLifecycle
         // ④ 第 07-1 章 b 節：代表人物卸任（老死、聚落無人）與補任。
         var entityAllocator = EntityIdAllocator.Restore(weekly.EntityIds);
         var (population, appointments, exits) = Representatives(outcome.Population, repDeaths, report, weekly.Sites, day, entityAllocator, names,
-            knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven, succession);
+            knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven, succession,
+            decrees?.Where(d => d.Week == report.Week && d.Kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing).ToArray());
 
         DemoPerf.Mark("生死：代表人物");
         var eventSums = outcome.Events.GroupBy(e => (e.Kind, e.SettlementId, e.BatchId)).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
@@ -256,8 +261,10 @@ internal static class DemoHumanLifecycle
             DemoWorldSites sites, int day, EntityIdAllocator ids, DemoNames names, DemoKnowledgeState knowledge,
             IReadOnlyList<DemoRepresentative> starved, Func<int, bool>? strongRule = null,
             IReadOnlyList<DemoRepresentative>? disasterVictims = null, IReadOnlySet<int>? heroDeeds = null,
-            Func<long, IReadOnlyCollection<string>>? houseGiven = null, Func<int, DemoSuccessionLaw>? succession = null)
+            Func<long, IReadOnlyCollection<string>>? houseGiven = null, Func<int, DemoSuccessionLaw>? succession = null,
+            IReadOnlyList<DemoDecree>? decrees = null)
     {
+        decrees ??= Array.Empty<DemoDecree>();
         // 第 08-10k 節：世襲取名避開這一脈用過的名（沒給＝只避開父母的名）。
         IReadOnlyCollection<string> Avoid(DemoRepresentative parent) => houseGiven?.Invoke(parent.Id) ?? new[] { DemoNames.GivenOf(parent.Name) };
         var exits = starved.Select(r => new DemoRepresentativeExit(r.Id, r.SettlementId, $"餓死（{DemoCohortDemography.AgeAt(r.BirthYear, day)} 歲）"))
@@ -266,9 +273,19 @@ internal static class DemoHumanLifecycle
             .ToList();
         var current = new List<DemoRepresentative>();
         var diedIds = died.Select(r => r.Id).ToHashSet();
+        // New-World 權-7、權-8：玩家辭世（照繼承法傳位）；玩家即位（原本的領袖讓位）。
+        var passed = new List<DemoRepresentative>();
+        var crowns = decrees.Where(d => d.Kind == DemoDecreeKind.Crown).GroupBy(d => d.SettlementId).ToDictionary(g => g.Key, g => g.Last());
         foreach (var r in population.Representatives)
         {
-            if (diedIds.Contains(r.Id))
+            if (r.Role == DemoRepresentativeRole.Leader && decrees.Any(d => d.Kind == DemoDecreeKind.Passing && d.SettlementId == r.SettlementId && d.Person == r.Name))
+            {
+                exits.Add(new DemoRepresentativeExit(r.Id, r.SettlementId, $"辭世（{DemoCohortDemography.AgeAt(r.BirthYear, day)} 歲）"));
+                passed.Add(r);
+            }
+            else if (r.Role == DemoRepresentativeRole.Leader && crowns.TryGetValue(r.SettlementId, out var crown) && !diedIds.Contains(r.Id))
+                exits.Add(new DemoRepresentativeExit(r.Id, r.SettlementId, $"讓位給{crown.Person}"));
+            else if (diedIds.Contains(r.Id))
                 exits.Add(new DemoRepresentativeExit(r.Id, r.SettlementId, $"老死（{DemoCohortDemography.AgeAt(r.BirthYear, day)} 歲）"));
             else if (population.ResidentsOf(r.SettlementId) == 0)
                 exits.Add(new DemoRepresentativeExit(r.Id, r.SettlementId, "聚落無人"));
@@ -277,7 +294,7 @@ internal static class DemoHumanLifecycle
         }
 
         // 第 08-10g 章：本週離世的領袖（世襲時子女接任）。
-        var goneLeaders = died.Concat(starved).Concat(disasterVictims ?? Array.Empty<DemoRepresentative>())
+        var goneLeaders = died.Concat(starved).Concat(disasterVictims ?? Array.Empty<DemoRepresentative>()).Concat(passed)
             .Where(r => r.Role == DemoRepresentativeRole.Leader).GroupBy(r => r.SettlementId).ToDictionary(g => g.Key, g => g.OrderBy(r => r.Id).First());
         var appointments = new List<DemoRepresentative>();
         // 第 08-13 章第 5 節：在任者依聚落分組（原本每次掃全部在任者；結果相同）。
@@ -325,11 +342,20 @@ internal static class DemoHumanLifecycle
                         parent = gone;
                     }
                 }
+                // New-World 權-8：玩家即位——從玩家性別、年紀最接近的成年年齡群具名化，名字用玩家的。
+                DemoDecree? crowned = null;
+                if (role == DemoRepresentativeRole.Leader && crowns.TryGetValue(settlement.Id, out var c)
+                    && adults.Where(g => Free(g) > 0 && g.Sex == c.Sex).OrderBy(g => Math.Abs(g.BirthYear - c.BirthYear)).ThenBy(g => g.BirthYear).FirstOrDefault() is { } self)
+                {
+                    pick = self;
+                    parent = null;
+                    crowned = c;
+                }
                 if (pick is null) continue;
                 var id = DemoEntityIds.NextLong(ids);
-                var name = parent is null ? names.Person(id, pick.Sex)
+                var name = crowned is not null ? crowned.Person : parent is null ? names.Person(id, pick.Sex)
                     : names.PersonOfHouse(id, pick.Sex, DemoNames.FamilyOf(parent.Name), Avoid(parent));
-                var traits = role == DemoRepresentativeRole.Leader // 第 08-22c 章：性格＋身體特質＋傳說特性
+                var traits = crowned is not null ? DemoTrait.None : role == DemoRepresentativeRole.Leader // 第 08-22c 章：性格＋身體特質＋傳說特性
                     ? DemoTraits.RollPerson(k => names.TraitDraw(id, k), parent?.Traits ?? DemoTrait.None, DemoTraits.TempLeaderLegendPercent) : DemoTrait.None;
                 var person = new DemoRepresentative(id, settlement.Id, role, name, pick.Sex, pick.BirthYear, report.Week, parent?.Id ?? 0, traits);
                 current.Add(person);

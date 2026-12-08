@@ -8,10 +8,34 @@ public enum DemoDecreeKind
 
     /// <summary>篡位：玩家接管所在國度的王座（記「篡位」；國家、首都、王座所在與隸屬都不變）。</summary>
     Usurp = 2,
+
+    /// <summary>即位：玩家成為那個聚落的具名領袖（原本的領袖讓位）；活著時不會被歷史引擎安排老死。</summary>
+    Crown = 3,
+
+    /// <summary>辭世：玩家死了，他的領袖位子照當地繼承法傳下去。</summary>
+    Passing = 4,
 }
 
 /// <summary>
 /// New-World 權-8：玩家的詔令。<see cref="Week"/>＝套用它的週結算（下達時還沒結算的第一週）；
 /// 存在世界狀態裡，讀檔重播週報時一起重播，存檔驗證照樣成立。
 /// </summary>
-public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId, string Cause);
+public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId, string Cause,
+    string Person = "", DemoTempSex Sex = DemoTempSex.Male, int BirthYear = 0)
+{
+    /// <summary>
+    /// 權-8：玩家本人在歷史引擎裡的代表人物（在某週時）——即位過、還沒辭世的那一位：同一個聚落、同名的領袖。
+    /// </summary>
+    public static Func<DemoRepresentative, bool> PlayerAt(IReadOnlyList<DemoDecree> decrees, int week)
+    {
+        var crowned = new HashSet<(int, string)>();
+        foreach (var d in decrees.Where(d => d.Week <= week))
+        {
+            if (d.Kind == DemoDecreeKind.Crown)
+                crowned.Add((d.SettlementId, d.Person));
+            else if (d.Kind == DemoDecreeKind.Passing && d.Week < week)
+                crowned.Remove((d.SettlementId, d.Person));
+        }
+        return r => r.Role == DemoRepresentativeRole.Leader && crowned.Contains((r.SettlementId, r.Name));
+    }
+}
