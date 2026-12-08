@@ -786,6 +786,15 @@ public sealed partial class LifeSession
                 break;
             case "國策":
                 break; // 不在位就沒有國策可下
+            // 權-14：宣戰（向最近的鄰國出兵）、求和（攻方收兵；守方割地）。
+            case "宣戰" when RealmTop is { } warTop:
+                World.IssueDecree(DemoDecreeKind.War, World.Realms().Seat(warTop), $"{c.Name}下令出兵", c.Name, c.Sex);
+                break;
+            case "求和" when RealmTop is { } peaceTop:
+                World.IssueDecree(DemoDecreeKind.Peace, World.Realms().Seat(peaceTop), $"{c.Name}遣使求和", c.Name, c.Sex);
+                break;
+            case "宣戰" or "求和":
+                break;
             case "開拓":
                 // 權-7：帶著追隨者到附近的空地建新聚落；抵達後玩家搬過去、成為那裡的主人（見 CheckFounding）。
                 World.IssueDecree(DemoDecreeKind.Found, Here, $"{c.Name}帶著追隨者離開{HereName}，去尋找無主之地", c.Name, c.Sex);
@@ -925,6 +934,7 @@ public sealed partial class LifeSession
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
             "陣營" => Temperament.Alignment(c),
             "在位" => RealmTop is null ? "否" : "是",
+            "交戰" => RealmTop is { } fightTop && World.Realms().Wars.Values.Any(w => w.AttackerId == fightTop || w.DefenderId == fightTop) ? "是" : "否",
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,

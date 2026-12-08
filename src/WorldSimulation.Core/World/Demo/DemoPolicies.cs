@@ -3,7 +3,7 @@ namespace WorldSimulation.Core.World.Demo;
 /// <summary>New-World 權-10～權-12：玩家的國策（記在王座所在的聚落，對整個國度生效，直到再改）。</summary>
 public static class DemoPolicies
 {
-    public const string Tax = "賦稅", Faith = "宗教", Levy = "兵役";
+    public const string Tax = "賦稅", Faith = "宗教", Levy = "兵役", Gender = "性別法", Order = "繼承方式", Slavery = "奴隸制", Foreigners = "外族待遇";
 
     /// <summary>每種國策可選的值（第一個是預設）。</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Choices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -11,6 +11,11 @@ public static class DemoPolicies
         [Tax] = new[] { "平常", "苛徵", "輕徭" },
         [Faith] = new[] { "不干涉", "信仰自由", "立國教", "迫害異教" },
         [Levy] = new[] { "募兵", "徵兵", "裁軍" },
+        // 權-15：法律。「依文化」「依信仰」＝不改。
+        [Gender] = new[] { "依文化", "限男", "男性優先", "男女平等", "女性優先", "限女" },
+        [Order] = new[] { "依文化", "長嗣", "幼嗣", "家族年長" },
+        [Slavery] = new[] { "依信仰", "合法", "受限", "禁止" },
+        [Foreigners] = new[] { "依信仰", "歡迎", "冷淡", "排斥" },
     };
 
     /// <summary>【TEMP】權-11：糧稅比例（%）與忠誠；權-12：宗教國策的忠誠。</summary>
@@ -55,6 +60,15 @@ public static class DemoPolicies
         "輕徭" => TempLightTaxPercent,
         _ => DemoFoodTax.TempTaxPercent,
     };
+
+    /// <summary>權-15：國度更改過的繼承法（沒改＝原本的）。</summary>
+    public static DemoSuccessionLaw Succession(DemoSuccessionLaw law, string gender, string order)
+    {
+        ArgumentNullException.ThrowIfNull(law);
+        var g = Enum.GetValues<DemoGenderLaw>().Where(x => DemoSuccessionLaw.GenderName(x) == gender).Select(x => (DemoGenderLaw?)x).FirstOrDefault() ?? law.Gender;
+        var o = Enum.GetValues<DemoSuccessionOrder>().Where(x => DemoSuccessionLaw.OrderName(x) == order).Select(x => (DemoSuccessionOrder?)x).FirstOrDefault() ?? law.Order;
+        return g == law.Gender && o == law.Order ? law : new DemoSuccessionLaw(g, o);
+    }
 
     /// <summary>權-13：國策下王軍的兵力（%）。</summary>
     public static int LevyPercent(string levy) => levy switch

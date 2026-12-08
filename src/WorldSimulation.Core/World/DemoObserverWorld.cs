@@ -468,7 +468,17 @@ public sealed partial class DemoObserverWorld
 
     /// <summary>New-World 權-5：聚落（領地）用它主要文化的繼承法；沒有主要文化時用預設（男女平等長嗣）。</summary>
     public DemoSuccessionLaw SuccessionLawOf(int settlementId)
-        => _culture.MainCultureOf(settlementId) is { } c ? CultureSuccessionLaw(c) : DemoSuccessionLaw.Default;
+    {
+        var law = _culture.MainCultureOf(settlementId) is { } c ? CultureSuccessionLaw(c) : DemoSuccessionLaw.Default;
+        // New-World 權-15：國度改過繼承法就照國策（沒有國策詔令時照文化，與原本一致）。
+        if (!_decrees.Any(d => d.Kind == DemoDecreeKind.Policy))
+            return law;
+        var top = DemoRealms.Top(settlementId, Realms().Liege);
+        return DemoPolicies.Succession(law, PolicyOf(top, DemoPolicies.Gender), PolicyOf(top, DemoPolicies.Order));
+    }
+
+    /// <summary>New-World 權-15：某聚落所屬國度的國策。</summary>
+    public string PolicyAtSettlement(int settlementId, string key) => PolicyOf(DemoRealms.Top(settlementId, Realms().Liege), key);
 
     public DemoSettlementChronicle ChronicleOf(int settlementId)
         => _chronicle.GetValueOrDefault(settlementId) ?? DemoSettlementChronicle.Empty;
