@@ -792,7 +792,8 @@ internal static class DemoWeeklySettlement
         Func<int, int>? sailReach = null, // 第 08-44 章：開拓隊渡海最遠幾格海路（0＝出不了海）
         IReadOnlySet<DemoCellRef>? seaBlocked = null, // 第 08-44 章：海上怪物佔的海（航路避開）
         Func<int, int>? spoilageCutPercent = null, // 第 08-37 章：糧倉讓存糧腐敗少幾 %
-        Func<int, string?>? decreedFounding = null) // New-World 權-7：本週玩家下令開拓的聚落 → 原因（沒有＝null）
+        Func<int, string?>? decreedFounding = null, // New-World 權-7：本週玩家下令開拓的聚落 → 原因（沒有＝null）
+        Func<int, long>? taxPercentOf = null) // New-World 權-11：上級聚落所屬國度的糧稅比例（沒給＝預設）
     {
         // 第 08-6 章 b 節：希望時代的「不餓死」是時代特性——世界進入開拓時代後恢復餓死（使用者 2026-10-23）。
         var hope = hopeRules ?? config.HopeEra;
@@ -1431,7 +1432,7 @@ internal static class DemoWeeklySettlement
 
         // 第 08-19g 章（使用者 2026-11-15：上級聚集地可以向下級聚集地徵收糧食稅）：期末存糧超過留底的部分，繳一成給直屬上級。
         if (liegeOf is not null)
-            DemoFoodTax.Collect(ledgers, nextFood, liegeOf, config.FoodPerPersonPerWeek);
+            DemoFoodTax.Collect(ledgers, nextFood, liegeOf, config.FoodPerPersonPerWeek, taxPercentOf);
         // 第 08-23 章（使用者 2026-11-18：理想的情況是一個小鎮主要的糧食由多個村莊提供、販賣）：糧稅之後，村莊把餘糧賣給附近的市集。
         if (isMarket is not null && barters is not null && map is not null)
             DemoFoodTrade.Trade(ledgers, nextFood, weekSites, isMarket, barters, config.FoodPerPersonPerWeek, seaMarkets);

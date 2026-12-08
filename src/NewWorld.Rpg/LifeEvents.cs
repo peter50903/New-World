@@ -7,7 +7,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -62,6 +62,10 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 if (key == "外族待遇" && value.Split('|').FirstOrDefault(v => !Treatment.Levels.Contains(v)) is { } badTreat)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badTreat}」不是 同族、歡迎、冷淡、排斥。");
                 // 態-19、態-20：陣營與性格。
+                if (key == "在位" && value is not ("是" or "否"))
+                    throw new InvalidDataException($"{where}：條件「{text}」要寫成 在位=是 或 在位=否。");
+                if (key == "國策" && value.Split('|').FirstOrDefault(v => DemoPolicies.Choices.Values.All(c => !c.Contains(v))) is { } badPolicy)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badPolicy}」不是任何國策的選項。");
                 if (key == "陣營" && value.Split('|').FirstOrDefault(v => !Temperament.Alignments.Contains(v)) is { } badAlign)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badAlign}」不是九種陣營之一。");
                 if (key == "性格" && value.Split('|').FirstOrDefault(v => !Temperament.Sides.Contains(v)) is { } badTrait)
@@ -117,6 +121,13 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             if (!Places.Destinations.Contains(text[3..]))
                 throw new InvalidDataException($"{where}：「{text}」的目的地不存在，可用：{string.Join("、", Places.Destinations)}。");
             return new LifeEffect("遷居", text[3..], 0);
+        }
+        // 權-10：國策詔令（國策:賦稅=苛徵）。
+        if (text.StartsWith("國策:", StringComparison.Ordinal))
+        {
+            if (DemoPolicies.Parse(text[3..]) is null)
+                throw new InvalidDataException($"{where}：「{text}」不是合法的國策，可用：{string.Join("；", DemoPolicies.Choices.Select(kv => kv.Key + "=" + string.Join("|", kv.Value)))}。");
+            return new LifeEffect("國策", text[3..], 0);
         }
         foreach (var prefix in new[] { "解咒:", "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:", "失去部屬:", "部屬:", "失去稱號:", "稱號:" })
         {

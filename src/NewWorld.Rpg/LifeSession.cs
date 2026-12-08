@@ -447,6 +447,9 @@ public sealed partial class LifeSession
         if (cost > 0 && Treated == "排斥")
             cost += Treatment.TempShunnedExtraCost;
         // 族-9：一段比半年長時，收支照半年的倍數算。
+        // 權-11：在位時，賦稅國策改變收入（【TEMP】苛徵 ×1.5、輕徭 ×0.7）。
+        if (RealmTop is { } taxed)
+            income = World.PolicyOf(taxed, DemoPolicies.Tax) switch { "苛徵" => income * 3 / 2, "輕徭" => income * 7 / 10, _ => income };
         income *= Race.HalfYearsPerPeriod;
         cost *= Race.HalfYearsPerPeriod;
         Character.Gold += income;
@@ -777,6 +780,12 @@ public sealed partial class LifeSession
                 Crown(Here);
                 c.Biography.Add($"{Age} 歲：在{HereName}自立。");
                 break;
+            case "國策" when RealmTop is { } top:
+                // 權-10：國策詔令記在王座所在的聚落。
+                World.IssueDecree(DemoDecreeKind.Policy, World.Realms().Seat(top), $"{c.Name}定下國策：{effect.Target}", c.Name, c.Sex, policy: effect.Target);
+                break;
+            case "國策":
+                break; // 不在位就沒有國策可下
             case "開拓":
                 // 權-7：帶著追隨者到附近的空地建新聚落；抵達後玩家搬過去、成為那裡的主人（見 CheckFounding）。
                 World.IssueDecree(DemoDecreeKind.Found, Here, $"{c.Name}帶著追隨者離開{HereName}，去尋找無主之地", c.Name, c.Sex);
@@ -856,6 +865,12 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
+        // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
+        if (condition.Key == "國策")
+        {
+            var any = RealmTop is { } realm && condition.Value.Split('|').Any(v => DemoPolicies.Choices.Any(kv => kv.Value.Contains(v) && World.PolicyOf(realm, kv.Key) == v));
+            return condition.Op == "=" ? any : !any;
+        }
         // 態-20：性格=勇敢|貪婪＝偏向其中任一邊 20 以上。
         if (condition.Key == "性格")
         {
@@ -909,6 +924,7 @@ public sealed partial class LifeSession
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
             "陣營" => Temperament.Alignment(c),
+            "在位" => RealmTop is null ? "否" : "是",
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",
             _ => null,
@@ -1143,6 +1159,17 @@ public sealed partial class LifeSession
         else
         {
             _worldFlags.Add("建城失敗");
+        }
+    }
+
+    /// <summary>權-10：玩家在位時統治的國度（頂層聚落；不在位＝null）。</summary>
+    public int? RealmTop
+    {
+        get
+        {
+            if (!Character.Alive || RuledSettlements.FirstOrDefault(id => Places.Living(World, id)) is not { } seat || seat == 0)
+                return null;
+            return DemoRealms.Top(seat, World.Realms().Liege);
         }
     }
 

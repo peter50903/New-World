@@ -348,16 +348,40 @@ public sealed partial class DemoObserverWorld
     /// New-World 權-7、權-8：玩家下詔令——在下一次還沒結算的週套用（勢力變化的最前面），記進那一週的週報。
     /// 希望時代沒有勢力，詔令照樣記下但不生效。
     /// </summary>
-    public DemoDecree IssueDecree(DemoDecreeKind kind, int settlementId, string cause, string person = "", DemoTempSex sex = DemoTempSex.Male, int birthYear = 0)
+    public DemoDecree IssueDecree(DemoDecreeKind kind, int settlementId, string cause, string person = "", DemoTempSex sex = DemoTempSex.Male, int birthYear = 0,
+        string policy = "")
     {
+        if (kind == DemoDecreeKind.Policy && DemoPolicies.Parse(policy) is null)
+            throw new ArgumentException($"國策「{policy}」不合法。", nameof(policy));
         if (kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing)
             ArgumentException.ThrowIfNullOrWhiteSpace(person);
         if (!Enum.IsDefined(kind))
             throw new ArgumentOutOfRangeException(nameof(kind));
         ArgumentException.ThrowIfNullOrWhiteSpace(cause);
-        var decree = new DemoDecree(CommittedWeeks + 1, kind, settlementId, cause, person, sex, birthYear);
+        var decree = new DemoDecree(CommittedWeeks + 1, kind, settlementId, cause, person, sex, birthYear, policy);
         _decrees = _decrees.Add(decree);
         return decree;
+    }
+
+    /// <summary>New-World 權-10：某週各國度的國策（沒有國策詔令時回傳 null，一律預設）。</summary>
+    private Func<int, string, string>? PolicyAt(int week)
+    {
+        if (!_decrees.Any(d => d.Kind == DemoDecreeKind.Policy && d.Week <= week))
+            return null;
+        var fold = Realms();
+        return (top, key) => DemoPolicies.Of(_decrees, week, fold, top, key);
+    }
+
+    /// <summary>New-World 權-10：目前（下一個結算週）某國度的國策。</summary>
+    public string PolicyOf(int top, string key) => DemoPolicies.Of(_decrees, checked(CommittedWeeks + 1), Realms(), top, key);
+
+    /// <summary>New-World 權-11：某週上級聚落所屬國度的糧稅比例（沒有國策詔令時回傳 null）。</summary>
+    private Func<int, long>? TaxPercentOf(int week)
+    {
+        if (PolicyAt(week) is not { } policy)
+            return null;
+        var fold = Realms();
+        return liege => DemoPolicies.TaxPercent(policy(DemoRealms.Top(liege, fold.Liege), DemoPolicies.Tax));
     }
 
     /// <summary>New-World 權-7：某週玩家下令開拓的聚落 → 原因（沒有詔令時回傳 null，結算照舊）。</summary>
@@ -1207,7 +1231,8 @@ public sealed partial class DemoObserverWorld
                 sailReach: id => IsPort(id) ? DemoSeaLanes.TempPortVoyageReach : CanSail(id) ? DemoSeaLanes.TempBoatVoyageReach : 0, // 第 08-44 章：航海殖民
                 seaBlocked: nestsNow.Where(n => n.AtSea && !n.Dormant && n.Monsters > 0).SelectMany(n => n.Cells).Concat(SeaIce()).ToHashSet(), // 第 08-101 章：結冰的海
                 spoilageCutPercent: id => BuildingBonus(id).SpoilageCutPercent, // 第 08-37 章：糧倉
-                decreedFounding: DecreedFounding(checked(CommittedWeeks + 1))); // New-World 權-7：玩家下令開拓
+                decreedFounding: DecreedFounding(checked(CommittedWeeks + 1)), // New-World 權-7：玩家下令開拓
+                taxPercentOf: TaxPercentOf(checked(CommittedWeeks + 1))); // New-World 權-11：賦稅國策
             DemoPerf.Mark("週結算");
             commit.StageLedger(outcome);
             Checkpoint(DemoCommitStage.AfterLedgerStaged);
@@ -1305,7 +1330,7 @@ public sealed partial class DemoObserverWorld
                 var realmEvents = _knowledge.Era == DemoEra.Hope ? (IReadOnlyList<DemoSettlementEvent>)Array.Empty<DemoSettlementEvent>()
                     : DemoRealms.Advance(report.Week, report.WorldTime, Realms(),
                         RealmContext(lifecycle.Outcome.Sites, id => lifecycle.Population.ResidentsOf(id), culture, lifecycle.Population.Representatives)
-                            with { Decrees = _decrees.Where(d => d.Week == report.Week).ToArray() }, // New-World 權-8：本週的玩家詔令
+                            with { Decrees = _decrees.Where(d => d.Week == report.Week).ToArray(), Policy = PolicyAt(report.Week) }, // New-World 權-8、權-10：本週的玩家詔令與國策
                         DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier, DemoTerritory.MapScalePercent(Map)), _rng, laws.Rebellions, // 第 08-100 章：大地圖影響範圍放大
                         checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count),
                         conquestEra: knowledge.Era == DemoEra.Conquest, wars: laws.Wars, cityWars: true); // 第 08-19e 章：征服時代的王國戰爭
@@ -1490,7 +1515,7 @@ public sealed partial class DemoObserverWorld
         foreach (var c in _ageChanges) // 第 08-6c 章：指定時代（沒指定過時不寫）
             sb.Append(inv, $"agelog{c.AfterWeek}={(c.Age is { } age ? age.ToString() : "auto")};");
         foreach (var d in _decrees) // New-World 權-8：玩家詔令（沒有時不寫，舊存檔的指紋不變）
-            sb.Append(inv, $"decree{d.Week}={(int)d.Kind}@{d.SettlementId}:{d.Cause};");
+            sb.Append(inv, $"decree{d.Week}={(int)d.Kind}@{d.SettlementId}:{d.Cause}{(d.Policy.Length > 0 ? "/" + d.Policy : "")};");
         foreach (var week in _weeks.Where(w => w.Week >= windowStart))
         {
             sb.Append(inv, $"week{week.Week}@{week.WorldTime.Ticks}:ids{week.EntityIdNextOpening}-{week.EntityIdNextClosing};");
