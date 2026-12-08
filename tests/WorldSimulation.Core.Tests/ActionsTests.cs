@@ -98,7 +98,11 @@ public sealed class ActionsTests
         var farmer = Encounters.Options("農民", "", "", 1, "測試");
         var privilege = farmer.Single(o => o.Text == "亮出你的身分，要農民讓步");
         Assert.All(privilege.Conditions, c => Assert.True(s.HoldsForTest($"{c.Key}{c.Op}{c.Value}")));
+        // 沒有任何身分達得到的命令與特權不列出來。
         var dragon = Encounters.Options("巨龍", "", "", 1, "測試");
-        Assert.Contains(dragon.Single(o => o.Text == "命令巨龍照你的話做").Conditions, c => c.Key == "地位" && c.Value == "9");
+        Assert.DoesNotContain(dragon, o => o.Text.StartsWith("命令", StringComparison.Ordinal) || o.Text.StartsWith("亮出你的身分", StringComparison.Ordinal));
+        var count = Encounters.Options("高階貴族", "", "", 1, "測試");
+        Assert.Contains(count, o => o.Text == "命令高階貴族照你的話做");
+        Assert.DoesNotContain(count, o => o.Text.StartsWith("亮出你的身分", StringComparison.Ordinal));
     }
 }
