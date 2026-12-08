@@ -33,6 +33,9 @@ public sealed partial class LifeSession
     /// <summary>時-18：權重達到這個值的事件是路線事件。</summary>
     public const int RouteWeight = 50;
 
+    /// <summary>【TEMP】態-20：安分過日子每段秩序 +1，最多推到這裡。</summary>
+    public const int TempSteadyOrderCap = 30;
+
     /// <summary>【TEMP】時-18：有路線事件可觸發時，這一段先排一個的機率（百分比）。</summary>
     public const int TempRoutePercent = 75;
 
@@ -457,6 +460,9 @@ public sealed partial class LifeSession
         {
             Character.Gold -= cost;
         }
+        // 態-20：安分過日子（做本行、侍奉神殿、幹活）慢慢往守序，但只到「守序」的門口附近。
+        if ((focus.Name is "營生工作" or "虔信修行" or "做苦工") && Character.Order < TempSteadyOrderCap)
+            Temperament.Add(Character, "秩序", 1);
         // 時-13、族-4：老死看相當的人類年齡。
         if (HumanAge >= 50 && Character.Alive && !Immortal)
         {
