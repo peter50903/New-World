@@ -68,6 +68,14 @@ public static class Encounters
         return list;
     }
 
+    /// <summary>玩家能有的最高地位（王族）。</summary>
+    public static readonly int MaxStanding = SocialRank.Standing("王族");
+
+    private static bool Compare(int n, string op, int v) => op switch
+    {
+        ">=" => n >= v, "<=" => n <= v, ">" => n > v, "<" => n < v, "=" => n == v, "!=" => n != v, _ => false,
+    };
+
     private static string Join(params string[] parts) => string.Join(";", parts.SelectMany(p => p.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
 
     /// <summary>行-1：依對象產生這次遭遇的選項（從 <paramref name="firstNo"/> 開始編號）。</summary>
@@ -93,8 +101,12 @@ public static class Encounters
             if (a.Occasion == "敵意" && !b.Hostile || a.Occasion == "和平" && b.Hostile || b.Excluded.Contains(a.Name) || a.Name == "購買" && !b.Trades)
                 continue;
             var at = $"{where} 行為「{a.Name}」";
+            var conditions = LifeCondition.ParseList(Join(T(a.Conditions)), at);
+            // 行-5：地位條件沒有任何身分達得到（例：命令巨龍）就不列出來。
+            if (conditions.Any(c => c.Key == "地位" && !Enumerable.Range(0, MaxStanding + 1).Any(v => Compare(v, c.Op, int.Parse(c.Value, System.Globalization.CultureInfo.InvariantCulture)))))
+                continue;
             var versus = a.Versus switch { "戰力" => b.Might, "意志" => b.Will, "警覺" => b.Wariness, _ => 0 };
-            options.Add(new LifeEventOption(no++, T(a.Text), LifeCondition.ParseList(Join(T(a.Conditions)), at), a.Check,
+            options.Add(new LifeEventOption(no++, T(a.Text), conditions, a.Check,
                 a.Check is null ? 0 : Math.Clamp(a.Dc + versus, 1, 30),
                 LifeEffect.ParseList(Join(T(a.Success), a.UseGain ? gain : ""), at), T(a.SuccessText),
                 LifeEffect.ParseList(Join(T(a.Failure), a.UseLoss ? loss : ""), at), T(a.FailureText))
