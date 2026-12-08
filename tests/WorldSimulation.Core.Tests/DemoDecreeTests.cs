@@ -1,0 +1,91 @@
+using System.Text.Json;
+using WorldSimulation.Core.Rng;
+using WorldSimulation.Core.World;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 權-7、權-8：玩家的詔令寫回歷史引擎。</summary>
+public sealed class DemoDecreeTests
+{
+    private static (DemoWorldSites Sites, int A, int B) Setup()
+    {
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Medium), DemoWeeklyTempConfig.LivingForagingSample);
+        var alive = world.Sites.Settlements.Where(s => !s.IsRuin).OrderBy(s => s.Id).ToList();
+        return (world.Sites, alive[0].Id, alive[1].Id);
+    }
+
+    private static DemoRealms.Fold Kingdom(int a, int b)
+    {
+        var fold = new DemoRealms.Fold();
+        fold.Apply(new DemoSettlementEvent(-200, TimeSpan.Zero, b, "", DemoSettlementEventKind.VassalJoined, a, ""));
+        return fold;
+    }
+
+    private static IReadOnlyList<DemoSettlementEvent> Week(DemoRealms.Fold fold, DemoWorldSites sites, int a, int b, int week, params DemoDecree[] decrees)
+    {
+        var ctx = new DemoRealmContext(sites, id => id == a || id == b ? 100 : 0, _ => 1, _ => null,
+            id => id == a ? DemoSettlementTier.City : DemoSettlementTier.Village, _ => false) { Decrees = decrees };
+        var events = DemoRealms.Advance(week, TimeSpan.FromDays(week * 7), fold, ctx, new Dictionary<int, int>(), RngRegistry.Create(5), false, week * 100 + 50, conquestEra: true);
+        foreach (var e in events)
+            fold.Apply(e);
+        return events;
+    }
+
+    [Fact]
+    public void IndependenceDecreeFreesThePlayersSettlement()
+    {
+        var (sites, a, b) = Setup();
+        var fold = Kingdom(a, b);
+        // 別週的詔令不套用。
+        Assert.DoesNotContain(Week(fold, sites, a, b, 10, new DemoDecree(11, DemoDecreeKind.Independence, b, "玩家自立")), e => e.Kind == DemoSettlementEventKind.Independence);
+        var events = Week(fold, sites, a, b, 11, new DemoDecree(11, DemoDecreeKind.Independence, b, "玩家自立"));
+        var free = Assert.Single(events, e => e.Kind == DemoSettlementEventKind.Independence);
+        Assert.Equal((b, (long)a), (free.SettlementId, free.Count));
+        Assert.Contains("玩家自立", free.Cause, StringComparison.Ordinal);
+        Assert.False(fold.Liege.ContainsKey(b));
+        // 已經獨立的再下詔不記。
+        Assert.Empty(Week(fold, sites, a, b, 12, new DemoDecree(12, DemoDecreeKind.Independence, b, "再一次")));
+    }
+
+    [Fact]
+    public void UsurpDecreeTakesTheThroneWithoutMovingIt()
+    {
+        var (sites, a, b) = Setup();
+        var fold = Kingdom(a, b);
+        // 玩家在臣屬 b 下詔篡位：記在王座所在的 a，國家與隸屬不變。
+        var events = Week(fold, sites, a, b, 20, new DemoDecree(20, DemoDecreeKind.Usurp, b, "玩家奪得了王位"));
+        var usurped = Assert.Single(events, e => e.Kind == DemoSettlementEventKind.Usurped);
+        Assert.Equal((a, (long)a), (usurped.SettlementId, usurped.Count));
+        Assert.Equal(a, fold.Seat(a));
+        Assert.Equal(a, fold.Liege[b]);
+        Assert.Equal(20, fold.ReignWeek(a));
+    }
+
+    [Fact]
+    public void DecreesAreSavedAndOnlyChangeSavesThatHaveThem()
+    {
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(3UL, null, DemoMapSize.Small), DemoWeeklyTempConfig.LivingForagingSample);
+        for (var i = 0; i < 14; i++)
+            world.AdvanceOneDay();
+        var plain = world.ExportTempSave();
+        Assert.DoesNotContain("\"Decrees\"", plain, StringComparison.Ordinal);
+        var target = world.Sites.Settlements.First(s => !s.IsRuin).Id;
+        var decree = world.IssueDecree(DemoDecreeKind.Independence, target, "玩家自立");
+        Assert.Equal(world.CommittedWeeks + 1, decree.Week);
+        var saved = world.ExportTempSave();
+        Assert.Contains("\"Decrees\"", saved, StringComparison.Ordinal);
+        var loaded = DemoObserverWorld.ImportTempSave(saved);
+        Assert.Equal(world.Decrees, loaded.Decrees);
+        Assert.Equal(saved, loaded.ExportTempSave());
+        for (var i = 0; i < 7; i++)
+        {
+            world.AdvanceOneDay();
+            loaded.AdvanceOneDay();
+        }
+        Assert.Equal(world.ExportTempSave(), loaded.ExportTempSave());
+        Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
+        Assert.Throws<ArgumentOutOfRangeException>(() => world.IssueDecree((DemoDecreeKind)9, target, "x"));
+    }
+}

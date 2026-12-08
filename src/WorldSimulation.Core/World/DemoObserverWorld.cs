@@ -339,6 +339,28 @@ public sealed partial class DemoObserverWorld
 
     private ImmutableList<DemoAgeChange> _ageChanges = ImmutableList<DemoAgeChange>.Empty;
 
+    private ImmutableList<DemoDecree> _decrees = ImmutableList<DemoDecree>.Empty;
+
+    /// <summary>New-World 權-8：玩家下過的詔令（只追加，舊的在前；沒有時是空的）。</summary>
+    public IReadOnlyList<DemoDecree> Decrees => _decrees;
+
+    /// <summary>
+    /// New-World 權-7、權-8：玩家下詔令——在下一次還沒結算的週套用（勢力變化的最前面），記進那一週的週報。
+    /// 希望時代沒有勢力，詔令照樣記下但不生效。
+    /// </summary>
+    public DemoDecree IssueDecree(DemoDecreeKind kind, int settlementId, string cause)
+    {
+        if (!Enum.IsDefined(kind))
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        ArgumentException.ThrowIfNullOrWhiteSpace(cause);
+        var decree = new DemoDecree(CommittedWeeks + 1, kind, settlementId, cause);
+        _decrees = _decrees.Add(decree);
+        return decree;
+    }
+
+    /// <summary>讀檔、驗證時裝上詔令紀錄。</summary>
+    internal void InstallDecrees(ImmutableList<DemoDecree> decrees) => _decrees = decrees;
+
     /// <summary>第 08-6c 章：世界法則視窗指定時代的紀錄（只追加，舊的在前；從沒指定過時是空的）。</summary>
     public IReadOnlyList<DemoAgeChange> AgeChanges => _ageChanges;
 
@@ -1257,7 +1279,8 @@ public sealed partial class DemoObserverWorld
                 // 第 08-19b 章：歸附、脫離鬥爭與獨立（接在最後；希望時代沒有）。
                 var realmEvents = _knowledge.Era == DemoEra.Hope ? (IReadOnlyList<DemoSettlementEvent>)Array.Empty<DemoSettlementEvent>()
                     : DemoRealms.Advance(report.Week, report.WorldTime, Realms(),
-                        RealmContext(lifecycle.Outcome.Sites, id => lifecycle.Population.ResidentsOf(id), culture, lifecycle.Population.Representatives),
+                        RealmContext(lifecycle.Outcome.Sites, id => lifecycle.Population.ResidentsOf(id), culture, lifecycle.Population.Representatives)
+                            with { Decrees = _decrees.Where(d => d.Week == report.Week).ToArray() }, // New-World 權-8：本週的玩家詔令
                         DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier, DemoTerritory.MapScalePercent(Map)), _rng, laws.Rebellions, // 第 08-100 章：大地圖影響範圍放大
                         checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count),
                         conquestEra: knowledge.Era == DemoEra.Conquest, wars: laws.Wars, cityWars: true); // 第 08-19e 章：征服時代的王國戰爭
@@ -1441,6 +1464,8 @@ public sealed partial class DemoObserverWorld
             sb.Append(inv, $"lawlog{c.AfterWeek}={c.Laws.Disasters}/{c.Laws.Monsters}/{c.Laws.Rebellions}/{c.Laws.BeastAttacks}/{c.Laws.Wars};");
         foreach (var c in _ageChanges) // 第 08-6c 章：指定時代（沒指定過時不寫）
             sb.Append(inv, $"agelog{c.AfterWeek}={(c.Age is { } age ? age.ToString() : "auto")};");
+        foreach (var d in _decrees) // New-World 權-8：玩家詔令（沒有時不寫，舊存檔的指紋不變）
+            sb.Append(inv, $"decree{d.Week}={(int)d.Kind}@{d.SettlementId}:{d.Cause};");
         foreach (var week in _weeks.Where(w => w.Week >= windowStart))
         {
             sb.Append(inv, $"week{week.Week}@{week.WorldTime.Ticks}:ids{week.EntityIdNextOpening}-{week.EntityIdNextClosing};");

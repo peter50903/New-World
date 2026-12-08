@@ -124,6 +124,9 @@ public sealed partial class DemoObserverWorld
         };
         // 第 04 章 b 節：State 先單獨序列化（無縮排），校驗碼取這段 UTF-8 位元組；再原文嵌入整份檔案。
         var stateJson = JsonSerializer.Serialize(state);
+        // New-World 權-8：有詔令時才多一欄（沒有詔令的存檔一個位元組都不變，世界庫與舊存檔照樣讀得回）。
+        if (!_decrees.IsEmpty)
+            stateJson = stateJson[..^1] + ",\"Decrees\":" + JsonSerializer.Serialize(_decrees.ToArray()) + "}";
         using var stateDocument = JsonDocument.Parse(stateJson);
         var manifest = new DemoSaveManifest(
             TempSaveVersion, _recipe.RulesVersion, _recipe.ConfigHash, DemoSaveHeader.CurrentTempConfigHash,

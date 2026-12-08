@@ -30,6 +30,7 @@ public sealed partial class DemoObserverWorld
         var candidate = new DemoObserverWorld(recipe, weekly);
         // 第 08-6c 章：指定時代的紀錄先裝上（下面的來源帳要用每週的時代核對）。
         candidate.InstallAgeChanges(ReadAgeChanges(state, days / 7));
+        candidate.InstallDecrees(ReadDecrees(state, days / 7)); // New-World 權-8
         var map = candidate.Map;
         var initialSites = candidate._sites;
         for (var i = 0; i < days; i++)
@@ -791,6 +792,22 @@ public sealed partial class DemoObserverWorld
             setting = c.Age;
         }
         return changes;
+    }
+
+    /// <summary>New-World 權-8：讀玩家詔令並檢查（週次不遞減、不晚於下一週、種類存在、有原因）。沒有這一欄＝沒有詔令。</summary>
+    internal static ImmutableList<DemoDecree> ReadDecrees(JsonElement state, int weekCount)
+    {
+        if (!state.TryGetProperty("Decrees", out var element) || element.ValueKind != JsonValueKind.Array)
+            return ImmutableList<DemoDecree>.Empty;
+        var decrees = (element.Deserialize<DemoDecree[]>() ?? Array.Empty<DemoDecree>()).ToImmutableList();
+        var previous = 0;
+        foreach (var d in decrees)
+        {
+            if (d is null || d.Week < previous || d.Week < 1 || d.Week > weekCount + 1 || !Enum.IsDefined(d.Kind) || string.IsNullOrWhiteSpace(d.Cause))
+                Reject("玩家詔令的紀錄不合法");
+            previous = d!.Week;
+        }
+        return decrees;
     }
 
     private static void Reject(string reason)
