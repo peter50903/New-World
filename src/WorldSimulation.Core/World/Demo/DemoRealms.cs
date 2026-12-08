@@ -34,6 +34,9 @@ public sealed record DemoRealmContext(
     Func<int, DemoSettlementTier> Tier,
     Func<int, bool> StrongRule)
 {
+    /// <summary>New-World 權-8：本週要套用的玩家詔令（沒有＝空）。</summary>
+    public IReadOnlyList<DemoDecree> Decrees { get; init; } = Array.Empty<DemoDecree>();
+
     /// <summary>第 08-19f 章：聚落目前的村長（王座所在聚落的村長就是國王；沒有時為 null）。</summary>
     public Func<int, DemoRepresentative?>? Leader { get; init; }
 
@@ -443,6 +446,26 @@ public static partial class DemoRealms
             {
                 faction.Remove(m);
                 busy.Add(m);
+            }
+        }
+
+        // ⓪ New-World 權-7：玩家的詔令最先套用。建國＝所在聚落脫離上級獨立（本來就獨立的不記）；
+        // 篡位＝所在國度的王座換人（記在王座所在的聚落；國家、首都、王座所在與隸屬都不變）。
+        foreach (var d in ctx.Decrees.Where(d => d.Week == week))
+        {
+            if (!Alive(d.SettlementId) || busy.Contains(d.SettlementId))
+                continue;
+            switch (d.Kind)
+            {
+                case DemoDecreeKind.Independence when lieges.TryGetValue(d.SettlementId, out var lord):
+                    Free(d.SettlementId, lord, d.Cause);
+                    break;
+                case DemoDecreeKind.Usurp:
+                    var top = Top(d.SettlementId, lieges);
+                    var seat = fold.Seat(top);
+                    if (Alive(seat) && !busy.Contains(seat))
+                        Usurp(seat, top, Array.Empty<int>(), d.Cause);
+                    break;
             }
         }
 

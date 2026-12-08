@@ -770,6 +770,15 @@ public sealed partial class LifeSession
                 }
                 Die(effect.Target);
                 break;
+            // 權-7：玩家寫回世界——下一次週結算由歷史引擎套用，記進週報與史書。
+            case "建國":
+                World.IssueDecree(DemoDecreeKind.Independence, Here, $"{c.Name}在{HereName}起事，自立為一方之主");
+                c.Biography.Add($"{Age} 歲：在{HereName}自立。");
+                break;
+            case "登基":
+                World.IssueDecree(DemoDecreeKind.Usurp, Here, $"{c.Name}奪得了王位");
+                c.Biography.Add($"{Age} 歲：奪得王位。");
+                break;
             case "昇神":
                 // 物-4：真神登上神座，這一生以昇神結束。
                 Character.Alive = false;
