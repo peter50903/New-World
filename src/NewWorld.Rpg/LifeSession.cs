@@ -287,6 +287,7 @@ public sealed partial class LifeSession
                 _worldFlags.Add(flag);
             return;
         }
+        CheckFounding();
         // 態-18：所在地成了遺跡——記下世界記號，流落到最近的有人聚落。
         if (!Places.Living(World, Here))
         {
@@ -347,7 +348,7 @@ public sealed partial class LifeSession
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
-        WorldNewsMap.Select(m => m.Flag).Append("統治者更替").Append("家鄉成遺跡").Distinct().ToArray();
+        WorldNewsMap.Select(m => m.Flag).Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Distinct().ToArray();
 
     private void CollectWorldNews()
     {
@@ -776,6 +777,11 @@ public sealed partial class LifeSession
                 Crown(Here);
                 c.Biography.Add($"{Age} 歲：在{HereName}自立。");
                 break;
+            case "開拓":
+                // 權-7：帶著追隨者到附近的空地建新聚落；抵達後玩家搬過去、成為那裡的主人（見 CheckFounding）。
+                World.IssueDecree(DemoDecreeKind.Found, Here, $"{c.Name}帶著追隨者離開{HereName}，去尋找無主之地", c.Name, c.Sex);
+                c.Flags.Add("開拓中");
+                break;
             case "登基":
                 World.IssueDecree(DemoDecreeKind.Usurp, Here, $"{c.Name}奪得了王位");
                 var realms = World.Realms();
@@ -1114,6 +1120,31 @@ public sealed partial class LifeSession
     /// <summary>玩家在歷史引擎裡還擔任領袖的聚落（即位過、還沒辭世）。</summary>
     public IReadOnlyList<int> RuledSettlements => World.Decrees.Where(d => d.Person == Character.Name)
         .GroupBy(d => d.SettlementId).Where(g => g.Last().Kind == DemoDecreeKind.Crown).Select(g => g.Key).ToArray();
+
+    /// <summary>
+    /// 權-7：開拓詔令的結果。新聚落建好了：玩家搬過去、即位（世界記號「建城成功」）；那一週沒有出發（找不到空地或人不夠）：
+    /// 世界記號「建城失敗」。還在路上就再等。
+    /// </summary>
+    private void CheckFounding()
+    {
+        if (!Character.Flags.Contains("開拓中") || World.Decrees.LastOrDefault(d => d.Kind == DemoDecreeKind.Found && d.Person == Character.Name) is not { } decree
+            || decree.Week > World.CommittedWeeks)
+            return;
+        var (departed, founded) = World.FoundingOutcome(decree);
+        if (departed && founded is null)
+            return;
+        Character.Flags.Remove("開拓中");
+        if (founded is { } id && Places.Living(World, id))
+        {
+            MoveTo(id, "帶著追隨者開拓新家");
+            Crown(id);
+            _worldFlags.Add("建城成功");
+        }
+        else
+        {
+            _worldFlags.Add("建城失敗");
+        }
+    }
 
     /// <summary>玩家死了（或昇神）：他的領袖位子照當地繼承法傳下去。</summary>
     private void Pass()

@@ -360,6 +360,27 @@ public sealed partial class DemoObserverWorld
         return decree;
     }
 
+    /// <summary>New-World 權-7：某週玩家下令開拓的聚落 → 原因（沒有詔令時回傳 null，結算照舊）。</summary>
+    private Func<int, string?>? DecreedFounding(int week)
+    {
+        var found = _decrees.Where(d => d.Week == week && d.Kind == DemoDecreeKind.Found).GroupBy(d => d.SettlementId).ToDictionary(g => g.Key, g => g.Last().Cause);
+        return found.Count == 0 ? null : id => found.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// New-World 權-7：開拓詔令的結果——那一週有沒有出發（沒有＝找不到空地或人不夠），出發的隊伍抵達後建立的新聚落（還在路上＝null）。
+    /// </summary>
+    public (bool Departed, int? Founded) FoundingOutcome(DemoDecree decree)
+    {
+        ArgumentNullException.ThrowIfNull(decree);
+        var departure = _weeks.FirstOrDefault(w => w.Week == decree.Week)?.Migrations
+            .FirstOrDefault(m => m.Departed && m.Founding && m.FromSettlementId == decree.SettlementId);
+        if (departure is null)
+            return (false, null);
+        var arrival = _weeks.Where(w => w.Week > decree.Week).SelectMany(w => w.Migrations).FirstOrDefault(m => m.BatchId == departure.BatchId && m.Arrived);
+        return (true, arrival?.ToSettlementId);
+    }
+
     /// <summary>讀檔、驗證時裝上詔令紀錄。</summary>
     internal void InstallDecrees(ImmutableList<DemoDecree> decrees) => _decrees = decrees;
 
@@ -1185,7 +1206,8 @@ public sealed partial class DemoObserverWorld
                 seaMarkets: SeaTrade(nestsNow), // 第 08-42 章：海運（本週開始時的航線）
                 sailReach: id => IsPort(id) ? DemoSeaLanes.TempPortVoyageReach : CanSail(id) ? DemoSeaLanes.TempBoatVoyageReach : 0, // 第 08-44 章：航海殖民
                 seaBlocked: nestsNow.Where(n => n.AtSea && !n.Dormant && n.Monsters > 0).SelectMany(n => n.Cells).Concat(SeaIce()).ToHashSet(), // 第 08-101 章：結冰的海
-                spoilageCutPercent: id => BuildingBonus(id).SpoilageCutPercent); // 第 08-37 章：糧倉
+                spoilageCutPercent: id => BuildingBonus(id).SpoilageCutPercent, // 第 08-37 章：糧倉
+                decreedFounding: DecreedFounding(checked(CommittedWeeks + 1))); // New-World 權-7：玩家下令開拓
             DemoPerf.Mark("週結算");
             commit.StageLedger(outcome);
             Checkpoint(DemoCommitStage.AfterLedgerStaged);

@@ -116,4 +116,30 @@ public sealed class DemoDecreeTests
         Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
         Assert.Throws<ArgumentException>(() => world.IssueDecree(DemoDecreeKind.Crown, site, "沒名字"));
     }
+
+    [Fact]
+    public void FoundingDecreeSendsAPartyThatBuildsANewSettlement()
+    {
+        // 權-7：開拓詔令——不缺糧也派一隊人照開拓隊的規則去附近的空地，抵達後建立新聚落；存檔重播照樣一致。
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(3UL, null, DemoMapSize.Small), DemoWeeklyTempConfig.LivingForagingSample);
+        for (var i = 0; i < 70; i++)
+            world.AdvanceOneDay();
+        var from = world.Sites.Settlements.Where(s => !s.IsRuin).OrderByDescending(s => world.RepresentativesOf(s.Id).Count).ThenBy(s => s.Id).First().Id;
+        var before = world.Sites.Settlements.Count;
+        var decree = world.IssueDecree(DemoDecreeKind.Found, from, "玩家帶著追隨者出走", "測試·玩家");
+        for (var i = 0; i < 7; i++)
+            world.AdvanceOneDay();
+        var (departed, founded) = world.FoundingOutcome(decree);
+        Assert.True(departed);
+        Assert.Contains(world.WeekReports()[^1].Events, e => e.Kind == DemoSettlementEventKind.Emigration && e.Cause.Contains("玩家帶著追隨者出走", StringComparison.Ordinal));
+        for (var week = 0; week < 30 && founded is null; week++)
+        {
+            for (var i = 0; i < 7; i++)
+                world.AdvanceOneDay();
+            founded = world.FoundingOutcome(decree).Founded;
+        }
+        Assert.NotNull(founded);
+        Assert.True(world.Sites.Settlements.Count > before);
+        Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
+    }
 }

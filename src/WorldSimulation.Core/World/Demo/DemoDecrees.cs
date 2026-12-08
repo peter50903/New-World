@@ -14,6 +14,9 @@ public enum DemoDecreeKind
 
     /// <summary>辭世：玩家死了，他的領袖位子照當地繼承法傳下去。</summary>
     Passing = 4,
+
+    /// <summary>開拓：玩家帶著追隨者離開所在聚落，到附近的空地建新聚落（照開拓隊的規則走，抵達後新聚落本來就不屬於任何國度）。</summary>
+    Found = 5,
 }
 
 /// <summary>
@@ -23,6 +26,9 @@ public enum DemoDecreeKind
 public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId, string Cause,
     string Person = "", DemoTempSex Sex = DemoTempSex.Male, int BirthYear = 0)
 {
+    /// <summary>【TEMP】權-7：開拓詔令最多帶走幾個人（也不超過聚落倖存者的一半）。</summary>
+    public const long TempFoundingParty = 30;
+
     /// <summary>
     /// 權-8：玩家本人在歷史引擎裡的代表人物（在某週時）——即位過、還沒辭世的那一位：同一個聚落、同名的領袖。
     /// </summary>
