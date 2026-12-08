@@ -1134,7 +1134,7 @@ public sealed partial class LifeSession
             Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));
 
     /// <summary>玩家在歷史引擎裡還擔任領袖的聚落（即位過、還沒辭世）。</summary>
-    public IReadOnlyList<int> RuledSettlements => World.Decrees.Where(d => d.Person == Character.Name)
+    public IReadOnlyList<int> RuledSettlements => World.Decrees.Where(d => d.Person == Character.Name && d.Kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing)
         .GroupBy(d => d.SettlementId).Where(g => g.Last().Kind == DemoDecreeKind.Crown).Select(g => g.Key).ToArray();
 
     /// <summary>
