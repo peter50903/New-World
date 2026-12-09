@@ -232,9 +232,8 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
-        foreach (var k in new[] { "出兵", "出兵未成", "戰勝", "戰敗", "白和平" })
-            if (c.Counters.GetValueOrDefault(k) is var n and > 0)
-                _warOutcomes[k] = _warOutcomes.GetValueOrDefault(k) + n;
+        foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
+            _warOutcomes[k] = _warOutcomes.GetValueOrDefault(k) + n;
         if (c.Counters.GetValueOrDefault("出兵") > 0)
             _wars++;
         Add(_ranks, c.Rank);
@@ -317,7 +316,7 @@ public sealed class PlaytestReport
             L();
             L("## 寫回世界（會動的世界）");
             L("- 詔令：" + (_decrees.Count == 0 ? "沒有" : string.Join("、", _decrees.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
-            L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", new[] { "出兵", "出兵未成", "戰勝", "戰敗", "白和平" }.Select(k => $"{k} {_warOutcomes.GetValueOrDefault(k)}")));
+            L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", _warOutcomes.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
         }
         L();
         L("## 一生");
