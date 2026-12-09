@@ -86,7 +86,7 @@ public sealed class DemoDecreeTests
         }
         Assert.Equal(world.ExportTempSave(), loaded.ExportTempSave());
         Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
-        Assert.Throws<ArgumentOutOfRangeException>(() => world.IssueDecree((DemoDecreeKind)9, target, "x"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => world.IssueDecree((DemoDecreeKind)99, target, "x"));
     }
 
     [Fact]
