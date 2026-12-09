@@ -289,6 +289,7 @@ public sealed partial class LifeSession
         }
         CheckFounding();
         CheckWar();
+        TrackWar();
         // 態-18：所在地成了遺跡——記下世界記號，流落到最近的有人聚落。
         if (!Places.Living(World, Here))
         {
@@ -1217,9 +1218,40 @@ public sealed partial class LifeSession
             return;
         Character.Flags.Remove("出兵中");
         var started = World.WeekReports().Where(w => w.Week == decree.Week).SelectMany(w => w.Events)
-            .Any(e => e.Kind == DemoSettlementEventKind.WarDeclared && e.Cause.StartsWith(decree.Cause, StringComparison.Ordinal));
-        if (!started)
+            .FirstOrDefault(e => e.Kind == DemoSettlementEventKind.WarDeclared && e.Cause.StartsWith(decree.Cause, StringComparison.Ordinal));
+        if (started is null)
+        {
             _worldFlags.Add("出兵未成");
+            Character.Counters["出兵未成"] = Character.Counters.GetValueOrDefault("出兵未成") + 1;
+            return;
+        }
+        Character.Counters["出兵"] = Character.Counters.GetValueOrDefault("出兵") + 1;
+        _warAttacker = (int)started.SettlementId;
+        _warSince = decree.Week;
+    }
+
+    private int _warAttacker;
+    private int _warSince;
+
+    /// <summary>權-14：玩家下令打的仗怎麼結束的（戰報寫進傳記，計數：戰勝、戰敗、白和平）。</summary>
+    private void TrackWar()
+    {
+        if (_warAttacker == 0)
+            return;
+        foreach (var e in World.WeekReports().Where(w => w.Week > _warSince).SelectMany(w => w.Events))
+        {
+            var mine = e.Kind == DemoSettlementEventKind.WarEnded && e.SettlementId == _warAttacker
+                || e.Kind == DemoSettlementEventKind.Conquered && (e.Count == _warAttacker || e.Cause.Contains(Character.Name, StringComparison.Ordinal));
+            if (!mine)
+                continue;
+            var outcome = e.Kind == DemoSettlementEventKind.Conquered && e.Count == _warAttacker ? "戰勝"
+                : e.Cause.Contains("白和平", StringComparison.Ordinal) ? "白和平" : "戰敗";
+            Character.Counters[outcome] = Character.Counters.GetValueOrDefault(outcome) + 1;
+            Character.Biography.Add($"{Age} 歲：戰報——{e.Cause}");
+            _warAttacker = 0;
+            return;
+        }
+        _warSince = Math.Max(_warSince, World.CommittedWeeks - 1);
     }
 
     /// <summary>玩家死了（或昇神）：他的領袖位子照當地繼承法傳下去。</summary>
