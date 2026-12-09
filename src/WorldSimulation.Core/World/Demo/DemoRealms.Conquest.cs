@@ -367,6 +367,8 @@ public static partial class DemoRealms
             var warScore = WarScore(w, week);
             var score = $"（戰爭分數 {warScore}；攻方死 {w.AttackerLosses}、守方死 {w.DefenderLosses}）";
             var fought = week - w.StartWeek;
+            // New-World 權-14：玩家下令開打的戰爭（宣戰那週、王座所在下的詔令）。
+            var player = ctx.DecreeLog.Any(d => d.Kind == DemoDecreeKind.War && d.Week == w.StartWeek && (d.SettlementId == w.AttackerId || d.SettlementId == fold.Seat(w.AttackerId)));
             void End(string text) => add(w.AttackerId, DemoSettlementEventKind.WarEnded, w.TargetId, text);
             // 權-14（照 CK3）：勝利議和＝攻方拿下目標、守方逼對方收兵；白和平＝雙方收兵；投降（舊的求和同）＝攻方收兵、守方割地。
             void CedeTarget(string text)
@@ -401,6 +403,9 @@ public static partial class DemoRealms
                 End($"{name(w.AttackerId)}已無力再戰，對{name(w.TargetId)}的征服戰爭結束");
             else if (!alive(w.TargetId) || Top(w.TargetId, lieges) != w.DefenderId)
                 End($"{name(w.TargetId)}的局勢已變，{name(w.AttackerId)}收兵");
+            // New-World 權-14（照 CK3）：玩家下令打的仗不會自己敗退、撤兵——要等玩家議和，或戰爭分數打到 ±100、打滿期限。
+            else if (player && warScore <= -TempWinScore)
+                End($"{name(w.AttackerId)}的大軍在{name(w.TargetId)}全軍覆沒，只得收兵{score}");
             else if ((warScore >= TempWinScore || week >= w.EndWeek && warScore >= TempTermsScore) && Top(w.AttackerId, lieges) != w.TargetId)
             {
                 var ceded = Region(w.TargetId, w.DefenderId, regionRadius, ctx.Sites.Settlements, lieges, alive).Count(id => !busy.Contains(id));
@@ -412,11 +417,11 @@ public static partial class DemoRealms
                 lieges[w.TargetId] = w.AttackerId;
                 busy.Add(w.TargetId);
             }
-            else if (fought >= TempWarMinWeeks && warScore <= TempLoseScore)
+            else if (!player && fought >= TempWarMinWeeks && warScore <= TempLoseScore)
                 End($"{name(w.AttackerId)}的大軍在{name(w.TargetId)}城下敗退{score}");
-            else if (Routed(w, week, ctx))
+            else if (!player && Routed(w, week, ctx))
                 End($"{name(w.AttackerId)}的大軍在野戰中被{name(w.TargetId)}的守軍擊潰，撤兵回國{score}"); // 第 08-49 章
-            else if (OutNumbered(w, ctx, lieges, alive))
+            else if (!player && OutNumbered(w, ctx, lieges, alive))
                 End($"{name(w.AttackerId)}兵力不支，從{name(w.TargetId)}撤兵{score}"); // 第 08-49 章
             else if (week >= w.EndWeek)
                 End($"征服{name(w.TargetId)}的戰爭打了兩年不分勝負，{name(w.AttackerId)}與{name(w.DefenderId)}白和平{score}");
@@ -463,17 +468,17 @@ public static partial class DemoRealms
         var scale = DemoTerritory.MapScalePercent(ctx.Map);
         var conquestReach = TempConquestReach * scale / 100;
         var holyReach = TempHolyWarReach * scale / 100;
-        // New-World 權-14：玩家宣戰——向最近的鄰國出兵（範圍放寬一倍；不看兵力、不管停戰，玩家自己決定）。
+        // New-World 權-14：玩家宣戰——向最近的鄰國出兵（不限距離；對方正在跟別人打也可以；不看兵力、不管停戰，玩家自己決定）。
         foreach (var d in warDecrees)
         {
             var king = Top(d.SettlementId, lieges);
             if (fighting.Contains(king) || busy.Contains(king) || Struggling(king))
                 continue;
             var members = living.Where(id => tops[id] == king).ToList();
-            var choice = living.Where(t => tops[t] != king && !fighting.Contains(tops[t]) && !busy.Contains(t) && !busy.Contains(tops[t])
-                    && fold.StruggleOf(t) is null && !Struggling(tops[t]))
+            var choice = living.Where(t => tops[t] != king && !busy.Contains(t) && !busy.Contains(tops[t])
+                    && !fold.Wars.Values.Any(w => w.AttackerId == tops[t] && w.DefenderId == king)
+                    && fold.StruggleOf(t) is null)
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
-                .Where(x => x.Distance <= conquestReach * 2)
                 .OrderBy(x => x.Distance).ThenBy(x => x.Target).Select(x => ((int, int)?)(x.Target, x.Defender)).FirstOrDefault();
             if (choice is not { } c)
                 continue;
