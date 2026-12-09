@@ -7,7 +7,7 @@ namespace NewWorld.Rpg;
 public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
-    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位" };
+    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬" };
     private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
@@ -115,7 +115,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和")
+        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦")
             return new LifeEffect(text, "", 0);
         if (text.StartsWith("遷居:", StringComparison.Ordinal))
         {

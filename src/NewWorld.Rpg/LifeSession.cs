@@ -790,10 +790,30 @@ public sealed partial class LifeSession
             case "宣戰" when RealmTop is { } warTop:
                 World.IssueDecree(DemoDecreeKind.War, World.Realms().Seat(warTop), $"{c.Name}下令出兵", c.Name, c.Sex);
                 break;
-            case "求和" when RealmTop is { } peaceTop:
-                World.IssueDecree(DemoDecreeKind.Peace, World.Realms().Seat(peaceTop), $"{c.Name}遣使求和", c.Name, c.Sex);
+            case "求和" or "白和平" or "投降" or "勝利議和" when RealmTop is { } peaceTop:
+                // 權-14（照 CK3）：依戰況議和。
+                var (mode, what) = effect.Key switch
+                {
+                    "白和平" => (DemoDecree.WhitePeace, "提議白和平"),
+                    "投降" => (DemoDecree.Surrender, "遣使投降"),
+                    "勝利議和" => (DemoDecree.Victory, "逼對方接受條件"),
+                    _ => ("", "遣使求和"),
+                };
+                World.IssueDecree(DemoDecreeKind.Peace, World.Realms().Seat(peaceTop), $"{c.Name}{what}", c.Name, c.Sex, policy: mode);
                 break;
-            case "宣戰" or "求和":
+            // 權-16：提拔、廢黜最不忠的直屬臣屬；大赦天下。
+            case "提拔" or "廢黜" when RealmTop is { } nobleTop && World.VassalLoyalties(nobleTop).FirstOrDefault() is var worst && worst.Id != 0:
+                var seatOfRealm = World.Realms().Seat(nobleTop);
+                World.IssueDecree(effect.Key == "提拔" ? DemoDecreeKind.Promote : DemoDecreeKind.Depose, worst.Id,
+                    effect.Key == "提拔" ? $"{c.Name}提拔了{Places.NameOf(World, worst.Id)}的領主" : $"{c.Name}廢黜了{Places.NameOf(World, worst.Id)}的領主",
+                    c.Name, c.Sex, policy: seatOfRealm.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                result.Add(effect.Key == "提拔" ? $"受到提拔的是{Places.NameOf(World, worst.Id)}的領主。" : $"被廢黜的是{Places.NameOf(World, worst.Id)}的領主。");
+                break;
+            case "大赦" when RealmTop is { } amnestyTop:
+                World.IssueDecree(DemoDecreeKind.Amnesty, World.Realms().Seat(amnestyTop), $"{c.Name}大赦天下", c.Name, c.Sex);
+                c.Wanted.Clear();
+                break;
+            case "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦":
                 break;
             case "開拓":
                 // 權-7：帶著追隨者到附近的空地建新聚落；抵達後玩家搬過去、成為那裡的主人（見 CheckFounding）。
@@ -903,6 +923,8 @@ public sealed partial class LifeSession
             "謙遜" => c.Humility,
             "清廉" => c.Integrity,
             "地位" => SocialRank.Standing(c.Rank),
+            "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
+            "臣屬" => RealmTop is { } vassalTop ? World.VassalLoyalties(vassalTop).Count : 0,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
             // 參-10：能力條件，用含道具與專長加成的屬性值。
             _ when Rules.ParseAbility(condition.Key) is { } ability => c.Infinite(ability, _catalog) ? int.MaxValue : c.EffectiveScore(ability, _catalog),

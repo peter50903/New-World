@@ -360,7 +360,7 @@ public static partial class DemoRealms
         }
         // New-World 權-14：本週玩家的求和詔令（以下令時所在聚落的頂層國度為準）。
         var peace = ctx.Decrees.Where(d => d.Week == week && d.Kind == DemoDecreeKind.Peace && alive(d.SettlementId))
-            .Select(d => (Realm: Top(d.SettlementId, lieges), d.Cause)).ToList();
+            .Select(d => (Realm: Top(d.SettlementId, lieges), d.Cause, Mode: d.Policy)).ToList();
         foreach (var w in fold.Wars.Values.OrderBy(x => x.AttackerId))
         {
             // 第 08-22a 章（參考 CK3）：圍城、攻陷與戰爭分數決定勝負（原本只看雙方死亡比例）。
@@ -368,18 +368,33 @@ public static partial class DemoRealms
             var score = $"（戰爭分數 {warScore}；攻方死 {w.AttackerLosses}、守方死 {w.DefenderLosses}）";
             var fought = week - w.StartWeek;
             void End(string text) => add(w.AttackerId, DemoSettlementEventKind.WarEnded, w.TargetId, text);
-            if (peace.FirstOrDefault(p => p.Realm == w.AttackerId) is { Cause: not null } attackerPeace && alive(w.AttackerId))
+            // 權-14（照 CK3）：勝利議和＝攻方拿下目標、守方逼對方收兵；白和平＝雙方收兵；投降（舊的求和同）＝攻方收兵、守方割地。
+            void CedeTarget(string text)
             {
-                End($"{attackerPeace.Cause}：{name(w.AttackerId)}主動收兵，與{name(w.DefenderId)}白和平{score}");
+                add(w.TargetId, DemoSettlementEventKind.Conquered, w.AttackerId, text);
+                lieges[w.TargetId] = w.AttackerId;
+                busy.Add(w.TargetId);
+            }
+            bool CanCede() => alive(w.TargetId) && !busy.Contains(w.TargetId) && Top(w.AttackerId, lieges) != w.TargetId;
+            if (peace.FirstOrDefault(p => p.Realm == w.AttackerId) is { Cause: not null } ours && alive(w.AttackerId))
+            {
+                if (ours.Mode == DemoDecree.Victory && CanCede())
+                    CedeTarget($"{ours.Cause}：{name(w.DefenderId)}接受了{name(w.AttackerId)}的條件，割讓{name(w.TargetId)}{score}");
+                else
+                    End(ours.Mode == DemoDecree.WhitePeace
+                        ? $"{ours.Cause}：{name(w.AttackerId)}與{name(w.DefenderId)}白和平，雙方收兵{score}"
+                        : $"{ours.Cause}：{name(w.AttackerId)}主動收兵，與{name(w.DefenderId)}白和平{score}");
                 busy.Add(w.AttackerId);
                 continue;
             }
-            if (peace.FirstOrDefault(p => p.Realm == w.DefenderId) is { Cause: not null } defenderPeace && alive(w.TargetId) && !busy.Contains(w.TargetId)
-                && Top(w.AttackerId, lieges) != w.TargetId)
+            if (peace.FirstOrDefault(p => p.Realm == w.DefenderId) is { Cause: not null } theirs)
             {
-                add(w.TargetId, DemoSettlementEventKind.Conquered, w.AttackerId, $"{defenderPeace.Cause}：{name(w.DefenderId)}割地求和，把{name(w.TargetId)}讓給{name(w.AttackerId)}{score}");
-                lieges[w.TargetId] = w.AttackerId;
-                busy.Add(w.TargetId);
+                if (theirs.Mode is DemoDecree.Victory or DemoDecree.WhitePeace || !CanCede())
+                    End(theirs.Mode == DemoDecree.Victory
+                        ? $"{theirs.Cause}：{name(w.DefenderId)}守住了，{name(w.AttackerId)}只得收兵{score}"
+                        : $"{theirs.Cause}：{name(w.AttackerId)}與{name(w.DefenderId)}白和平，雙方收兵{score}");
+                else
+                    CedeTarget($"{theirs.Cause}：{name(w.DefenderId)}割地求和，把{name(w.TargetId)}讓給{name(w.AttackerId)}{score}");
                 continue;
             }
             if (!alive(w.AttackerId) || lieges.ContainsKey(w.AttackerId))

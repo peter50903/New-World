@@ -69,5 +69,12 @@ public sealed class PolicyTests
         s.ApplyForTest("宣戰;求和");
         Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.War);
         Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Peace);
+        // 權-14、權-16：依戰況議和、大赦；沒有臣屬就沒有人可以提拔。
+        Assert.True(s.HoldsForTest("戰況>=0"));
+        Assert.True(s.HoldsForTest("臣屬=0"));
+        s.ApplyForTest("勝利議和;大赦;提拔");
+        Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Peace && d.Policy == DemoDecree.Victory);
+        Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Amnesty);
+        Assert.DoesNotContain(s.World.Decrees, d => d.Kind == DemoDecreeKind.Promote);
     }
 }

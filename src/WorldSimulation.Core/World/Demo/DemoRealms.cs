@@ -37,6 +37,9 @@ public sealed record DemoRealmContext(
     /// <summary>New-World 權-10：國度（頂層）的某種國策目前的值（沒給＝一律預設）。</summary>
     public Func<int, string, string>? Policy { get; init; }
 
+    /// <summary>New-World 權-16：到本週為止所有的玩家詔令（提拔、廢黜、大赦的忠誠；沒有＝空）。</summary>
+    public IReadOnlyList<DemoDecree> DecreeLog { get; init; } = Array.Empty<DemoDecree>();
+
     /// <summary>New-World 權-8：本週要套用的玩家詔令（沒有＝空）。</summary>
     public IReadOnlyList<DemoDecree> Decrees { get; init; } = Array.Empty<DemoDecree>();
 
@@ -308,6 +311,9 @@ public static partial class DemoRealms
             var same = ctx.Faith(vassal) is { } vf && ctx.Faith(realm) is { } rf && vf == rf;
             factors.AddRange(DemoPolicies.Loyalty(policy(realm, DemoPolicies.Tax), policy(realm, DemoPolicies.Faith), same, policy(realm, DemoPolicies.Levy)));
         }
+        // New-World 權-16：玩家的提拔、廢黜、大赦（直屬臣屬）。
+        if (ctx.DecreeLog.Count > 0 && vassal != liege)
+            factors.AddRange(DemoDecree.Favor(ctx.DecreeLog, vassal, fold.Seat(Top(liege, fold.Liege)), week));
         // 第 08-106 章：征服時代各項扣分只剩 25%（下級少有怨言），混沌時代放大到 150%。
         // 第 08-107 章：帝國的下級再乘國運的倍率（國運 100＝25%、0＝100%）。
         var era = ctx.AgeOfWeek?.Invoke(week);
