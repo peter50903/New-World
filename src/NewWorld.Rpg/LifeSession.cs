@@ -958,6 +958,7 @@ public sealed partial class LifeSession
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
             "陣營" => Temperament.Alignment(c),
             "在位" => RealmTop is null ? "否" : "是",
+            "列國" => World.Era == DemoEra.Hope ? "否" : "是", // 權-14：希望時代還沒有國家，沒有戰爭
             "交戰" => RealmTop is { } fightTop && World.Realms().Wars.Values.Any(w => w.AttackerId == fightTop || w.DefenderId == fightTop) ? "是" : "否",
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "重心" => _focus ?? "",

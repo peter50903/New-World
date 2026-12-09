@@ -8,7 +8,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -63,7 +63,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 if (key == "外族待遇" && value.Split('|').FirstOrDefault(v => !Treatment.Levels.Contains(v)) is { } badTreat)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badTreat}」不是 同族、歡迎、冷淡、排斥。");
                 // 態-19、態-20：陣營與性格。
-                if (key is "在位" or "交戰" && value is not ("是" or "否"))
+                if (key is "在位" or "交戰" or "列國" && value is not ("是" or "否"))
                     throw new InvalidDataException($"{where}：條件「{text}」要寫成 在位=是 或 在位=否。");
                 if (key == "國策" && value.Split('|').FirstOrDefault(v => DemoPolicies.Choices.Values.All(c => !c.Contains(v))) is { } badPolicy)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badPolicy}」不是任何國策的選項。");
