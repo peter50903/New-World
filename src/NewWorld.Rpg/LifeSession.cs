@@ -288,6 +288,7 @@ public sealed partial class LifeSession
             return;
         }
         CheckFounding();
+        CheckWar();
         // 態-18：所在地成了遺跡——記下世界記號，流落到最近的有人聚落。
         if (!Places.Living(World, Here))
         {
@@ -348,7 +349,7 @@ public sealed partial class LifeSession
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
-        WorldNewsMap.Select(m => m.Flag).Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Distinct().ToArray();
+        WorldNewsMap.Select(m => m.Flag).Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Distinct().ToArray();
 
     private void CollectWorldNews()
     {
@@ -789,6 +790,7 @@ public sealed partial class LifeSession
             // 權-14：宣戰（向最近的鄰國出兵）、求和（攻方收兵；守方割地）。
             case "宣戰" when RealmTop is { } warTop:
                 World.IssueDecree(DemoDecreeKind.War, World.Realms().Seat(warTop), $"{c.Name}下令出兵", c.Name, c.Sex);
+                c.Flags.Add("出兵中");
                 break;
             case "求和" or "白和平" or "投降" or "勝利議和" when RealmTop is { } peaceTop:
                 // 權-14（照 CK3）：依戰況議和。
@@ -1204,6 +1206,19 @@ public sealed partial class LifeSession
                 return null;
             return DemoRealms.Top(seat, World.Realms().Liege);
         }
+    }
+
+    /// <summary>權-14：宣戰詔令有沒有真的開打（那一週沒有宣戰紀錄＝找不到能打的鄰國，世界記號「出兵未成」）。</summary>
+    private void CheckWar()
+    {
+        if (!Character.Flags.Contains("出兵中") || World.Decrees.LastOrDefault(d => d.Kind == DemoDecreeKind.War && d.Person == Character.Name) is not { } decree
+            || decree.Week > World.CommittedWeeks)
+            return;
+        Character.Flags.Remove("出兵中");
+        var started = World.WeekReports().Where(w => w.Week == decree.Week).SelectMany(w => w.Events)
+            .Any(e => e.Kind == DemoSettlementEventKind.WarDeclared && e.Cause.StartsWith(decree.Cause, StringComparison.Ordinal));
+        if (!started)
+            _worldFlags.Add("出兵未成");
     }
 
     /// <summary>玩家死了（或昇神）：他的領袖位子照當地繼承法傳下去。</summary>
