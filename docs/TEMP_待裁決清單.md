@@ -626,7 +626,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoEnvironment.cs` | 8 | 第 12-1 章 C3b 熱浪與野火：年機率、持續週數、來源修正（D12-1）；08-13 燃燒外觀週數；第 08-16 章第 14 節伐木與採礦的門檻、機率、範圍、長回與挖空週數、移除週數、亂數命名空間（D08-16-14） |
 | `src/WorldSimulation.Core/World/Demo/DemoProvinceMap.cs` | 4 | 第 08-21 章省份往外長的代價與最遠距離（D9） |
 | `src/WorldSimulation.Core/World/Demo/DemoContinentGenerator.cs` | 20 | 第 06-4 章高度圖大陸：陸地與丘陵比例、淺灘間隔、源頭間隔、最短河長、亂數命名空間（D06-4）；第 06-5 章多塊大陸：陸地 44%、大陸數 2／3～4／4～6、中心間距與半徑、海峽寬 260；第 08-20h 章大陸連成一塊時最多重來 8 次；第 06-6 章自然的世界：起伏 45% 五層、海岸兩層扭曲、主體＋旁支、山脈折線、群島、海峽寬窄、崎嶇度選丘陵、風帶與雨影的濕度（D06-6） |
-| `src/WorldSimulation.Core/World/Demo/DemoDecrees.cs` | 1 | New-World 權-7：開拓詔令最多帶走 30 人 |
+| `src/WorldSimulation.Core/World/Demo/DemoDecrees.cs` | 2 | New-World 權-7：開拓詔令最多帶走 30 人；權-16 提拔、廢黜、大赦的忠誠與週數 |
 | `src/WorldSimulation.Core/World/Demo/DemoPolicies.cs` | 1 | New-World 權-11／12：國策的稅率與忠誠 |
 | `src/WorldSimulation.Core/World/Demo/DemoDefense.cs` | 4 | 第 08-34 章城防：城牆、塔樓的守方戰力加成、攻城死傷與圍城週數、獸潮攻不破的耐久度（D08-34）；第 08-37 章城堡（D08-37） |
 | `src/WorldSimulation.Core/World/Demo/DemoBuildingEffects.cs` | 4 | 第 08-37 章建築的作用：研究、存糧、施工、備料、士兵、醫護的加成（D08-37） |

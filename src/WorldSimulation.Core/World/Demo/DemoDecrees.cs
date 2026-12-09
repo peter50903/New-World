@@ -26,6 +26,15 @@ public enum DemoDecreeKind
 
     /// <summary>求和：玩家的國度是攻方就收兵白和平；是守方就把戰爭目標割讓給對方。</summary>
     Peace = 8,
+
+    /// <summary>提拔：國內一個直屬臣屬受國王提拔（<see cref="DemoDecree.SettlementId"/>＝那個臣屬；忠誠加分一段時間）。</summary>
+    Promote = 9,
+
+    /// <summary>廢黜：撤換一個直屬臣屬的領主（照當地繼承法另立），那個臣屬與其他直屬臣屬一段時間忠誠扣分。</summary>
+    Depose = 10,
+
+    /// <summary>大赦：國度（<see cref="DemoDecree.SettlementId"/>＝王座所在）的直屬臣屬忠誠加分一段時間。</summary>
+    Amnesty = 11,
 }
 
 /// <summary>
@@ -37,6 +46,32 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
 {
     /// <summary>【TEMP】權-7：開拓詔令最多帶走幾個人（也不超過聚落倖存者的一半）。</summary>
     public const long TempFoundingParty = 30;
+
+    /// <summary>【TEMP】權-16：提拔、廢黜、大赦對忠誠的影響與持續週數。</summary>
+    public const int TempPromoteLoyalty = 15, TempDeposedLoyalty = -20, TempDeposeFearLoyalty = -5, TempAmnestyLoyalty = 5,
+        TempLongWeeks = 52, TempShortWeeks = 26;
+
+    /// <summary>權-14：求和的方式（<see cref="Policy"/> 欄）。空白＝舊的「求和」：攻方白和平、守方割地。</summary>
+    public const string WhitePeace = "白和平", Surrender = "投降", Victory = "勝利議和";
+
+    /// <summary>
+    /// 權-16：某臣屬某週因玩家的提拔、廢黜、大赦而來的忠誠（<paramref name="realmSeat"/>＝它所屬國度的王座所在）。
+    /// </summary>
+    public static IEnumerable<DemoLoyaltyFactor> Favor(IEnumerable<DemoDecree> decrees, int vassal, int realmSeat, int week)
+    {
+        foreach (var d in decrees.Where(d => d.Week <= week))
+        {
+            var age = week - d.Week;
+            if (d.Kind == DemoDecreeKind.Promote && d.SettlementId == vassal && age < TempLongWeeks)
+                yield return new("受國王提拔", TempPromoteLoyalty);
+            else if (d.Kind == DemoDecreeKind.Depose && d.SettlementId == vassal && age < TempLongWeeks)
+                yield return new("領主遭廢黜", TempDeposedLoyalty);
+            else if (d.Kind == DemoDecreeKind.Depose && d.SettlementId != vassal && d.Policy == realmSeat.ToString(System.Globalization.CultureInfo.InvariantCulture) && age < TempShortWeeks)
+                yield return new("國王任意廢黜貴族", TempDeposeFearLoyalty);
+            else if (d.Kind == DemoDecreeKind.Amnesty && d.SettlementId == realmSeat && age < TempShortWeeks)
+                yield return new("大赦天下", TempAmnestyLoyalty);
+        }
+    }
 
     /// <summary>
     /// 權-8：玩家本人在歷史引擎裡的代表人物（在某週時）——即位過、還沒辭世的那一位：同一個聚落、同名的領袖。

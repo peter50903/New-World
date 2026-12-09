@@ -159,5 +159,44 @@ public sealed class DemoDecreeTests
         var ended = Week(fold, world.Sites, a.Id, b.Id, 31, new DemoDecree(31, DemoDecreeKind.Peace, a.Id, "玩家遣使求和"));
         Assert.Contains(ended, e => e.Kind == DemoSettlementEventKind.WarEnded && e.Cause.Contains("白和平", StringComparison.Ordinal));
         Assert.DoesNotContain(fold.Wars.Values, w => w.AttackerId == a.Id);
+        // 照 CK3：戰況好時勝利議和——攻方拿下戰爭目標。
+        Week(fold, world.Sites, a.Id, b.Id, 40, new DemoDecree(40, DemoDecreeKind.War, a.Id, "再戰"));
+        var won = Week(fold, world.Sites, a.Id, b.Id, 41, new DemoDecree(41, DemoDecreeKind.Peace, a.Id, "逼和", Policy: DemoDecree.Victory));
+        Assert.Contains(won, e => e.Kind == DemoSettlementEventKind.Conquered && e.SettlementId == b.Id && e.Count == a.Id);
+        Assert.Equal(a.Id, fold.Liege[b.Id]);
+    }
+
+    [Fact]
+    public void FavorDecreesChangeLoyalty()
+    {
+        var log = new[]
+        {
+            new DemoDecree(10, DemoDecreeKind.Promote, 5, "提拔", Policy: "1"),
+            new DemoDecree(10, DemoDecreeKind.Depose, 6, "廢黜", Policy: "1"),
+            new DemoDecree(10, DemoDecreeKind.Amnesty, 1, "大赦"),
+        };
+        Assert.Contains(DemoDecree.Favor(log, 5, 1, 20), f => f.Text == "受國王提拔" && f.Value > 0);
+        Assert.Contains(DemoDecree.Favor(log, 6, 1, 20), f => f.Text == "領主遭廢黜" && f.Value < 0);
+        Assert.Contains(DemoDecree.Favor(log, 7, 1, 20), f => f.Text == "國王任意廢黜貴族");
+        Assert.Contains(DemoDecree.Favor(log, 7, 1, 20), f => f.Text == "大赦天下");
+        Assert.Empty(DemoDecree.Favor(log, 7, 1, 10 + DemoDecree.TempShortWeeks));
+        Assert.Empty(DemoDecree.Favor(log, 7, 2, 20));
+        Assert.Empty(DemoDecree.Favor(log, 5, 1, 9));
+    }
+
+    [Fact]
+    public void DeposedLeaderIsReplacedByLaw()
+    {
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(3UL, null, DemoMapSize.Small), DemoWeeklyTempConfig.LivingForagingSample);
+        for (var i = 0; i < 14; i++)
+            world.AdvanceOneDay();
+        var (site, old) = world.Sites.Settlements.Where(s => !s.IsRuin)
+            .Select(s => (s.Id, Leader: world.RepresentativesOf(s.Id).FirstOrDefault(r => r.Role == DemoRepresentativeRole.Leader)))
+            .First(x => x.Leader is not null);
+        world.IssueDecree(DemoDecreeKind.Depose, site, "國王廢黜領主", "測試·國王");
+        for (var i = 0; i < 7; i++)
+            world.AdvanceOneDay();
+        Assert.Contains(world.WeekReports()[^1].RepresentativeExits, x => x.Id == old!.Id && x.Reason == "遭測試·國王廢黜");
+        Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
     }
 }

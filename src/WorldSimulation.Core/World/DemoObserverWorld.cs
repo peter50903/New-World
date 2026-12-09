@@ -372,6 +372,27 @@ public sealed partial class DemoObserverWorld
         return (top, key) => DemoPolicies.Of(_decrees, week, fold, top, key);
     }
 
+    /// <summary>New-World 權-14：某國度目前的戰爭（從這國的角度：戰爭分數佔上風為正、打了幾週）；沒在打＝null。</summary>
+    public (int Score, int Weeks)? WarOf(int top)
+    {
+        var week = CommittedWeeks;
+        var w = Realms().Wars.Values.Where(x => x.AttackerId == top || x.DefenderId == top).OrderBy(x => x.StartWeek).FirstOrDefault();
+        if (w is null)
+            return null;
+        var score = DemoRealms.WarScore(w, week);
+        return (w.AttackerId == top ? score : -score, week - w.StartWeek);
+    }
+
+    /// <summary>New-World 權-16：某國度的直屬臣屬與目前的忠誠度（忠誠低的在前）。</summary>
+    public IReadOnlyList<(int Id, int Loyalty)> VassalLoyalties(int top)
+    {
+        var fold = Realms();
+        var ctx = RealmContext(_sites, id => _population.GetValueOrDefault(id), _culture);
+        return fold.Liege.Where(kv => kv.Value == top && kv.Key != top)
+            .Select(kv => (kv.Key, DemoRealms.LoyaltyValue(kv.Key, top, CommittedWeeks, fold, ctx)))
+            .OrderBy(x => x.Item2).ThenBy(x => x.Key).ToArray();
+    }
+
     /// <summary>New-World 權-10：目前（下一個結算週）某國度的國策。</summary>
     public string PolicyOf(int top, string key) => DemoPolicies.Of(_decrees, checked(CommittedWeeks + 1), Realms(), top, key);
 
@@ -781,6 +802,7 @@ public sealed partial class DemoObserverWorld
             id => culture.MainCultureOf(id) is { } c && culture.Culture(c)?.Traits.Contains("CT_STRONG_RULE") == true)
         {
             Leader = id => leaders.GetValueOrDefault(id), // 第 08-19f 章：國王＝王座所在聚落的村長
+            DecreeLog = _decrees, // New-World 權-16：提拔、廢黜、大赦的忠誠（依週篩選）
             Known = KnownResidents(sites, residents), // 第 14-1 章★4：別人的兵力只知道舊消息
             AgeOfWeek = AgeAtWeek, // 第 08-6c 章：混沌時代忠誠降低
             FaithHostility = (a, b) => DemoFaiths.Hostility(culture.Faith, a, b), // 第 08-22g 章：同源的信仰誤入歧途、不同源的敵對
