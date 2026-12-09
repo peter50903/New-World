@@ -468,17 +468,17 @@ public static partial class DemoRealms
         var scale = DemoTerritory.MapScalePercent(ctx.Map);
         var conquestReach = TempConquestReach * scale / 100;
         var holyReach = TempHolyWarReach * scale / 100;
-        // New-World 權-14：玩家宣戰——向最近的鄰國出兵（範圍放寬一倍；不看兵力、不管停戰，玩家自己決定）。
+        // New-World 權-14：玩家宣戰——向最近的鄰國出兵（不限距離；對方正在跟別人打也可以；不看兵力、不管停戰，玩家自己決定）。
         foreach (var d in warDecrees)
         {
             var king = Top(d.SettlementId, lieges);
             if (fighting.Contains(king) || busy.Contains(king) || Struggling(king))
                 continue;
             var members = living.Where(id => tops[id] == king).ToList();
-            var choice = living.Where(t => tops[t] != king && !fighting.Contains(tops[t]) && !busy.Contains(t) && !busy.Contains(tops[t])
-                    && fold.StruggleOf(t) is null && !Struggling(tops[t]))
+            var choice = living.Where(t => tops[t] != king && !busy.Contains(t) && !busy.Contains(tops[t])
+                    && !fold.Wars.Values.Any(w => w.AttackerId == tops[t] && w.DefenderId == king)
+                    && fold.StruggleOf(t) is null)
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
-                .Where(x => x.Distance <= conquestReach * 2)
                 .OrderBy(x => x.Distance).ThenBy(x => x.Target).Select(x => ((int, int)?)(x.Target, x.Defender)).FirstOrDefault();
             if (choice is not { } c)
                 continue;
