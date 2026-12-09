@@ -20,4 +20,16 @@ public sealed class PlaytestTests
         Assert.True(report.NeverSeen.Count < LifeCatalog.Default.Events.Count); // 至少有事件出現過
         Assert.Equal(md, Playtest.Run(options).ToMarkdown()); // 同樣的設定＝同樣的報告
     }
+
+    [Fact]
+    public void LivePlaytestWithRulersWritesBackToTheWorld()
+    {
+        // 參-13：會動的世界＋君主開局——每個人生自己的世界副本，建國即位寫回世界；跑滿段數收尾不算卡住。
+        var report = Playtest.Run(new PlaytestOptions { Lives = 2, Seed = 7, PrehistoryYears = 20, Live = true, Rulers = true, LivePeriods = 3 });
+        Assert.Empty(report.Crashes);
+        var md = report.ToMarkdown();
+        Assert.Contains("會動的世界", md, StringComparison.Ordinal);
+        Assert.Contains("即位", md, StringComparison.Ordinal);
+        Assert.Contains("卡住 0", report.Summary, StringComparison.Ordinal);
+    }
 }

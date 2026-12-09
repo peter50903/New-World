@@ -35,18 +35,28 @@ public static class PlaytestCommand
                     options = options with { MapSize = value switch { "large" => DemoMapSize.Large, "vast" => DemoMapSize.Vast, _ => DemoMapSize.Small } };
                     i++;
                     break;
+                case "--live": // 參-11：會動的世界
+                    options = options with { Live = true };
+                    break;
+                case "--rulers": // 參-11：君主開局
+                    options = options with { Rulers = true };
+                    break;
+                case "--periods" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var periods) && periods is >= 0 and <= 1000:
+                    options = options with { LivePeriods = periods };
+                    i++;
+                    break;
                 case "--out" when value is not null:
                     outPath = value;
                     i++;
                     break;
                 default:
-                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--out 報告.md]");
+                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--out 報告.md]");
                     return 2;
             }
         }
         var report = Playtest.Run(options, progress: i =>
         {
-            if (i > 0 && i % 100 == 0)
+            if (i > 0 && (options.Live ? i % 5 == 0 : i % 100 == 0))
                 output.WriteLine($"……已模擬 {i} 個人生");
         });
         output.WriteLine(report.Summary);
