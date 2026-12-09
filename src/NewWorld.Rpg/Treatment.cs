@@ -22,6 +22,9 @@ public static class Treatment
         ArgumentNullException.ThrowIfNull(world);
         if (DemoRaces.Name(world.RaceOf(settlementId)) == race)
             return "同族";
+        // 權-15：國度改過外族待遇就照國策。
+        if (world.Decrees.Count > 0 && world.PolicyAtSettlement(settlementId, DemoPolicies.Foreigners) is var law && law != "依信仰")
+            return law;
         var faith = world.Culture.Faith;
         if (faith.MainFaithOf(settlementId) is not { } id || faith.Faith(id) is not { } f)
             return "冷淡";

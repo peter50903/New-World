@@ -1,4 +1,5 @@
 using WorldSimulation.Core.World;
+using WorldSimulation.Core.World.Demo;
 
 namespace NewWorld.Rpg;
 
@@ -13,6 +14,9 @@ public static class Slavery
     public static string StanceAt(DemoObserverWorld world, int settlementId)
     {
         ArgumentNullException.ThrowIfNull(world);
+        // 權-15：國度改過奴隸制就照國策。
+        if (world.Decrees.Count > 0 && world.PolicyAtSettlement(settlementId, DemoPolicies.Slavery) is var law && law != "依信仰")
+            return law;
         var faith = world.Culture.Faith;
         if (faith.MainFaithOf(settlementId) is not { } id || faith.Faith(id) is not { } f)
             return "受限";

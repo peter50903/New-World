@@ -20,6 +20,12 @@ public enum DemoDecreeKind
 
     /// <summary>國策：玩家在朝會上定下的國策（<see cref="DemoDecree.Policy"/>＝「鍵=值」），記在王座所在的聚落。</summary>
     Policy = 6,
+
+    /// <summary>宣戰：玩家的國度向最近的鄰國出兵（不看兵力與停戰，玩家自己決定）。</summary>
+    War = 7,
+
+    /// <summary>求和：玩家的國度是攻方就收兵白和平；是守方就把戰爭目標割讓給對方。</summary>
+    Peace = 8,
 }
 
 /// <summary>

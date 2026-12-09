@@ -142,4 +142,22 @@ public sealed class DemoDecreeTests
         Assert.True(world.Sites.Settlements.Count > before);
         Assert.True(DemoObserverWorld.VerifyTempSaveByReplay(world.ExportTempSave()).Ok);
     }
+
+    [Fact]
+    public void WarAndPeaceDecrees()
+    {
+        // 權-14：玩家宣戰——向最近的鄰國出兵；求和——攻方收兵白和平。
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Medium), DemoWeeklyTempConfig.LivingForagingSample);
+        var alive = world.Sites.Settlements.Where(s => !s.IsRuin).ToList();
+        var (a, b) = alive.SelectMany(x => alive.Where(y => y.Id > x.Id).Select(y => (x, y)))
+            .OrderBy(p => DemoHexWorld.Distance(new DemoCellRef(p.x.Column, p.x.Row), new DemoCellRef(p.y.Column, p.y.Row))).ThenBy(p => p.x.Id).First();
+        var fold = new DemoRealms.Fold();
+        var declared = Week(fold, world.Sites, a.Id, b.Id, 30, new DemoDecree(30, DemoDecreeKind.War, a.Id, "玩家下令出兵"));
+        var war = Assert.Single(declared, e => e.Kind == DemoSettlementEventKind.WarDeclared && e.SettlementId == a.Id);
+        Assert.Contains("玩家下令出兵", war.Cause, StringComparison.Ordinal);
+        Assert.Contains(fold.Wars.Values, w => w.AttackerId == a.Id);
+        var ended = Week(fold, world.Sites, a.Id, b.Id, 31, new DemoDecree(31, DemoDecreeKind.Peace, a.Id, "玩家遣使求和"));
+        Assert.Contains(ended, e => e.Kind == DemoSettlementEventKind.WarEnded && e.Cause.Contains("白和平", StringComparison.Ordinal));
+        Assert.DoesNotContain(fold.Wars.Values, w => w.AttackerId == a.Id);
+    }
 }

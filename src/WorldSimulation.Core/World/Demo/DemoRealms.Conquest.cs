@@ -358,6 +358,9 @@ public static partial class DemoRealms
                 busy.Add(id);
             }
         }
+        // New-World 權-14：本週玩家的求和詔令（以下令時所在聚落的頂層國度為準）。
+        var peace = ctx.Decrees.Where(d => d.Week == week && d.Kind == DemoDecreeKind.Peace && alive(d.SettlementId))
+            .Select(d => (Realm: Top(d.SettlementId, lieges), d.Cause)).ToList();
         foreach (var w in fold.Wars.Values.OrderBy(x => x.AttackerId))
         {
             // 第 08-22a 章（參考 CK3）：圍城、攻陷與戰爭分數決定勝負（原本只看雙方死亡比例）。
@@ -365,6 +368,20 @@ public static partial class DemoRealms
             var score = $"（戰爭分數 {warScore}；攻方死 {w.AttackerLosses}、守方死 {w.DefenderLosses}）";
             var fought = week - w.StartWeek;
             void End(string text) => add(w.AttackerId, DemoSettlementEventKind.WarEnded, w.TargetId, text);
+            if (peace.FirstOrDefault(p => p.Realm == w.AttackerId) is { Cause: not null } attackerPeace && alive(w.AttackerId))
+            {
+                End($"{attackerPeace.Cause}：{name(w.AttackerId)}主動收兵，與{name(w.DefenderId)}白和平{score}");
+                busy.Add(w.AttackerId);
+                continue;
+            }
+            if (peace.FirstOrDefault(p => p.Realm == w.DefenderId) is { Cause: not null } defenderPeace && alive(w.TargetId) && !busy.Contains(w.TargetId)
+                && Top(w.AttackerId, lieges) != w.TargetId)
+            {
+                add(w.TargetId, DemoSettlementEventKind.Conquered, w.AttackerId, $"{defenderPeace.Cause}：{name(w.DefenderId)}割地求和，把{name(w.TargetId)}讓給{name(w.AttackerId)}{score}");
+                lieges[w.TargetId] = w.AttackerId;
+                busy.Add(w.TargetId);
+                continue;
+            }
             if (!alive(w.AttackerId) || lieges.ContainsKey(w.AttackerId))
                 End($"{name(w.AttackerId)}已無力再戰，對{name(w.TargetId)}的征服戰爭結束");
             else if (!alive(w.TargetId) || Top(w.TargetId, lieges) != w.DefenderId)
@@ -414,7 +431,8 @@ public static partial class DemoRealms
             }
             busy.Add(w.AttackerId);
         }
-        if (!declare)
+        var warDecrees = ctx.Decrees.Where(d => d.Week == week && d.Kind == DemoDecreeKind.War && alive(d.SettlementId)).ToList();
+        if (!declare && warDecrees.Count == 0)
             return;
 
         var living = ctx.Sites.Settlements.Where(s => alive(s.Id)).Select(s => s.Id).OrderBy(x => x).ToList();
@@ -430,7 +448,28 @@ public static partial class DemoRealms
         var scale = DemoTerritory.MapScalePercent(ctx.Map);
         var conquestReach = TempConquestReach * scale / 100;
         var holyReach = TempHolyWarReach * scale / 100;
-        foreach (var king in living.Where(id => !lieges.ContainsKey(id) && week % TempConquestCheckWeeks == id % TempConquestCheckWeeks))
+        // New-World 權-14：玩家宣戰——向最近的鄰國出兵（範圍放寬一倍；不看兵力、不管停戰，玩家自己決定）。
+        foreach (var d in warDecrees)
+        {
+            var king = Top(d.SettlementId, lieges);
+            if (fighting.Contains(king) || busy.Contains(king) || Struggling(king))
+                continue;
+            var members = living.Where(id => tops[id] == king).ToList();
+            var choice = living.Where(t => tops[t] != king && !fighting.Contains(tops[t]) && !busy.Contains(t) && !busy.Contains(tops[t])
+                    && fold.StruggleOf(t) is null && !Struggling(tops[t]))
+                .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
+                .Where(x => x.Distance <= conquestReach * 2)
+                .OrderBy(x => x.Distance).ThenBy(x => x.Target).Select(x => ((int, int)?)(x.Target, x.Defender)).FirstOrDefault();
+            if (choice is not { } c)
+                continue;
+            var attack = RealmArmy(king, lieges, living, ctx.Residents);
+            var army = RealmArmy(c.Item2, lieges, living, ctx.Residents);
+            var goal = c.Item1 == c.Item2 ? $"要征服整個{name(c.Item2)}" : $"要奪取{name(c.Item2)}的{name(c.Item1)}";
+            add(king, DemoSettlementEventKind.WarDeclared, c.Item1, $"{d.Cause}：{name(king)}向{name(c.Item2)}宣戰，{goal}（兵力 {attack} 對 {army}）");
+            fighting.Add(king);
+            fighting.Add(c.Item2);
+        }
+        foreach (var king in living.Where(id => declare && !lieges.ContainsKey(id) && week % TempConquestCheckWeeks == id % TempConquestCheckWeeks))
         {
             if (fighting.Contains(king) || busy.Contains(king) || ctx.Tier(king) < TempKingdomTier || Struggling(king))
                 continue;

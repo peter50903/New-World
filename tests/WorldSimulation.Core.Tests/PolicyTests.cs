@@ -51,4 +51,23 @@ public sealed class PolicyTests
         Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("國策:賦稅=亂收", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("在位=也許", "測試"));
     }
+
+    [Fact]
+    public void LawsOverrideSuccessionSlaveryAndForeigners()
+    {
+        var law = new DemoSuccessionLaw(DemoGenderLaw.MaleOnly, DemoSuccessionOrder.Eldest);
+        Assert.Same(law, DemoPolicies.Succession(law, "依文化", "依文化"));
+        Assert.Equal(new DemoSuccessionLaw(DemoGenderLaw.Equal, DemoSuccessionOrder.Youngest), DemoPolicies.Succession(law, "男女平等", "幼嗣"));
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        s.ApplyForTest("建國");
+        Assert.True(s.HoldsForTest("交戰=否"));
+        s.ApplyForTest("國策:性別法=限女;國策:繼承方式=家族年長;國策:奴隸制=禁止;國策:外族待遇=歡迎");
+        Assert.Equal(new DemoSuccessionLaw(DemoGenderLaw.FemaleOnly, DemoSuccessionOrder.Seniority), s.World.SuccessionLawOf(s.Here));
+        Assert.True(s.HoldsForTest("奴隸制=禁止"));
+        Assert.Equal("禁止", Slavery.StanceAt(s.World, s.Here));
+        s.ApplyForTest("宣戰;求和");
+        Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.War);
+        Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Peace);
+    }
 }
