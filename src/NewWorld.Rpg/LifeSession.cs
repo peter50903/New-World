@@ -525,7 +525,7 @@ public sealed partial class LifeSession
     // ── 參-11：自動試玩用的掛勾（只給同一個組件裡的試玩器用）──
 
     /// <summary>世界不推進（自動試玩：一生只花毫秒；世界事件改用 <see cref="ExtraWorldFlags"/>）。</summary>
-    internal bool FrozenWorld { get; set; }
+    public bool FrozenWorld { get; internal set; }
 
     internal Func<IEnumerable<string>>? ExtraWorldFlags { get; set; }
 

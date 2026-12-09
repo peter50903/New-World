@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using WorldSimulation.Core.Entity;
 using WorldSimulation.Core.Rng;
+using WorldSimulation.Core.World;
 using WorldSimulation.Core.World.Demo;
 
 namespace NewWorld.Rpg;
@@ -23,6 +24,15 @@ public sealed record PlaytestOptions
     public int WorldFlagPermille { get; init; } = 40;
 
     public int RareWorldFlagPermille { get; init; } = 3;
+
+    /// <summary>參-11：會動的世界——每個人生從同一個世界的存檔讀出自己的一份，世界照常往前跑（戰爭、開拓、詔令都會真的發生；慢，人生數要少）。</summary>
+    public bool Live { get; init; }
+
+    /// <summary>參-11：君主開局——成年後的第一段就在所在地建國、即位（測朝會、國策、戰爭）。</summary>
+    public bool Rulers { get; init; }
+
+    /// <summary>會動的世界裡，成年後最多跑幾段就收尾（不算卡住；0＝跑到死）。</summary>
+    public int LivePeriods { get; init; } = 40;
 
     /// <summary>罕見的世界大事：一生多半遇不到一次。</summary>
     public static readonly IReadOnlySet<string> RareWorldFlags = new HashSet<string>(StringComparer.Ordinal)
@@ -49,8 +59,12 @@ public static class Playtest
         var living = RaceProfile.Names.Where(r => places.Any(p => p.RaceOdds.GetValueOrDefault(r) > 0)).ToList();
         var races = RaceProfile.Names;
         var report = new PlaytestReport(options, catalog, living);
+        // 參-11：會動的世界——每個人生讀出同一個世界的一份副本（存檔一次、讀檔多次）。
+        var baseSave = options.Live ? world.ExportTempSave() : null;
         for (var i = 0; i < options.Lives; i++)
         {
+            if (baseSave is not null)
+                world = DemoObserverWorld.ImportPreverifiedTempSave(baseSave);
             progress?.Invoke(i);
             var policy = (Policy)(i % 3);
             var random = new Dice(options.Seed, i);
@@ -70,17 +84,34 @@ public static class Playtest
                 report.Crash(i, "出生", e);
                 continue;
             }
-            session.FrozenWorld = true;
-            session.ExtraWorldFlags = () => LifeSession.WorldFlags
-                .Where(f => random.Next(1000) < (PlaytestOptions.RareWorldFlags.Contains(f) ? options.RareWorldFlagPermille : options.WorldFlagPermille)).ToArray();
+            session.FrozenWorld = !options.Live;
+            if (!options.Live)
+                session.ExtraWorldFlags = () => LifeSession.WorldFlags
+                    .Where(f => random.Next(1000) < (PlaytestOptions.RareWorldFlags.Contains(f) ? options.RareWorldFlagPermille : options.WorldFlagPermille)).ToArray();
             var presented = new HashSet<string>(StringComparer.Ordinal);
             session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
             session.OnResolve = report.Resolved;
             try
             {
+                var crowned = false;
+                var adultPeriods = 0;
+                var lastAge = session.Age;
                 while (!session.Ended && session.ChoicesMade < options.MaxChoices)
+                {
+                    if (options.Rulers && !crowned && session.Age >= session.AdultYears)
+                    {
+                        session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
+                        crowned = true;
+                    }
+                    if (session.Age != lastAge && session.Age >= session.AdultYears)
+                    {
+                        lastAge = session.Age;
+                        if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
+                            break;
+                    }
                     session.Choose(Pick(session, policy, random));
-                report.Finished(session, policy);
+                }
+                report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices);
             }
             catch (Exception e)
             {
@@ -183,13 +214,26 @@ public sealed class PlaytestReport
         _optionRolls[(e.Id, o.No)] = (checks + 1, successes + (success ? 1 : 0));
     }
 
-    internal void Finished(LifeSession s, Playtest.Policy policy)
+    internal void Finished(LifeSession s, Playtest.Policy policy, bool capped = false)
     {
         Lives++;
         var c = s.Character;
-        if (!s.Ended)
+        if (capped)
+            _capped++;
+        else if (!s.Ended)
             _stuck++;
-        Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : "（超過選擇上限，沒有結束）");
+        Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : capped ? "（跑滿段數收尾）" : "（超過選擇上限，沒有結束）");
+        // 參-11：會動的世界裡，玩家寫回世界的詔令與國度的戰爭。
+        foreach (var d in s.World.Decrees)
+            Add(_decrees, d.Kind switch
+            {
+                DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
+                DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
+                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦",
+                _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
+            });
+        if (!s.FrozenWorld && s.World.WeekReports().SelectMany(w => w.Events).Any(e => e.Kind == DemoSettlementEventKind.WarDeclared && e.Cause.Contains(c.Name, StringComparison.Ordinal)))
+            _wars++;
         Add(_ranks, c.Rank);
         Add(_birth, $"{c.Birth.Race}・{BirthStatuses.Name(c.Birth.Status)}");
         foreach (var f in c.Flags)
@@ -220,6 +264,10 @@ public sealed class PlaytestReport
 
     private static void Add(Dictionary<string, int> d, string key) => d[key] = d.GetValueOrDefault(key) + 1;
 
+    private readonly Dictionary<string, int> _decrees = new(StringComparer.Ordinal);
+    private int _capped;
+    private int _wars;
+
     private static double Median<T>(IReadOnlyList<T> xs) where T : IConvertible
     {
         if (xs.Count == 0)
@@ -244,7 +292,9 @@ public sealed class PlaytestReport
         void L(string line = "") => sb.Append(line).Append('\n');
         L("# 自動試玩報告（參-11）");
         L();
-        L($"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰）。");
+        L(_options.Live
+            ? $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（**會動的世界**：每個人生一份副本，成年後最多跑 {_options.LivePeriods} 段{(_options.Rulers ? "；君主開局：成年就建國即位" : "")}）。"
+            : $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰）。");
         L($"六族輪流（這個世界住得到的：{string.Join("、", _races)}；其他種族照常出生後改寫種族）。玩法輪流：隨便選、偏好善行、偏好惡行。");
         L();
         L($"**{Summary}**");
@@ -256,6 +306,15 @@ public sealed class PlaytestReport
             L($"- {c}");
         if (_stuck > 0)
             L($"- {_stuck} 個人生超過 {_options.MaxChoices} 個選擇還沒結束。");
+        if (_capped > 0)
+            L($"- （{_capped} 個人生跑滿 {_options.LivePeriods} 段收尾，不算卡住。）");
+        if (_options.Live)
+        {
+            L();
+            L("## 寫回世界（會動的世界）");
+            L("- 詔令：" + (_decrees.Count == 0 ? "沒有" : string.Join("、", _decrees.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+            L($"- 玩家的國度真的宣戰開打：{_wars} 個人生");
+        }
         L();
         L("## 一生");
         L($"- 選擇數：中位 {Median(_choices):0}、最少 {(_choices.Count == 0 ? 0 : _choices.Min())}、最多 {(_choices.Count == 0 ? 0 : _choices.Max())}");
