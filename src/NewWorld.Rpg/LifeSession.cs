@@ -1203,10 +1203,17 @@ public sealed partial class LifeSession
     {
         get
         {
-            var seat = RuledSettlements.FirstOrDefault(id => Places.Living(World, id));
-            if (!Character.Alive || seat == 0)
+            if (!Character.Alive)
                 return null;
-            return DemoRealms.Top(seat, World.Realms().Liege);
+            // 權-10：只有一國之君才開朝會、定國策、宣戰——玩家統治的聚落要是國度的頂層或王座所在（被併成臣屬就不算）。
+            var realms = World.Realms();
+            foreach (var seat in RuledSettlements.Where(id => Places.Living(World, id)))
+            {
+                var top = DemoRealms.Top(seat, realms.Liege);
+                if (seat == top || seat == realms.Seat(top))
+                    return top;
+            }
+            return null;
         }
     }
 
@@ -1223,6 +1230,13 @@ public sealed partial class LifeSession
         {
             _worldFlags.Add("出兵未成");
             Character.Counters["出兵未成"] = Character.Counters.GetValueOrDefault("出兵未成") + 1;
+            // 為什麼沒打起來（試玩報告用）：天下沒有別的國度、自己正在打仗、其他。
+            var realms = World.Realms();
+            var mine = DemoRealms.Top(decree.SettlementId, realms.Liege);
+            var why = !World.Sites.Settlements.Any(s => Places.Living(World, s.Id) && DemoRealms.Top(s.Id, realms.Liege) != mine) ? "出兵未成：天下無敵手"
+                : realms.Wars.Values.Any(w => w.AttackerId == mine || w.DefenderId == mine) ? "出兵未成：正在打仗"
+                : World.Era == DemoEra.Hope ? "出兵未成：還沒有國家" : "出兵未成：其他";
+            Character.Counters[why] = Character.Counters.GetValueOrDefault(why) + 1;
             return;
         }
         Character.Counters["出兵"] = Character.Counters.GetValueOrDefault("出兵") + 1;
