@@ -1203,10 +1203,17 @@ public sealed partial class LifeSession
     {
         get
         {
-            var seat = RuledSettlements.FirstOrDefault(id => Places.Living(World, id));
-            if (!Character.Alive || seat == 0)
+            if (!Character.Alive)
                 return null;
-            return DemoRealms.Top(seat, World.Realms().Liege);
+            // 權-10：只有一國之君才開朝會、定國策、宣戰——玩家統治的聚落要是國度的頂層或王座所在（被併成臣屬就不算）。
+            var realms = World.Realms();
+            foreach (var seat in RuledSettlements.Where(id => Places.Living(World, id)))
+            {
+                var top = DemoRealms.Top(seat, realms.Liege);
+                if (seat == top || seat == realms.Seat(top))
+                    return top;
+            }
+            return null;
         }
     }
 
