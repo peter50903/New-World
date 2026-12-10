@@ -45,12 +45,16 @@ public static class PlaytestCommand
                     options = options with { LivePeriods = periods };
                     i++;
                     break;
+                case "--generations" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var generations) && generations is >= 1 and <= 50: // 參-14
+                    options = options with { Generations = generations };
+                    i++;
+                    break;
                 case "--out" when value is not null:
                     outPath = value;
                     i++;
                     break;
                 default:
-                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--out 報告.md]");
+                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--generations 1～50] [--out 報告.md]");
                     return 2;
             }
         }

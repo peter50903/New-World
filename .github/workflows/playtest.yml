@@ -22,6 +22,9 @@ on:
       periods:
         description: 會動的世界裡成年後最多跑幾段
         default: '40'
+      generations:
+        description: 一生結束後接續子女，最多幾代（1＝不接續）
+        default: '1'
 
 permissions:
   contents: read
@@ -43,14 +46,15 @@ jobs:
           LIVE: ${{ github.event.inputs.live }}
           YEARS: ${{ github.event.inputs.years }}
           PERIODS: ${{ github.event.inputs.periods }}
+          GENERATIONS: ${{ github.event.inputs.generations }}
         run: |
           set -euo pipefail
           dotnet build src/WorldSimulation.ObserverCli --configuration Release > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
-          [[ "$YEARS" =~ ^[0-9]{1,4}$ && "$PERIODS" =~ ^[0-9]{1,4}$ ]] || { echo "years／periods 要是數字"; exit 2; }
+          [[ "$YEARS" =~ ^[0-9]{1,4}$ && "$PERIODS" =~ ^[0-9]{1,4}$ && "$GENERATIONS" =~ ^[0-9]{1,2}$ ]] || { echo "years／periods／generations 要是數字"; exit 2; }
           case "$LIVE" in none) extra="";; live) extra="--live --periods $PERIODS";; rulers) extra="--live --rulers --periods $PERIODS";; *) echo "live 要是 none／live／rulers"; exit 2;; esac
           status=0
           dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
-            --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --map ${{ github.event.inputs.map }} --years "$YEARS" $extra --out playtest.md | tee /tmp/playtest.txt || status=$?
+            --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --map ${{ github.event.inputs.map }} --years "$YEARS" --generations "$GENERATIONS" $extra --out playtest.md | tee /tmp/playtest.txt || status=$?
           echo "::notice title=自動試玩::$(grep -v '^……' /tmp/playtest.txt | head -30 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
           # 完整報告也印在記錄裡（API 可讀）。
           echo "===== 報告開始 ====="; cat playtest.md || true; echo "===== 報告結束 ====="
