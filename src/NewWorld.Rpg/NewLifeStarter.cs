@@ -16,6 +16,16 @@ public static class NewLifeStarter
 {
     public const string RngNamespace = "NEWWORLD-BIRTH-v1";
 
+    /// <summary>世界日 → 年、月、日。</summary>
+    public static (int Year, int Month, int Day) DateOf(int worldDay)
+    {
+        var dayOfYear = Math.Max(0, worldDay - 1) % DemoSettlementHistory.DaysPerYear;
+        var month = 0;
+        while (dayOfYear >= MonthDays[month])
+            dayOfYear -= MonthDays[month++];
+        return (DemoSettlementHistory.YearOfDay(worldDay), month + 1, dayOfYear + 1);
+    }
+
     /// <summary>【TEMP】生-5：當父母的年齡範圍（人類：父 18～55、母 18～45；其他種族照 族-4 換算）。</summary>
     public const int ParentMinAge = 18;
     public const int FatherMaxAge = 55;
@@ -187,12 +197,9 @@ public static class NewLifeStarter
         var given = string.IsNullOrWhiteSpace(options.GivenName) ? null : options.GivenName.Trim();
         var name = given is null ? draw.PersonName(sex, family) : $"{given}·{family}";
 
-        var dayOfYear = Math.Max(0, checked(world.CommittedWeeks * 7) - 1) % DemoSettlementHistory.DaysPerYear;
-        var month = 0;
-        while (dayOfYear >= MonthDays[month])
-            dayOfYear -= MonthDays[month++];
+        var (_, birthMonth, birthDay) = DateOf(checked(world.CommittedWeeks * 7));
 
-        var player = new PlayerCharacter(name, sex, race.Name, status, CurrentYear(world), month + 1, dayOfYear + 1,
+        var player = new PlayerCharacter(name, sex, race.Name, status, CurrentYear(world), birthMonth, birthDay,
             place.SettlementId, place.Name, father, mother) { Claim = claim, SuccessionRank = rank, SuccessionLaw = law?.Name, SettlementTier = place.Tier };
         return new NewLife(world, player, Opening(world, player, place));
     }

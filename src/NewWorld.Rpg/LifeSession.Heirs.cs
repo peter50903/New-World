@@ -1,0 +1,132 @@
+using WorldSimulation.Core.World.Demo;
+
+namespace NewWorld.Rpg;
+
+/// <summary>New-World 承-3～承-6：子女、繼承人與接續。</summary>
+public sealed partial class LifeSession
+{
+    /// <summary>【TEMP】承-6：家族仇敵——父母惡名多少以上。</summary>
+    public const int TempFeudFame = 5;
+
+    /// <summary>玩家現在的世界日。</summary>
+    public int WorldDay => checked(_birthWorldDay + _days);
+
+    /// <summary>承-3：活著的子女（年長的在前）。</summary>
+    public IReadOnlyList<ChildInfo> LivingChildren => Character.Children.Where(k => k.Alive).OrderBy(k => k.BirthWorldDay).ThenBy(k => k.Name, StringComparer.Ordinal).ToArray();
+
+    public int AgeOf(ChildInfo child)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        return child.AgeAt(WorldDay);
+    }
+
+    /// <summary>承-5：照所在地的繼承法，活著的子女裡誰是繼承人（沒有子女＝null）。</summary>
+    public ChildInfo? LawHeir
+    {
+        get
+        {
+            var law = World.SuccessionLawOf(Here);
+            IEnumerable<ChildInfo> pool = LivingChildren;
+            // 權-5：限男／限女只看該性別（沒有合法性別的子女時，任何子女都可以）；優先的性別先排，再照長嗣／幼嗣。
+            if (pool.Any(k => law.Allows(k.Sex)))
+                pool = pool.Where(k => law.Allows(k.Sex));
+            var bySex = pool.OrderBy(k => law.SexRank(k.Sex));
+            var ordered = law.Order == DemoSuccessionOrder.Youngest ? bySex.ThenByDescending(k => k.BirthWorldDay) : bySex.ThenBy(k => k.BirthWorldDay);
+            return ordered.FirstOrDefault();
+        }
+    }
+
+    /// <summary>承-3：生下一個孩子（隨機性別；名字照文化，姓跟玩家）。</summary>
+    private ChildInfo Bear()
+    {
+        var c = Character;
+        var sex = Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
+        var settings = DemoNameTempSettings.Current;
+        var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
+        var family = DemoNames.FamilyOf(c.Name);
+        var name = $"{given[Next(given.Count)]}·{family}";
+        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name)); attempt++)
+            name = $"{given[Next(given.Count)]}·{family}";
+        var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay };
+        c.Children.Add(child);
+        c.Flags.Add("有子女");
+        c.Biography.Add($"{Age} 歲：{(sex == DemoTempSex.Female ? "女兒" : "兒子")}{name}出生。");
+        return child;
+    }
+
+    /// <summary>承-3：最小的未成年孩子夭折（沒有就什麼都不發生）。</summary>
+    private ChildInfo? LoseChild()
+    {
+        var child = LivingChildren.Where(k => AgeOf(k) < AdultYears).OrderByDescending(k => k.BirthWorldDay).FirstOrDefault();
+        if (child is null)
+            return null;
+        child.Alive = false;
+        Character.Biography.Add($"{Age} 歲：{child.Name}夭折了。");
+        return child;
+    }
+
+    /// <summary>權-8：死時還統治的聚落（接續的繼承人要在這些地方即位）。</summary>
+    private IReadOnlyList<int> _ruledAtDeath = Array.Empty<int>();
+
+    /// <summary>
+    /// 承-4～承-6：玩家死後，選一個活著的子女接續——從他現在的年紀接著玩；繼承人拿全部家產與身分、在父母統治的地方即位，
+    /// 其他子女分一份金幣；名聲各繼承一半，父母惡名高就有家族仇敵。
+    /// </summary>
+    public static LifeSession ContinueAs(LifeSession parent, ChildInfo child)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(child);
+        if (!parent.Ended)
+            throw new InvalidOperationException("這一生還沒結束。");
+        var living = parent.LivingChildren;
+        if (!living.Contains(child))
+            throw new ArgumentException("只能接續活著的子女。", nameof(child));
+        var p = parent.Character;
+        var heir = parent.LawHeir == child;
+        var worldDay = parent.WorldDay;
+        var age = child.AgeAt(worldDay);
+        var (year, month, day) = NewLifeStarter.DateOf(child.BirthWorldDay);
+        var rank = heir ? p.Rank : p.Rank == "王族" ? "王族" : p.Rank == "騎士" || SocialRank.Peerage.Contains(p.Rank) ? "騎士" : p.Rank;
+        var status = rank switch
+        {
+            "王族" => BirthStatus.Royal,
+            "騎士" or "男爵" or "子爵" or "伯爵" or "侯爵" or "公爵" => BirthStatus.Noble,
+            _ => p.Birth.Status,
+        };
+        var dead = new BirthParent(p.Name, p.Sex, parent.Age, 0, "已故");
+        var other = new BirthParent("（不詳）", p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male, 0, 0, "");
+        var player = new PlayerCharacter(child.Name, child.Sex, p.Birth.Race, status, year, month, day, parent.Here, parent.HereName,
+            p.Sex == DemoTempSex.Male ? dead : other, p.Sex == DemoTempSex.Male ? other : dead);
+        var opening = new List<string>
+        {
+            $"你是{p.Name}的{(child.Sex == DemoTempSex.Female ? "女兒" : "兒子")}{child.Name}，今年 {age} 歲。",
+            $"{p.Name}去世了（{p.CauseOfDeath}）。",
+            heir ? $"照{parent.World.SuccessionLawOf(parent.Here).Name}，你是繼承人。" : $"照{parent.World.SuccessionLawOf(parent.Here).Name}，繼承人是{parent.LawHeir?.Name ?? "（沒有）"}，不是你。",
+        };
+        var options = new NewLifeOptions { Seed = parent._seed, StartNumber = unchecked(parent._startNumber * 31 + (ulong)p.Children.IndexOf(child) + 1) };
+        var s = new LifeSession(new NewLife(parent.World, player, opening), options, parent._catalog, new Heritage(child.BirthWorldDay, worldDay - child.BirthWorldDay));
+        var c = s.Character;
+        c.Residence = parent.Here;
+        c.Rank = rank;
+        c.Gold = heir ? p.Gold : p.Gold / Math.Max(1, living.Count);
+        c.GoodFame = p.GoodFame / 2;
+        c.BadFame = p.BadFame / 2;
+        c.Flags.Add("繼承者");
+        if (p.BadFame >= TempFeudFame)
+            c.Flags.Add("家族仇敵");
+        if (heir)
+        {
+            var ignored = new List<string>();
+            foreach (var item in p.Items.Where(i => !(s._catalog.Glossary.TryGetValue(("道具", i), out var g) && g.World.Length > 0)))
+            {
+                c.Items.Add(item);
+                s.Wear(item, ignored);
+            }
+            foreach (var id in parent._ruledAtDeath.Where(id => Places.Living(s.World, id)))
+                s.Crown(id);
+        }
+        c.Biography.Add($"{s.Age} 歲：{p.Name}去世，你{(heir ? "繼承了家業" : "分到了一份家產")}。");
+        s.AgeAbilities(); // 判-7：已經上了年紀的子女，補上這些年的衰老
+        return s;
+    }
+}

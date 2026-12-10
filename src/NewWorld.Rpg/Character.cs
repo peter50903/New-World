@@ -97,6 +97,9 @@ public sealed class Character
     public List<string> Feats { get; } = new();
 
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
+    /// <summary>承-3：具名的子女（照世界的時間長大）。</summary>
+    public List<ChildInfo> Children { get; } = new();
+
     public Dictionary<string, int> Counters { get; } = new(StringComparer.Ordinal);
 
     /// <summary>態-18：所在地（聚落編號；0＝還在出生地）。</summary>
@@ -169,4 +172,18 @@ public sealed class Character
             return EffectiveScore(ability, catalog);
         throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));
     }
+}
+
+/// <summary>承-3：玩家的一個孩子。</summary>
+public sealed class ChildInfo
+{
+    public required string Name { get; init; }
+    public required DemoTempSex Sex { get; init; }
+
+    /// <summary>出生那天的世界日。</summary>
+    public required int BirthWorldDay { get; init; }
+
+    public bool Alive { get; set; } = true;
+
+    public int AgeAt(int worldDay) => (worldDay - BirthWorldDay) / DemoSettlementHistory.DaysPerYear;
 }

@@ -72,17 +72,23 @@ public sealed partial class LifeSession
     private readonly ulong _seed;
     private readonly ulong _startNumber;
 
-    private LifeSession(NewLife life, NewLifeOptions options, LifeCatalog catalog)
+    /// <summary>承-4：接續的子女從幾歲開始（出生那天的世界日、已經活過的天數）。</summary>
+    private sealed record Heritage(int BirthWorldDay, int Days);
+
+    private LifeSession(NewLife life, NewLifeOptions options, LifeCatalog catalog, Heritage? heritage = null)
     {
         World = life.World;
-        _birthWorldDay = checked(life.World.CommittedWeeks * 7);
+        _birthWorldDay = heritage?.BirthWorldDay ?? checked(life.World.CommittedWeeks * 7);
+        _days = heritage?.Days ?? 0;
+        _worldAheadDays = Math.Max(0, checked(life.World.CommittedWeeks * 7) - _birthWorldDay - _days);
         _catalog = catalog;
         _seed = options.Seed;
         _startNumber = options.StartNumber;
         Race = RaceProfile.Of(life.Player.Race);
         AdultYears = Race.Years(AdultAge, roundUp: true); // 向上取整：成年時相當的人類年齡一定滿 16
         // 族-4：童年事件的年齡照種族換算（換算後同一年的只留一個）。
-        _childhood = new Queue<(int Age, string Stage)>(ChildhoodSlots.Select(x => (Age: Race.Years(x.Age), x.Stage)).DistinctBy(x => x.Age).Where(x => x.Age > 0 && x.Age < AdultYears));
+        _childhood = new Queue<(int Age, string Stage)>(ChildhoodSlots.Select(x => (Age: Race.Years(x.Age), x.Stage)).DistinctBy(x => x.Age)
+            .Where(x => x.Age > 0 && x.Age < AdultYears && x.Age > _days / DemoSettlementHistory.DaysPerYear)); // 承-4：接續的子女跳過已經過去的童年
         _random = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, life.Player.SettlementId))),
             RngStreams.Character, $"{RngNamespace}#{options.StartNumber}");
         // 族-7：天賦加上種族加值（0～99）。
@@ -98,11 +104,11 @@ public sealed partial class LifeSession
         // 族-8：出生就有種族特長。
         if (Race.Feat.Length > 0)
             Character.Feats.Add(Race.Feat);
-        Character.Recompute(0, AdultYears, _catalog);
+        Character.Recompute(Age, AdultYears, _catalog);
         Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{life.Player.Race}，{BirthStatuses.Name(life.Player.Status)}出身。");
         _ruler = RulerId();
         _lastNewsWeek = World.CommittedWeeks;
-        Prompt = new LifePrompt("新的一生", life.Opening.Concat(new[]
+        Prompt = new LifePrompt(heritage is null ? "新的一生" : "接續", life.Opening.Concat(new[]
         {
             "",
             "── 天賦 ──",
@@ -782,6 +788,15 @@ public sealed partial class LifeSession
                 Crown(Here);
                 c.Biography.Add($"{Age} 歲：在{HereName}自立。");
                 break;
+            // 承-3：生子、夭折。
+            case "生子":
+                var born = Bear();
+                result.Add($"{(born.Sex == DemoTempSex.Female ? "女兒" : "兒子")}{born.Name}出生了。");
+                break;
+            case "夭折":
+                if (LoseChild() is { } lost)
+                    result.Add($"{lost.Name}沒能熬過去。");
+                break;
             case "國策" when RealmTop is { } top:
                 // 權-10：國策詔令記在王座所在的聚落。
                 World.IssueDecree(DemoDecreeKind.Policy, World.Realms().Seat(top), $"{c.Name}定下國策：{effect.Target}", c.Name, c.Sex, policy: effect.Target);
@@ -926,6 +941,8 @@ public sealed partial class LifeSession
             "謙遜" => c.Humility,
             "清廉" => c.Integrity,
             "地位" => SocialRank.Standing(c.Rank),
+            "子女" => LivingChildren.Count,
+            "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
             "臣屬" => RealmTop is { } vassalTop ? World.VassalLoyalties(vassalTop).Count : 0,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
@@ -1034,6 +1051,8 @@ public sealed partial class LifeSession
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
             $"稱號：{(c.Titles.Count == 0 ? "無" : string.Join("、", c.Titles.Select(x => LifeText.Mark("稱號", x))))}",
             $"部屬：{(c.Followers.Count == 0 ? "無" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))))}",
+            // 承-3、承-5：活著的子女與繼承人。
+            $"子女：{(LivingChildren.Count == 0 ? "無" : string.Join("、", LivingChildren.Select(k => $"{k.Name}（{(k.Sex == DemoTempSex.Female ? "女" : "男")}，{AgeOf(k)} 歲{(k == LawHeir ? "，繼承人" : "")}）")))}",
             "",
             "── 生平 ──",
         };
@@ -1271,6 +1290,7 @@ public sealed partial class LifeSession
     /// <summary>玩家死了（或昇神）：他的領袖位子照當地繼承法傳下去。</summary>
     private void Pass()
     {
+        _ruledAtDeath = RuledSettlements;
         foreach (var id in RuledSettlements)
             World.IssueDecree(DemoDecreeKind.Passing, id, $"{Character.Name}辭世", Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));
     }

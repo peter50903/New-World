@@ -270,6 +270,17 @@ public partial class Main : Control
         if (prompt.Choices.Count == 0)
         {
             LifeSave.Delete(SaveFolder); // 介-10：這一生結束了，存檔也跟著刪掉
+            // 承-4：從活著的子女中任選一位接續。
+            foreach (var kid in session.LivingChildren)
+            {
+                var heir = new Button
+                {
+                    Text = $"以{kid.Name}（{session.AgeOf(kid)} 歲{(kid == session.LawHeir ? "，繼承人" : "")}）接續",
+                    CustomMinimumSize = new Vector2(0, 44),
+                };
+                heir.Pressed += () => Begin(LifeSession.ContinueAs(session, kid));
+                _choices.AddChild(heir);
+            }
             var again = new Button { Text = "再活一次", CustomMinimumSize = new Vector2(0, 44) };
             again.Pressed += ShowStart;
             _choices.AddChild(again);
@@ -414,6 +425,12 @@ public partial class Main : Control
         lines.Add(c.Titles.Count == 0 ? "（尚無）" : string.Join("、", c.Titles.Select(x => LifeText.Mark("稱號", x))));
         lines.Add("【部屬】");
         lines.Add(c.Followers.Count == 0 ? "（尚無）" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))));
+        // 承-3：子女與年紀。
+        if (_session!.LivingChildren.Count > 0)
+        {
+            lines.Add("【子女】");
+            lines.Add(string.Join("、", _session.LivingChildren.Select(k => $"{k.Name}（{_session.AgeOf(k)} 歲）")));
+        }
         lines.Add("");
         lines.Add("【道具】");
         if (c.Items.Count == 0)

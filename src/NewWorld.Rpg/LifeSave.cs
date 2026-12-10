@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using WorldSimulation.Core.Entity;
 using WorldSimulation.Core.Rng;
 using WorldSimulation.Core.World;
+using WorldSimulation.Core.World.Demo;
 
 namespace NewWorld.Rpg;
 
@@ -34,6 +35,9 @@ public sealed record LifeSaveData
     public string[] Feats { get; init; } = Array.Empty<string>();
     public string[] Titles { get; init; } = Array.Empty<string>();
     public string[] Equipped { get; init; } = Array.Empty<string>();
+
+    /// <summary>承-3：子女（舊存檔沒有＝沒有子女）。</summary>
+    public ChildSave[] Children { get; init; } = Array.Empty<ChildSave>();
     public Dictionary<string, int> Counters { get; init; } = new();
     public string Rank { get; init; } = "";
     public int Residence { get; init; }
@@ -174,6 +178,7 @@ public sealed partial class LifeSession
             Feats = c.Feats.ToArray(),
             Titles = c.Titles.ToArray(),
             Equipped = c.Equipped.ToArray(),
+            Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive)).ToArray(),
             Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
             Rank = c.Rank,
             Residence = c.Residence,
@@ -242,6 +247,7 @@ public sealed partial class LifeSession
         c.Feats.AddRange(data.Feats);
         c.Titles.AddRange(data.Titles);
         c.Equipped.AddRange(data.Equipped);
+        c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive }));
         foreach (var (k, v) in data.Counters)
             c.Counters[k] = v;
         c.Biography.AddRange(data.Biography);
@@ -261,3 +267,6 @@ public sealed partial class LifeSession
         Prompt = FocusPrompt();
     }
 }
+
+/// <summary>承-3：存檔裡的一個孩子。</summary>
+public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, bool Alive);
