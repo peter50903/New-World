@@ -129,4 +129,14 @@ public sealed partial class LifeSession
         s.AgeAbilities(); // 判-7：已經上了年紀的子女，補上這些年的衰老
         return s;
     }
+
+    /// <summary>承-7、世-2：上一位角色死後，在同一個世界隨機出生一個新角色（世界從這裡接著走）。</summary>
+    public static LifeSession NewLifeInSameWorld(LifeSession previous, ulong startNumber, LifeCatalog? catalog = null)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        if (!previous.Ended)
+            throw new InvalidOperationException("這一生還沒結束。");
+        var options = new NewLifeOptions { Seed = previous._seed, StartNumber = startNumber };
+        return Start(NewLifeStarter.Born(previous.World, options), options, catalog ?? previous._catalog);
+    }
 }
