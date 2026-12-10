@@ -36,8 +36,8 @@ public sealed class HeirTests
     {
         var s = Ruler();
         var day = s.WorldDay;
-        s.Character.Children.Add(new ChildInfo { Name = "長子·測", Sex = DemoTempSex.Male, BirthWorldDay = day - 20 * 365 });
-        s.Character.Children.Add(new ChildInfo { Name = "長女·測", Sex = DemoTempSex.Female, BirthWorldDay = day - 22 * 365 });
+        s.Character.Children.Add(new ChildInfo { Name = "長子·測", Sex = DemoTempSex.Male, BirthWorldDay = day - (s.AdultYears + 4) * 365 });
+        s.Character.Children.Add(new ChildInfo { Name = "長女·測", Sex = DemoTempSex.Female, BirthWorldDay = day - (s.AdultYears + 6) * 365 });
         s.Character.Gold = 900;
         s.Character.BadFame = 8;
         s.ApplyForTest("道具:父親的舊劍");
