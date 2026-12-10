@@ -97,6 +97,9 @@ public sealed class Character
     public List<string> Feats { get; } = new();
 
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
+    /// <summary>戰-10：殘疾（glossary.csv「殘疾」類；先得到的在前）。</summary>
+    public List<string> Disabilities { get; } = new();
+
     /// <summary>承-3：具名的子女（照世界的時間長大）。</summary>
     public List<ChildInfo> Children { get; } = new();
 
@@ -154,7 +157,7 @@ public sealed class Character
             return 0;
         int Sum(string category, IEnumerable<string> names)
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
-        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles);
+        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities);
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>

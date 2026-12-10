@@ -679,6 +679,7 @@
 | `src/NewWorld.Rpg/NewLifeStarter.cs` | 5 | New-World 生-5：當父母的年齡（父 18～55、母 18～45，其他種族照 族-4 換算）；一般人父母的年齡（父 18～40、母 18～37）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
 | `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
 | `src/NewWorld.Rpg/Playtest.cs` | 1 | New-World 參-11：自動試玩凍結世界時，每段每個世界記號 40‰、罕見大事 3‰ 機率出現 |
+| `src/NewWorld.Rpg/LifeSession.Combat.cs` | 6 | New-World 戰-5～戰-10：重要戰鬥的戰力門檻、擊中次數與輪數、穩紮穩打加成、傷害、撤退與談判難度、殘疾機率 |
 | `src/NewWorld.Rpg/LifeSession.Heirs.cs` | 1 | New-World 承-6：父母惡名 5 以上，子女有家族仇敵 |
 | `src/NewWorld.Rpg/Temperament.cs` | 2 | New-World 態-19／20：陣營與性格的門檻 20；行-4 違背本性每 2 點扣 1 |
 | `src/NewWorld.Rpg/Treatment.cs` | 2 | New-World 族-11：被排斥的外族每半年開銷 +2 金幣；受封騎士以上要善名 5 |

@@ -1,0 +1,361 @@
+namespace NewWorld.Rpg;
+
+/// <summary>New-World 戰-3～戰-10：遭遇裡的戰鬥、最後的機會、看風險的獎勵與殘疾。</summary>
+public sealed partial class LifeSession
+{
+    /// <summary>【TEMP】戰-6：戰力多少以上算重要戰鬥（一輪一輪打）。</summary>
+    public const int TempMajorFoeMight = 4;
+
+    /// <summary>【TEMP】戰-6：重要戰鬥要擊中對方幾次、最多幾輪。</summary>
+    public const int TempFoeEndurance = 3, TempMaxRounds = 6;
+
+    /// <summary>【TEMP】戰-6：穩紮穩打加多少成功率。</summary>
+    public const int TempSteadyBonus = 15;
+
+    /// <summary>【TEMP】戰-7：失敗效果沒寫健康損失時，一記全傷多少；對方戰力每點加多少。</summary>
+    public const int TempBaseWound = 15, TempWoundPerMight = 2;
+
+    /// <summary>【TEMP】戰-6、戰-8：撤退、逃跑的基本難度；談判的基本難度。</summary>
+    public const int TempFleeDc = 12, TempParleyDc = 13;
+
+    /// <summary>【TEMP】戰-10：落下殘疾的機率——戰鬥中重傷、最後的機會、戰鬥以外的重傷；重傷＝健康這麼低以下。</summary>
+    public const int TempMaimInFightPercent = 30, TempMaimLastChancePercent = 50, TempMaimOtherPercent = 20, TempMaimHealth = 20, TempMaimOtherHit = 20;
+
+    private enum FightPhase { Second, Round, LastChance }
+
+    private sealed class FightState
+    {
+        public required LifeEvent Event { get; init; }
+        public required LifeEventOption Option { get; init; }
+        public required Being Foe { get; init; }
+        public required bool Major { get; init; }
+        public required int Wound { get; init; }
+        public required double StartChance { get; init; }
+        public FightPhase Phase { get; set; }
+        public int Hits { get; set; }
+        public int Rounds { get; set; }
+        public bool LastChanceUsed { get; set; }
+        public List<(string Move, string? Use)> Moves { get; } = new();
+    }
+
+    private FightState? _fight;
+
+    /// <summary>戰-3：現在是不是在戰鬥中（自動試玩用）。</summary>
+    public bool InFight => _fight is not null;
+
+    /// <summary>戰-4：勝算的說法。</summary>
+    public static string OddsWord(double chance) => chance switch
+    {
+        >= 0.8 => "穩操勝券",
+        >= 0.6 => "佔上風",
+        >= 0.4 => "勢均力敵",
+        >= 0.2 => "處於下風",
+        _ => "九死一生",
+    };
+
+    private static int FleeDc(Being foe) => Math.Clamp(TempFleeDc + foe.Might, 1, 30);
+
+    private static int ParleyDc(Being foe) => Math.Clamp(TempParleyDc + foe.Will, 1, 30);
+
+    /// <summary>施法用的技能（奧秘、宗教熟練以上取目標值高的；都沒有＝null）。</summary>
+    private string? SpellSkill()
+        => new[] { "奧秘", "宗教" }.Where(s => Character.Proficiencies.Contains(s) || Character.Expertise.Contains(s))
+            .OrderByDescending(s => Character.Target(s, _catalog)).FirstOrDefault();
+
+    /// <summary>一個策略的檢定：技能、難度、目標值。</summary>
+    private (string Check, int Dc, int Target) MoveCheck(FightState f, string move, string? use)
+    {
+        var o = f.Option;
+        var penalty = Temperament.Penalty(Character, o.Against);
+        int With(string check, int target) => target + (use is null ? 0 : UseBonus(use, check));
+        return move switch
+        {
+            "穩紮穩打" => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + TempSteadyBonus)),
+            "施法" when SpellSkill() is { } spell => (spell, o.Dc, With(spell, CheckTarget(f.Event, spell) - penalty)),
+            "談判" => ("說服", ParleyDc(f.Foe), With("說服", CheckTarget(f.Event, "說服"))),
+            "逃跑" or "撤退" => ("特技", FleeDc(f.Foe), With("特技", CheckTarget(f.Event, "特技"))),
+            _ => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty)), // 猛攻、再拚一次、拚死一搏
+        };
+    }
+
+    private double MoveChance(FightState f, string move, string? use)
+    {
+        var (check, dc, target) = MoveCheck(f, move, use);
+        return InfiniteFor(check) ? 1.0 : Rules.Chance(target, dc);
+    }
+
+    /// <summary>交手一次：擲骰、寫進結果，回傳成功與否（用掉消耗品）。</summary>
+    private bool Exchange(FightState f, string move, string? use, List<string> result)
+    {
+        if (use is not null && Character.Items.Remove(use))
+            result.Add($"你用了{LifeText.Mark("道具", use)}。");
+        var (check, dc, target) = MoveCheck(f, move, use);
+        if (InfiniteFor(check))
+            return true;
+        var threshold = Rules.SuccessThreshold(target, dc);
+        var roll = Next(100) + 1;
+        var success = roll <= threshold;
+        result.Add($"{move}——{CheckTerm(check)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
+        return success;
+    }
+
+    /// <summary>戰-3：選了戰鬥的選項——開打。小衝突先交手一次；重要戰鬥進入一輪一輪的選擇。</summary>
+    private void StartFight(LifeEvent e, LifeEventOption option, string? use, List<string> result)
+    {
+        var foe = option.Foe!;
+        var wound = option.Failure.Where(x => x.Key == "健康" && x.Amount < 0).Sum(x => -x.Amount);
+        var probe = new FightState { Event = e, Option = option, Foe = foe, Major = false, Wound = 0, StartChance = 0 };
+        var f = new FightState
+        {
+            Event = e,
+            Option = option,
+            Foe = foe,
+            Major = foe.Might >= TempMajorFoeMight,
+            Wound = (wound > 0 ? wound : TempBaseWound) + Math.Max(0, foe.Might) * TempWoundPerMight,
+            StartChance = MoveChance(probe, "猛攻", use),
+        };
+        _fight = f;
+        _current = null;
+        result.Add($"你和{foe.Name}交手了——{OddsWord(f.StartChance)}。");
+        if (f.Major)
+        {
+            f.Phase = FightPhase.Round;
+            return;
+        }
+        if (Exchange(f, "猛攻", use, result))
+        {
+            Win(f, result);
+            return;
+        }
+        // 戰-5：輸了先挨一記半傷，再給第二次機會。
+        result.Add("你吃了一記。");
+        if (Hit(f, f.Wound / 2, result))
+            f.Phase = FightPhase.Second;
+    }
+
+    /// <summary>戰-7、戰-8：挨一記。會致命時（藥水、不死之身擋不住）先停在 1，進入最後的機會。回傳＝還能繼續選擇。</summary>
+    private bool Hit(FightState f, int amount, List<string> result)
+    {
+        var lethal = Character.Health - amount <= 0;
+        var saved = Immortal || Character.Items.Any(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(x => x.Key == "健康" && x.Amount > 0));
+        if (lethal && !saved && !f.LastChanceUsed)
+        {
+            Character.Health = 1;
+            f.LastChanceUsed = true;
+            f.Phase = FightPhase.LastChance;
+            result.Add("你倒在地上，眼前一片血紅——再挨一下就完了。");
+            Maim(TempMaimLastChancePercent, result);
+            return true;
+        }
+        Hurt(amount, "戰死", result, maim: TempMaimInFightPercent);
+        if (!Character.Alive)
+        {
+            EndFight(f, "戰死", null);
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>戰-6～戰-8：戰鬥中的一個選擇。</summary>
+    private void FightChoose(int index, List<string> result)
+    {
+        var f = _fight!;
+        var (move, use) = f.Moves[index];
+        switch (f.Phase)
+        {
+            case FightPhase.LastChance:
+                if (move == "逃跑")
+                {
+                    if (Exchange(f, move, use, result))
+                        Escape(f, result);
+                    else
+                        Fall(f, "你沒能逃掉。", result);
+                }
+                else if (Exchange(f, move, use, result))
+                    Win(f, result, desperate: true);
+                else
+                    Fall(f, $"{f.Foe.Name}的最後一擊落了下來。", result);
+                return;
+            case FightPhase.Second:
+                if (Exchange(f, move, use, result))
+                {
+                    if (move == "逃跑")
+                        Escape(f, result);
+                    else
+                        Win(f, result);
+                    return;
+                }
+                LoseMinor(f, result);
+                return;
+        }
+        // 戰-6：重要戰鬥的一輪。
+        f.Rounds++;
+        var success = Exchange(f, move, use, result);
+        switch (move)
+        {
+            case "談判" when success:
+                result.Add($"{f.Foe.Name}收起了武器。你們各自退去。");
+                EndFight(f, "談和", null);
+                return;
+            case "撤退" when success:
+                Escape(f, result);
+                return;
+            case "猛攻" or "施法" when success:
+                f.Hits += 2;
+                result.Add($"你重重擊中了{f.Foe.Name}。");
+                break;
+            case "穩紮穩打" when success:
+                f.Hits += 1;
+                result.Add($"你擊中了{f.Foe.Name}。");
+                break;
+            default:
+                var share = move switch { "猛攻" => 4, "施法" => 3, _ => 2 };
+                result.Add($"{f.Foe.Name}擊中了你。");
+                if (!Hit(f, f.Wound * share / 4, result) || f.Phase == FightPhase.LastChance)
+                    return;
+                break;
+        }
+        if (f.Hits >= TempFoeEndurance)
+            Win(f, result);
+        else if (f.Rounds >= TempMaxRounds)
+        {
+            result.Add($"打到筋疲力竭，你和{f.Foe.Name}各自退去。");
+            EndFight(f, "不分勝負", null);
+        }
+    }
+
+    /// <summary>戰-5：小衝突第二次也輸了——照失敗效果（傷害換成一記全傷）。</summary>
+    private void LoseMinor(FightState f, List<string> result)
+    {
+        if (f.Option.FailureText.Length > 0)
+            result.Add(Format(f.Option.FailureText));
+        if (!Hit(f, f.Wound, result) || f.Phase == FightPhase.LastChance)
+            return;
+        foreach (var effect in f.Option.Failure.Where(x => x.Key != "健康"))
+            Apply(effect, result);
+        EndFight(f, "落敗", false);
+    }
+
+    private void Fall(FightState f, string text, List<string> result)
+    {
+        result.Add(text);
+        EndFight(f, "戰死", false);
+        Character.Health = 0;
+        Die("戰死");
+    }
+
+    private void Escape(FightState f, List<string> result)
+    {
+        result.Add("你脫身了，全身而退。");
+        EndFight(f, "脫身", false);
+    }
+
+    /// <summary>戰-9：打贏——照成功效果，再依開打時的勝算加碼。</summary>
+    private void Win(FightState f, List<string> result, bool desperate = false)
+    {
+        if (f.Option.SuccessText.Length > 0)
+            result.Add(Format(f.Option.SuccessText));
+        foreach (var effect in f.Option.Success)
+            Apply(effect, result);
+        var tier = desperate || f.StartChance < 0.2 ? 3 : f.StartChance < 0.4 ? 2 : f.StartChance < 0.6 ? 1 : 0;
+        if (tier > 0)
+        {
+            result.Add(tier switch { 3 => "這是一場九死一生的勝利。", 2 => "這一仗打得很險。", _ => "這一仗不好打。" });
+            var gold = tier switch { 3 => f.Foe.Wealth * 2, 2 => f.Foe.Wealth, _ => f.Foe.Wealth / 2 };
+            if (gold > 0)
+                Apply(new LifeEffect("金幣", "", gold), result);
+            Apply(new LifeEffect("勇敢", "", tier), result);
+            if (tier >= 2)
+                Apply(new LifeEffect("熟練", "運動", 0), result);
+            if (f.Foe.Villain || f.Foe.Hostile)
+                Apply(new LifeEffect("善名", "", tier), result);
+            Character.Counters["苦戰得勝"] = Character.Counters.GetValueOrDefault("苦戰得勝") + 1;
+        }
+        EndFight(f, "打贏", true);
+    }
+
+    /// <summary>戰鬥結束：寫進傳記、通知試玩器、重算屬性。</summary>
+    private void EndFight(FightState f, string outcome, bool? won)
+    {
+        _fight = null;
+        Character.Biography.Add($"{Age} 歲：{f.Event.Title}——{LifeText.Plain(Format(f.Option.Text))}（{outcome}）。");
+        OnResolve?.Invoke(f.Event, f.Option, won == true);
+        Character.Recompute(Age, AdultYears, _catalog);
+    }
+
+    /// <summary>戰-10：重傷時可能落下殘疾（同一種不重複）。</summary>
+    private void Maim(int percent, List<string>? result)
+    {
+        if (!Character.Alive || Next(100) >= percent)
+            return;
+        var choices = _catalog.Glossary.Keys.Where(k => k.Item1 == "殘疾" && !Character.Disabilities.Contains(k.Item2)).Select(k => k.Item2)
+            .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        if (choices.Length == 0)
+            return;
+        var d = choices[Next(choices.Length)];
+        Character.Disabilities.Add(d);
+        result?.Add($"你落下了殘疾：{LifeText.Mark("殘疾", d)}。");
+        Character.Biography.Add($"{Age} 歲：落下殘疾「{d}」。");
+        Character.Health = Math.Min(Character.Health, MaxHealth);
+    }
+
+    /// <summary>戰-10：治好一個殘疾（指定名稱，或最近得到的一個）。</summary>
+    private void Cure(string name, List<string> result)
+    {
+        var d = name.Length > 0 ? Character.Disabilities.FirstOrDefault(x => x == name) : Character.Disabilities.LastOrDefault();
+        if (d is null)
+            return;
+        Character.Disabilities.Remove(d);
+        result.Add($"你的{LifeText.Mark("殘疾", d)}治好了。");
+        Character.Biography.Add($"{Age} 歲：治好了「{d}」。");
+    }
+
+    /// <summary>戰-5、戰-6、戰-8：戰鬥中的畫面。</summary>
+    private LifePrompt FightPrompt()
+    {
+        var f = _fight!;
+        f.Moves.Clear();
+        var moves = f.Phase switch
+        {
+            FightPhase.LastChance => new[] { "逃跑", "拚死一搏" },
+            FightPhase.Second => new[] { "再拚一次", "逃跑" },
+            _ => new[] { "猛攻", "穩紮穩打", "施法", "談判", "撤退" }
+                .Where(m => m != "施法" || SpellSkill() is not null)
+                .Where(m => m != "談判" || !f.Foe.Excluded.Contains("說服")).ToArray(),
+        };
+        var choices = new List<LifeChoice>();
+        foreach (var move in moves)
+        {
+            var (check, _, _) = MoveCheck(f, move, null);
+            var uses = InfiniteFor(check) ? Array.Empty<string?>()
+                : Character.Items.Distinct().Where(i => UseBonus(i, check) > 0).OrderBy(i => i, StringComparer.Ordinal).Select(i => (string?)i).ToArray();
+            foreach (var use in new string?[] { null }.Concat(uses))
+            {
+                f.Moves.Add((move, use));
+                var chance = MoveChance(f, move, use);
+                choices.Add(new LifeChoice(MoveText(f, move) + (use is null ? "" : $"（用{LifeText.Mark("道具", use)}）"),
+                    $"{CheckTerm(check)}｜{OddsWord(chance)}", chance));
+            }
+        }
+        var lines = new List<string> { $"（{Age} 歲）", $"你的健康 {Character.Health}/{MaxHealth}。" };
+        lines.Add(f.Phase switch
+        {
+            FightPhase.LastChance => "這是最後的機會。逃不掉、或打不贏，就會死在這裡。",
+            FightPhase.Second => $"你處於劣勢。{(Character.Health <= f.Wound ? "再輸一次，你可能會死。" : "再輸一次，傷會更重。")}",
+            _ => $"第 {f.Rounds + 1} 輪。{f.Foe.Name}還要再被擊中 {TempFoeEndurance - f.Hits} 次。{(Character.Health <= f.Wound ? "再挨一記全傷，你可能會死。" : "")}",
+        });
+        return new LifePrompt($"{f.Event.Title}——對上{f.Foe.Name}", lines, choices);
+    }
+
+    private static string MoveText(FightState f, string move) => move switch
+    {
+        "猛攻" => "猛攻",
+        "穩紮穩打" => "穩紮穩打",
+        "施法" => "施法",
+        "談判" => $"和{f.Foe.Name}談判",
+        "撤退" => "撤退",
+        "再拚一次" => "爬起來再拚一次",
+        "逃跑" => "逃跑",
+        _ => "拚死一搏",
+    };
+}

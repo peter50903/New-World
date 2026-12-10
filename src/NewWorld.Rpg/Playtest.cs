@@ -162,6 +162,9 @@ public static class Playtest
     private static int Pick(LifeSession session, Policy policy, Dice random)
     {
         var count = session.Prompt.Choices.Count;
+        // 戰-4：戰鬥中多半挑勝算最高的一招（有時賭一把）。
+        if (session.InFight && random.Next(10) < 6)
+            return session.Prompt.Choices.Select((c, i) => (Chance: c.Chance ?? 0, i)).OrderByDescending(x => x.Chance).First().i;
         var opts = session.PresentedOptions;
         if (policy == Policy.Random || opts.Count != count || random.Next(10) >= 6)
             return random.Next(count);

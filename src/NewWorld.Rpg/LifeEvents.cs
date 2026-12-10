@@ -7,7 +7,7 @@ namespace NewWorld.Rpg;
 public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
-    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女" };
+    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "殘疾" };
     private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
@@ -15,7 +15,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 
     public static LifeCondition Parse(string text, string where)
     {
-        foreach (var prefix in new[] { "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
+        foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
                 continue;
@@ -130,7 +130,10 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」不是合法的國策，可用：{string.Join("；", DemoPolicies.Choices.Select(kv => kv.Key + "=" + string.Join("|", kv.Value)))}。");
             return new LifeEffect("國策", text[3..], 0);
         }
-        foreach (var prefix in new[] { "解咒:", "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:", "失去部屬:", "部屬:", "失去稱號:", "稱號:" })
+        // 戰-10：治癒＝治好最近得到的一個殘疾。
+        if (text == "治癒")
+            return new LifeEffect("治癒", "", 0);
+        foreach (var prefix in new[] { "殘疾:", "治癒:", "解咒:", "移除標記:", "標記:", "死亡:", "失去道具:", "道具:", "專長:", "失去部屬:", "部屬:", "失去稱號:", "稱號:" })
         {
             if (text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length)
                 return new LifeEffect(prefix.TrimEnd(':'), text[prefix.Length..], 0);
@@ -177,6 +180,9 @@ public sealed record LifeEventOption(
 {
     /// <summary>行-4：這個選項違背的傾向（例：善良、守序）；玩家偏向那一邊越多，成功率越低。</summary>
     public IReadOnlyList<string> Against { get; init; } = Array.Empty<string>();
+
+    /// <summary>戰-3：這個選項是和誰的戰鬥（不是戰鬥＝null）。</summary>
+    public Being? Foe { get; init; }
 }
 
 public sealed record LifeEvent(
@@ -333,7 +339,7 @@ public sealed class LifeCatalog
         void CheckTerms(string text, string where)
         {
             foreach (var (category, name) in LifeText.Terms(text))
-                if (category is "道具" or "專長" or "技能" or "屬性" or "部屬" or "稱號" && !terms.ContainsKey((category, name)))
+                if (category is "道具" or "專長" or "技能" or "屬性" or "部屬" or "稱號" or "殘疾" && !terms.ContainsKey((category, name)))
                     throw new InvalidDataException($"{where}：標註的{category}「{name}」不在 glossary.csv。");
         }
         var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"),
@@ -358,6 +364,11 @@ public sealed class LifeCatalog
                 .Concat(option.Conditions.Where(c => c.Key is "部屬" or "無部屬").Select(c => c.Value)))
                 if (!terms.ContainsKey(("部屬", follower)))
                     throw new InvalidDataException($"{where}：部屬「{follower}」不在 glossary.csv。");
+            // 戰-10：殘疾要在 glossary.csv（類別 殘疾）。
+            foreach (var d in option.Success.Concat(option.Failure).Where(x => x.Key is "殘疾" or "治癒" && x.Target.Length > 0).Select(x => x.Target)
+                .Concat(option.Conditions.Where(c => c.Key == "有殘疾").Select(c => c.Value)))
+                if (!terms.ContainsKey(("殘疾", d)))
+                    throw new InvalidDataException($"{where}：殘疾「{d}」不在 glossary.csv。");
             foreach (var feat in option.Success.Concat(option.Failure).Where(x => x.Key == "專長").Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key is "專長" or "無專長").Select(c => c.Value)))
                 if (!terms.ContainsKey(("專長", feat)))
