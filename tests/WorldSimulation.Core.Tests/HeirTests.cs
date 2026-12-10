@@ -92,4 +92,18 @@ public sealed class HeirTests
         Assert.True(y.Age > 5); // 從 5 歲接著過童年
         Assert.Throws<ArgumentException>(() => LifeSession.ContinueAs(s, new ChildInfo { Name = "陌生人·測", Sex = DemoTempSex.Male, BirthWorldDay = day }));
     }
+
+    [Fact]
+    public void NewLifeInTheSameWorldKeepsWhatTheLastOneLeft()
+    {
+        var s = Ruler();
+        Assert.Throws<InvalidOperationException>(() => LifeSession.NewLifeInSameWorld(s, 9));
+        s.ApplyForTest("死亡:測試");
+        var n = LifeSession.NewLifeInSameWorld(s, 9);
+        Assert.Same(s.World, n.World);
+        Assert.Equal(0, n.Age);
+        Assert.Contains(n.World.Decrees, d => d.Kind == DemoDecreeKind.Independence && d.Cause.Contains(s.Character.Name, StringComparison.Ordinal));
+        Assert.Contains(n.World.Decrees, d => d.Kind == DemoDecreeKind.Passing && d.Person == s.Character.Name);
+        Assert.Equal("新的一生", n.Prompt.Title);
+    }
 }

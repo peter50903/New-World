@@ -281,6 +281,10 @@ public partial class Main : Control
                 heir.Pressed += () => Begin(LifeSession.ContinueAs(session, kid));
                 _choices.AddChild(heir);
             }
+            // 承-7、世-2：在同一個世界開新局。
+            var same = new Button { Text = "在這個世界開新局", CustomMinimumSize = new Vector2(0, 44) };
+            same.Pressed += () => Begin(LifeSession.NewLifeInSameWorld(session, (ulong)DateTime.UtcNow.Ticks));
+            _choices.AddChild(same);
             var again = new Button { Text = "再活一次", CustomMinimumSize = new Vector2(0, 44) };
             again.Pressed += ShowStart;
             _choices.AddChild(again);
