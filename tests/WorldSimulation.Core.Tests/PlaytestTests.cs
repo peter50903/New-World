@@ -22,6 +22,18 @@ public sealed class PlaytestTests
     }
 
     [Fact]
+    public void PlaytestContinuesAsChildren()
+    {
+        // 參-14：一生結束後接續子女——各代都算一個人生，報告有家族一節。
+        var report = Playtest.Run(new PlaytestOptions { Lives = 12, Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, Generations = 3 });
+        Assert.Empty(report.Crashes);
+        Assert.True(report.Lives >= 12);
+        var md = report.ToMarkdown();
+        Assert.Contains("## 家族", md, StringComparison.Ordinal);
+        Assert.Contains("家族延續（最多 3 代）", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LivePlaytestWithRulersWritesBackToTheWorld()
     {
         // 參-13：會動的世界＋君主開局——每個人生自己的世界副本，建國即位寫回世界；跑滿段數收尾不算卡住。

@@ -34,6 +34,9 @@ public sealed record PlaytestOptions
     /// <summary>會動的世界裡，成年後最多跑幾段就收尾（不算卡住；0＝跑到死）。</summary>
     public int LivePeriods { get; init; } = 40;
 
+    /// <summary>參-14：一生結束後接續子女，最多幾代（1＝不接續）。</summary>
+    public int Generations { get; init; } = 1;
+
     /// <summary>罕見的世界大事：一生多半遇不到一次。</summary>
     public static readonly IReadOnlySet<string> RareWorldFlags = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -84,38 +87,58 @@ public static class Playtest
                 report.Crash(i, "出生", e);
                 continue;
             }
-            session.FrozenWorld = !options.Live;
-            if (!options.Live)
-                session.ExtraWorldFlags = () => LifeSession.WorldFlags
-                    .Where(f => random.Next(1000) < (PlaytestOptions.RareWorldFlags.Contains(f) ? options.RareWorldFlagPermille : options.WorldFlagPermille)).ToArray();
-            var presented = new HashSet<string>(StringComparer.Ordinal);
-            session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
-            session.OnResolve = report.Resolved;
-            try
+            // 參-14：一生結束後接續子女，最多 Generations 代。
+            for (var generation = 1; ; generation++)
             {
-                var crowned = false;
-                var adultPeriods = 0;
-                var lastAge = session.Age;
-                while (!session.Ended && session.ChoicesMade < options.MaxChoices)
+                session.FrozenWorld = !options.Live;
+                if (!options.Live)
+                    session.ExtraWorldFlags = () => LifeSession.WorldFlags
+                        .Where(f => random.Next(1000) < (PlaytestOptions.RareWorldFlags.Contains(f) ? options.RareWorldFlagPermille : options.WorldFlagPermille)).ToArray();
+                var presented = new HashSet<string>(StringComparer.Ordinal);
+                session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
+                session.OnResolve = report.Resolved;
+                ChildInfo? next = null;
+                try
                 {
-                    if (options.Rulers && !crowned && session.Age >= session.AdultYears)
+                    var crowned = generation > 1;
+                    var adultPeriods = 0;
+                    var lastAge = session.Age;
+                    while (!session.Ended && session.ChoicesMade < options.MaxChoices)
                     {
-                        session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
-                        crowned = true;
+                        if (options.Rulers && !crowned && session.Age >= session.AdultYears)
+                        {
+                            session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
+                            crowned = true;
+                        }
+                        if (session.Age != lastAge && session.Age >= session.AdultYears)
+                        {
+                            lastAge = session.Age;
+                            if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
+                                break;
+                        }
+                        session.Choose(Pick(session, policy, random));
                     }
-                    if (session.Age != lastAge && session.Age >= session.AdultYears)
-                    {
-                        lastAge = session.Age;
-                        if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
-                            break;
-                    }
-                    session.Choose(Pick(session, policy, random));
+                    next = session.Ended && generation < options.Generations ? session.LawHeir ?? session.LivingChildren.FirstOrDefault() : null;
+                    report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices,
+                        generation: generation, lastOfLine: next is null);
                 }
-                report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices);
-            }
-            catch (Exception e)
-            {
-                report.Crash(i, $"{session.Age} 歲、第 {session.ChoicesMade} 個選擇（{session.Prompt.Title}）", e);
+                catch (Exception e)
+                {
+                    report.Crash(i, $"第 {generation} 代 {session.Age} 歲、第 {session.ChoicesMade} 個選擇（{session.Prompt.Title}）", e);
+                }
+                if (next is null)
+                    break;
+                try
+                {
+                    var heir = next == session.LawHeir;
+                    session = LifeSession.ContinueAs(session, next);
+                    report.Continued(session, heir);
+                }
+                catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+                {
+                    report.Crash(i, $"第 {generation + 1} 代接續", e);
+                    break;
+                }
             }
         }
         return report;
@@ -214,17 +237,31 @@ public sealed class PlaytestReport
         _optionRolls[(e.Id, o.No)] = (checks + 1, successes + (success ? 1 : 0));
     }
 
-    internal void Finished(LifeSession s, Playtest.Policy policy, bool capped = false)
+    /// <summary>參-14：接續的子女（繼承人或其他子女）開始時的樣子。</summary>
+    internal void Continued(LifeSession s, bool heir)
+    {
+        var c = s.Character;
+        Add(_heirs, heir ? "繼承人" : "其他子女");
+        _heirAges.Add(s.HumanAge);
+        _heirGold.Add(c.Gold);
+        Add(_heirRanks, c.Rank);
+    }
+
+    internal void Finished(LifeSession s, Playtest.Policy policy, bool capped = false, int generation = 1, bool lastOfLine = true)
     {
         Lives++;
         var c = s.Character;
+        _childCounts.Add(c.Children.Count);
+        _generationLives[generation] = _generationLives.GetValueOrDefault(generation) + 1;
+        if (lastOfLine)
+            _lineLengths.Add(generation);
         if (capped)
             _capped++;
         else if (!s.Ended)
             _stuck++;
         Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : capped ? "（跑滿段數收尾）" : "（超過選擇上限，沒有結束）");
-        // 參-11：會動的世界裡，玩家寫回世界的詔令與國度的戰爭。
-        foreach (var d in s.World.Decrees)
+        // 參-11：會動的世界裡，玩家寫回世界的詔令與國度的戰爭（參-14：同一個家族共用一個世界，只在最後一代算一次）。
+        foreach (var d in lastOfLine ? s.World.Decrees : Array.Empty<DemoDecree>())
             Add(_decrees, d.Kind switch
             {
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
@@ -268,6 +305,13 @@ public sealed class PlaytestReport
 
     private readonly Dictionary<string, int> _decrees = new(StringComparer.Ordinal);
     private int _capped;
+    private readonly List<int> _childCounts = new();
+    private readonly List<int> _lineLengths = new();
+    private readonly Dictionary<int, int> _generationLives = new();
+    private readonly Dictionary<string, int> _heirs = new(StringComparer.Ordinal);
+    private readonly List<int> _heirAges = new();
+    private readonly List<long> _heirGold = new();
+    private readonly Dictionary<string, int> _heirRanks = new(StringComparer.Ordinal);
     private int _wars;
     private readonly Dictionary<string, int> _warOutcomes = new(StringComparer.Ordinal);
 
@@ -317,6 +361,17 @@ public sealed class PlaytestReport
             L("## 寫回世界（會動的世界）");
             L("- 詔令：" + (_decrees.Count == 0 ? "沒有" : string.Join("、", _decrees.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
             L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", _warOutcomes.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
+        }
+        L();
+        L("## 家族（承-3～承-6）");
+        L($"- 每一生的子女數：中位 {Median(_childCounts):0}、最多 {(_childCounts.Count == 0 ? 0 : _childCounts.Max())}；沒有子女的 {Pct(_childCounts.Count(n => n == 0))}");
+        if (_options.Generations > 1)
+        {
+            L($"- 家族延續（最多 {_options.Generations} 代）：" + string.Join("、", _lineLengths.GroupBy(n => n).OrderBy(g => g.Key).Select(g => $"{g.Key} 代 {g.Count()} 家")));
+            L("- 各代人生數：" + string.Join("、", _generationLives.OrderBy(x => x.Key).Select(x => $"第 {x.Key} 代 {x.Value}")));
+            L("- 接續的是：" + (_heirs.Count == 0 ? "（沒有）" : string.Join("、", _heirs.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+            L($"- 接續時相當人類的年紀：中位 {Median(_heirAges):0} 歲；未成年接續的 {(_heirAges.Count == 0 ? "0" : (100.0 * _heirAges.Count(a => a < 16) / _heirAges.Count).ToString("0.#", CultureInfo.InvariantCulture))}%");
+            L($"- 接續時的金幣：中位 {Median(_heirGold):0}、最多 {(_heirGold.Count == 0 ? 0 : _heirGold.Max())}；身分：" + string.Join("、", _heirRanks.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
         }
         L();
         L("## 一生");
