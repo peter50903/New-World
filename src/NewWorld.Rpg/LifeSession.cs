@@ -146,7 +146,8 @@ public sealed partial class LifeSession
     /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
     /// 玩家的選擇目前不會改動世界，所以先算與當場算的結果完全相同。
     /// </summary>
-    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultYears;
+    /// <remarks>權-9：只在選人生重心時先算——這一段的事件可能下詔令（建國、屠龍……），詔令要在世界剛好推進到玩家這一刻時才下。</remarks>
+    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultYears && _choosingFocus;
 
     /// <summary>
     /// 先把下一段的世界推進好（介面在背景執行緒呼叫；呼叫期間不得同時呼叫 <see cref="Choose"/> 或讀取 <see cref="World"/>）。
