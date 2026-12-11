@@ -162,6 +162,9 @@ public static class Playtest
     private static int Pick(LifeSession session, Policy policy, Dice random)
     {
         var count = session.Prompt.Choices.Count;
+        // 戰-4：戰鬥中多半挑勝算最高的一招（有時賭一把）。
+        if (session.InFight && random.Next(10) < 6)
+            return session.Prompt.Choices.Select((c, i) => (Chance: c.Chance ?? 0, i)).OrderByDescending(x => x.Chance).First().i;
         var opts = session.PresentedOptions;
         if (policy == Policy.Random || opts.Count != count || random.Next(10) >= 6)
             return random.Next(count);
@@ -252,6 +255,17 @@ public sealed class PlaytestReport
         Lives++;
         var c = s.Character;
         _childCounts.Add(c.Children.Count);
+        // 戰-3～戰-10：戰鬥結果（傳記裡的「（打贏）」之類）、苦戰得勝、死時的殘疾。
+        foreach (var line in c.Biography)
+            foreach (var outcome in FightOutcomes)
+                if (line.EndsWith($"（{outcome}）。", StringComparison.Ordinal))
+                    Add(_fightOutcomes, outcome);
+        if (c.Counters.GetValueOrDefault("苦戰得勝") > 0)
+            _hardWins++;
+        foreach (var d in c.Disabilities)
+            Add(_disabilities, d);
+        if (c.Disabilities.Count > 0)
+            _disabled++;
         _generationLives[generation] = _generationLives.GetValueOrDefault(generation) + 1;
         if (lastOfLine)
             _lineLengths.Add(generation);
@@ -306,6 +320,10 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _decrees = new(StringComparer.Ordinal);
     private int _capped;
     private readonly List<int> _childCounts = new();
+    private static readonly string[] FightOutcomes = { "打贏", "落敗", "脫身", "談和", "不分勝負", "戰死" };
+    private readonly Dictionary<string, int> _fightOutcomes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _disabilities = new(StringComparer.Ordinal);
+    private int _hardWins, _disabled;
     private readonly List<int> _lineLengths = new();
     private readonly Dictionary<int, int> _generationLives = new();
     private readonly Dictionary<string, int> _heirs = new(StringComparer.Ordinal);
@@ -362,6 +380,10 @@ public sealed class PlaytestReport
             L("- 詔令：" + (_decrees.Count == 0 ? "沒有" : string.Join("、", _decrees.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
             L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", _warOutcomes.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
         }
+        L();
+        L("## 戰鬥（戰-3～戰-10）");
+        L("- 戰鬥結果：" + (_fightOutcomes.Count == 0 ? "（沒有戰鬥）" : string.Join("、", FightOutcomes.Where(_fightOutcomes.ContainsKey).Select(o => $"{o} {_fightOutcomes[o]}"))));
+        L($"- 苦戰得勝過的人生 {Pct(_hardWins)}；死時帶著殘疾的 {Pct(_disabled)}" + (_disabilities.Count == 0 ? "" : "：" + string.Join("、", _disabilities.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
         L();
         L("## 家族（承-3～承-6）");
         L($"- 每一生的子女數：中位 {Median(_childCounts):0}、最多 {(_childCounts.Count == 0 ? 0 : _childCounts.Max())}；沒有子女的 {Pct(_childCounts.Count(n => n == 0))}");

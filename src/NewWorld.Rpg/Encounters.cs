@@ -6,7 +6,11 @@ public sealed record Being(string Name, string Description, int Might, int Will,
 
 /// <summary>New-World 行-3：通用行為（config/rpg/actions.csv）。</summary>
 public sealed record EncounterAction(string Name, string Text, string Occasion, string? Check, int Dc, string Versus, string Conditions,
-    IReadOnlyList<string> Against, string Success, string SuccessText, string Failure, string FailureText, bool UseGain, bool UseLoss);
+    IReadOnlyList<string> Against, string Success, string SuccessText, string Failure, string FailureText, bool UseGain, bool UseLoss)
+{
+    /// <summary>戰-3：這個行為是一場戰鬥（戰鬥、殺害、搶奪、防禦）。</summary>
+    public bool Fight { get; init; }
+}
 
 /// <summary>
 /// New-World 行-1～行-6：遭遇事件。事件寫上對象，遊戲依對象列出能用的通用行為，
@@ -61,7 +65,10 @@ public static class Encounters
             if (against.FirstOrDefault(s => !Temperament.Sides.Contains(s)) is { } bad)
                 throw new InvalidDataException($"{where}：違背的「{bad}」不是 {string.Join("、", Temperament.Sides)}。");
             list.Add(new EncounterAction(r["行為"], r["選項"], r["場合"], check, Int(r["難度"], where), r["對抗"], r["條件"], against,
-                r["成功效果"], r["成功文字"], r["失敗效果"], r["失敗文字"], r["得到"] == "是", r["失去"] == "是"));
+                r["成功效果"], r["成功文字"], r["失敗效果"], r["失敗文字"], r["得到"] == "是", r["失去"] == "是")
+            {
+                Fight = r.GetValueOrDefault("戰鬥", "") == "是",
+            });
         }
         if (list.Select(a => a.Name).Distinct().Count() != list.Count)
             throw new InvalidDataException("actions.csv：行為重複。");
@@ -118,6 +125,7 @@ public static class Encounters
             {
                 // 行-4：傷害惡人不違背善良。
                 Against = b.Villain ? a.Against.Where(s => s != "善良").ToArray() : a.Against,
+                Foe = a.Fight && a.Check is not null ? b : null, // 戰-3
             });
         }
         return options;

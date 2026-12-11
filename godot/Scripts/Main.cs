@@ -373,6 +373,7 @@ public partial class Main : Control
         ["地點"] = "#ffb07a",
         ["部屬"] = "#c9b27a",
         ["稱號"] = "#ffd36e",
+        ["殘疾"] = "#d98a8a",
     };
 
     /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
@@ -425,6 +426,12 @@ public partial class Main : Control
         lines.Add("【專長】");
         lines.Add(c.Feats.Count == 0 ? "（尚無）" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))));
         lines.Add("");
+        // 戰-10：殘疾。
+        if (c.Disabilities.Count > 0)
+        {
+            lines.Add("【殘疾】");
+            lines.Add(string.Join("、", c.Disabilities.Select(x => LifeText.Mark("殘疾", x))));
+        }
         lines.Add("【稱號】");
         lines.Add(c.Titles.Count == 0 ? "（尚無）" : string.Join("、", c.Titles.Select(x => LifeText.Mark("稱號", x))));
         lines.Add("【部屬】");

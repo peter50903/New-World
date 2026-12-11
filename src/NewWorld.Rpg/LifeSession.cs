@@ -183,11 +183,25 @@ public sealed partial class LifeSession
             _focus = AvailableFocuses()[index].Name;
             RunPeriod(result);
         }
+        else if (_fight is not null)
+        {
+            FightChoose(index, result);
+        }
         else if (_current is { } e)
         {
-            Resolve(e, _currentOptions[index], result, _currentUses[index]);
+            // 戰-3：遭遇裡的戰鬥另外打。
+            if (_currentOptions[index].Foe is not null)
+                StartFight(e, _currentOptions[index], _currentUses[index], result);
+            else
+                Resolve(e, _currentOptions[index], result, _currentUses[index]);
             _current = null;
         }
+        if (_fight is not null && Character.Alive)
+        {
+            Prompt = FightPrompt();
+            return result;
+        }
+        _fight = null;
         Proceed();
         return result;
     }
@@ -550,6 +564,13 @@ public sealed partial class LifeSession
         return result;
     }
 
+    /// <summary>測試用：直接把一個事件放上畫面。</summary>
+    internal void PresentForTest(LifeEvent e)
+    {
+        _choosingFocus = false;
+        Present(e);
+    }
+
     /// <summary>測試用：條件成不成立。</summary>
     internal bool HoldsForTest(string condition) => Holds(LifeCondition.Parse(condition, "測試"));
 
@@ -683,6 +704,18 @@ public sealed partial class LifeSession
                 Wear(effect.Target, result);
                 if (_catalog.Glossary.TryGetValue(("道具", effect.Target), out var worldItem) && worldItem.World.Length > 0)
                     c.Biography.Add($"{Age} 歲：得到世界道具「{effect.Target}」，{worldItem.World}從此無限。");
+                break;
+            case "殘疾":
+                if (!c.Disabilities.Contains(effect.Target))
+                {
+                    c.Disabilities.Add(effect.Target);
+                    result.Add($"你落下了殘疾：{LifeText.Mark("殘疾", effect.Target)}。");
+                    c.Biography.Add($"{Age} 歲：落下殘疾「{effect.Target}」。");
+                    c.Health = Math.Min(c.Health, MaxHealth);
+                }
+                break;
+            case "治癒":
+                Cure(effect.Target, result);
                 break;
             case "解咒":
                 if (c.Items.Remove(effect.Target))
@@ -943,6 +976,7 @@ public sealed partial class LifeSession
             "地位" => SocialRank.Standing(c.Rank),
             "子女" => LivingChildren.Count,
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
+            "殘疾" => c.Disabilities.Count,
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
             "臣屬" => RealmTop is { } vassalTop ? World.VassalLoyalties(vassalTop).Count : 0,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
@@ -994,6 +1028,7 @@ public sealed partial class LifeSession
             "道具" => c.Items.Contains(condition.Value),
             "專長" => c.Feats.Contains(condition.Value),
             "無專長" => !c.Feats.Contains(condition.Value),
+            "有殘疾" => c.Disabilities.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
             "部屬" => c.Followers.Contains(condition.Value),
             "無部屬" => !c.Followers.Contains(condition.Value),
@@ -1146,9 +1181,13 @@ public sealed partial class LifeSession
         }
     }
 
-    private void Hurt(int amount, string cause, List<string>? result = null)
+    private void Hurt(int amount, string cause, List<string>? result = null, int? maim = null)
     {
         Character.Health = Math.Max(0, Character.Health - amount);
+        // 戰-10：重傷可能落下殘疾（戰鬥以外：一次損失夠多才算）。
+        var percent = maim ?? (amount >= TempMaimOtherHit ? TempMaimOtherPercent : 0);
+        if (Character.Health > 0 && Character.Health <= TempMaimHealth && percent > 0)
+            Maim(percent, result);
         while (Character.Health == 0 && Character.Items
             .FirstOrDefault(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(e => e.Key == "健康" && e.Amount > 0)) is { } potion)
         {
