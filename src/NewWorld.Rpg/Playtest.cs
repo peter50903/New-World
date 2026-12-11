@@ -291,7 +291,7 @@ public sealed class PlaytestReport
             {
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
-                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍",
+                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
