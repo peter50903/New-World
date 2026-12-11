@@ -169,12 +169,18 @@ public sealed partial class LifeSession
                 if (move == "逃跑")
                 {
                     if (Exchange(f, move, use, result))
+                    {
+                        Tally("死裡逃生"); // 業-10
                         Escape(f, result);
+                    }
                     else
                         Fall(f, "你沒能逃掉。", result);
                 }
                 else if (Exchange(f, move, use, result))
+                {
+                    Tally("死裡逃生"); // 業-10
                     Win(f, result, desperate: true);
+                }
                 else
                     Fall(f, $"{f.Foe.Name}的最後一擊落了下來。", result);
                 return;
@@ -320,6 +326,7 @@ public sealed partial class LifeSession
         if (d is null)
             return;
         Character.Disabilities.Remove(d);
+        Tally("治癒"); // 業-10
         result.Add($"你的{LifeText.Mark("殘疾", d)}治好了。");
         Character.Biography.Add($"{Age} 歲：治好了「{d}」。");
     }

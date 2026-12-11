@@ -8,6 +8,14 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】業-4：名揚天下、惡名昭彰的門檻；開創家族的子女數；壽終正寢的人類年齡。</summary>
     public const int TempFamousDeed = 110, TempFamilyChildren = 3, TempGoodEndAge = 70;
 
+    /// <summary>【TEMP】業-10：多子多孫、長命百歲、富可敵國、白手起家、殺人如麻、魔物剋星、百戰之身、地城征服者、浪跡天涯、一代宗師、博學多聞、馴獸大師、傷痕累累的門檻。</summary>
+    public const int TempManyChildren = 6, TempCentenarian = 100, TempRichGold = 5000, TempSelfMadeGold = 1000, TempManyKills = 20,
+        TempMonsterBane = 10, TempManyFights = 40, TempDungeonMaster = 5, TempWanderer = 6, TempGrandMaster = 5, TempPolymath = 10,
+        TempBeastMaster = 3, TempScarred = 3;
+
+    /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
+    private static readonly Lazy<IReadOnlySet<string>> TamedFollowers = new(() => Encounters.Beings.Values.Where(b => b.Tame.Length > 0).Select(b => b.Tame).ToHashSet(StringComparer.Ordinal));
+
     /// <summary>【TEMP】業-6：名聲換成功率——善名、惡名每 8 點 +1（最多 +15）；惡名每 10 點讓好言相勸 -1（最多 -10）。試玩：死時善名中位 79、前兩成 126 以上。</summary>
     public const int TempFameDivisor = 8, TempFameMax = 15, TempInfamyDivisor = 10, TempInfamyMax = 10;
 
@@ -37,6 +45,27 @@ public sealed partial class LifeSession
         new("名揚天下", false, "", s => s.Character.GoodFame >= TempFamousDeed),
         new("惡名昭彰", false, "", s => s.Character.BadFame >= TempFamousDeed),
         new("壽終正寢", false, "", s => !s.Character.Alive && s.Character.CauseOfDeath == "年老" && s.HumanAge >= TempGoodEndAge),
+        // 業-10（使用者 2026-12-12：再增加一點偉業）
+        new("長命百歲", false, "", s => s.HumanAge >= TempCentenarian),
+        new("多子多孫", false, "", s => s.Character.Children.Count >= TempManyChildren),
+        new("富可敵國", true, "富可敵國", s => s.Character.Counters.GetValueOrDefault("最多金幣") >= TempRichGold),
+        new("白手起家", false, "", s => s.Character.Birth.Status is BirthStatus.Slave or BirthStatus.Peasant
+            && (SocialRank.Peerage.Contains(s.Character.Rank) || s.Character.Rank is "騎士" or "王族" || s.Character.Counters.GetValueOrDefault("最多金幣") >= TempSelfMadeGold)),
+        new("位極人臣", false, "", s => s.Character.Rank is "公爵" or "侯爵"),
+        new("征服者", true, "率軍攻下了敵國的城池", s => s.Character.Counters.GetValueOrDefault("戰勝") > 0),
+        new("殺人如麻", false, "", s => s.Character.Counters.GetValueOrDefault("殺人") >= TempManyKills),
+        new("魔物剋星", false, "", s => s.Character.Counters.GetValueOrDefault("斬殺魔物") >= TempMonsterBane),
+        new("百戰之身", false, "", s => s.Character.Counters.GetValueOrDefault("交手") >= TempManyFights),
+        new("九死一生", false, "", s => s.Character.Counters.GetValueOrDefault("死裡逃生") > 0),
+        new("地城征服者", false, "", s => s.Character.Counters.GetValueOrDefault("地城通關") >= TempDungeonMaster),
+        new("重獲新生", false, "", s => s.Character.Counters.GetValueOrDefault("治癒") > 0),
+        new("傷痕累累", false, "", s => s.Character.Disabilities.Count >= TempScarred),
+        new("馴獸大師", false, "", s => s.Character.Followers.Count(TamedFollowers.Value.Contains) >= TempBeastMaster),
+        new("龍之友", false, "", s => s.Character.Flags.Contains("龍的朋友")),
+        new("龍之祭司", false, "", s => s.Character.Titles.Contains("龍之祭司")),
+        new("一代宗師", false, "", s => s.Character.Expertise.Count >= TempGrandMaster),
+        new("博學多聞", false, "", s => s.Character.Proficiencies.Count >= TempPolymath),
+        new("浪跡天涯", false, "", s => s.Character.Counters.GetValueOrDefault("遷居") >= TempWanderer),
     };
 
     /// <summary>業-4：全部偉業的名字（介面、試玩用）。</summary>
