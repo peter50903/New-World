@@ -115,7 +115,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折")
+        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍")
             return new LifeEffect(text, "", 0);
         if (text.StartsWith("遷居:", StringComparison.Ordinal))
         {

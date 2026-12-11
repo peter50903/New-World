@@ -35,6 +35,9 @@ public enum DemoDecreeKind
 
     /// <summary>大赦：國度（<see cref="DemoDecree.SettlementId"/>＝王座所在）的直屬臣屬忠誠加分一段時間。</summary>
     Amnesty = 11,
+
+    /// <summary>New-World 怪-18：玩家屠龍（聚落欄＝龍巢的格編號；下一週記「屠龍」）。</summary>
+    SlayDragon = 12
 }
 
 /// <summary>

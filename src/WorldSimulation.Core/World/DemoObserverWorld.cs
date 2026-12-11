@@ -429,6 +429,39 @@ public sealed partial class DemoObserverWorld
     /// <summary>讀檔、驗證時裝上詔令紀錄。</summary>
     internal void InstallDecrees(ImmutableList<DemoDecree> decrees) => _decrees = decrees;
 
+    /// <summary>
+    /// New-World 怪-14：這個世界有沒有龍（新世界預設有；舊存檔沒有「Dragons」一欄＝沒有，照原本的歷史重播）。
+    /// </summary>
+    public bool DragonsEnabled { get; private set; } = true;
+
+    internal void InstallDragons(bool enabled) => DragonsEnabled = enabled;
+
+    private List<DemoDragonLair> _dragonCache = new();
+    private int _dragonCacheWeek = -1;
+    private int _dragonCacheEarlier = -1;
+
+    /// <summary>New-World 怪-15：世界上的龍巢（由已提交的龍巢事件推得，不另存；快取方式同 <see cref="Dungeons"/>）。</summary>
+    public IReadOnlyList<DemoDragonLair> DragonLairs
+    {
+        get
+        {
+            var firstWeek = FirstRetainedWeek;
+            if (_dragonCacheEarlier != _earlierEvents.Count || _dragonCacheWeek < firstWeek - 1)
+            {
+                _dragonCache = new List<DemoDragonLair>();
+                DemoDragons.Collect(_earlierEvents, Map, _dragonCache);
+                _dragonCacheEarlier = _earlierEvents.Count;
+                _dragonCacheWeek = firstWeek - 1;
+            }
+            foreach (var w in WeeksAfter(_dragonCacheWeek))
+            {
+                DemoDragons.Collect(w.Events, Map, _dragonCache);
+                _dragonCacheWeek = w.Week;
+            }
+            return _dragonCache;
+        }
+    }
+
     /// <summary>第 08-6c 章：世界法則視窗指定時代的紀錄（只追加，舊的在前；從沒指定過時是空的）。</summary>
     public IReadOnlyList<DemoAgeChange> AgeChanges => _ageChanges;
 
@@ -1206,6 +1239,19 @@ public sealed partial class DemoObserverWorld
             }
             var strikes = monsters.Strikes.Count == 0 ? natural
                 : natural.Concat(monsters.Strikes.Where(kv => !natural.ContainsKey(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
+            // New-World 怪-16、怪-17：龍患（天災、怪物優先；與天災同一欄週帳）。
+            var lairsNow = DragonsEnabled && _demography is not null && _knowledge.Era != DemoEra.Hope && laws.Monsters ? DragonLairs : Array.Empty<DemoDragonLair>();
+            var dragonMoves = (IReadOnlyList<(int SettlementId, string SettlementName, DemoDragonLair Lair, long ToCellId)>)Array.Empty<(int, string, DemoDragonLair, long)>();
+            if (lairsNow.Count > 0)
+            {
+                var liegeNow = Realms().Liege;
+                var vassalLords = liegeNow.Values.ToHashSet();
+                var (dragonStrikes, moves) = DemoDragons.Raid(checked(CommittedWeeks + 1), Map, _sites, id => _population.GetValueOrDefault(id), lairsNow,
+                    strikes.Keys.ToHashSet(), id => vassalLords.Contains(id) && !liegeNow.ContainsKey(id), _rng);
+                dragonMoves = moves;
+                if (dragonStrikes.Count > 0)
+                    strikes = strikes.Concat(dragonStrikes).ToDictionary(kv => kv.Key, kv => kv.Value);
+            }
             DemoPerf.Mark("細項：佔地");
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
             if (_demography is not null && _knowledge.Era != DemoEra.Hope)
@@ -1360,6 +1406,20 @@ public sealed partial class DemoObserverWorld
                         monsterEvents = monsterEvents.Concat(demonEvents).ToList();
                 }
                 DemoPerf.Mark("細項：魔王國");
+                // New-World 怪-15、怪-17、怪-18：龍巢出現、龍佔王城、屠龍（接在魔王國之後）。
+                if (DragonsEnabled && laws.Monsters)
+                {
+                    var dragonNext = checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count);
+                    var livingIds = lifecycle.Outcome.Sites.Settlements.Where(s => !s.IsRuin && lifecycle.Population.ResidentsOf(s.Id) > 0).Select(s => s.Id).ToList();
+                    var dragonEvents = DemoDragons.Events(report.Week, report.WorldTime, Map, lifecycle.Outcome.Sites, id => lifecycle.Population.ResidentsOf(id),
+                            id => ChronicleOf(id).Tier, lairsNow, dragonMoves, _decrees.Where(d => d.Week == report.Week), _rng, dragonNext)
+                        .Concat(DemoDragons.Found(report.Week, report.WorldTime, knowledge.Era, Map, lifecycle.Outcome.Sites, livingIds, Dungeons,
+                            DragonLairs, _rng, 0)).ToList();
+                    for (var i = 0; i < dragonEvents.Count; i++)
+                        dragonEvents[i] = dragonEvents[i] with { EventId = checked(dragonNext + i) };
+                    if (dragonEvents.Count > 0)
+                        monsterEvents = monsterEvents.Concat(dragonEvents).ToList();
+                }
                 // 第 08-19b 章：歸附、脫離鬥爭與獨立（接在最後；希望時代沒有）。
                 var realmEvents = _knowledge.Era == DemoEra.Hope ? (IReadOnlyList<DemoSettlementEvent>)Array.Empty<DemoSettlementEvent>()
                     : DemoRealms.Advance(report.Week, report.WorldTime, Realms(),

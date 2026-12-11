@@ -275,12 +275,16 @@ public sealed class PlaytestReport
             _stuck++;
         Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : capped ? "（跑滿段數收尾）" : "（超過選擇上限，沒有結束）");
         // 參-11：會動的世界裡，玩家寫回世界的詔令與國度的戰爭（參-14：同一個家族共用一個世界，只在最後一代算一次）。
+        // 怪-15～怪-18：會動的世界裡的龍（以家族為單位算一次）。
+        if (lastOfLine && !s.FrozenWorld)
+            foreach (var e in s.World.SettlementEvents().Where(e => DemoDragons.IsDragonEvent(e.Kind)))
+                Add(_dragonEvents, DemoEventTypes.Of(e.Kind).Name);
         foreach (var d in lastOfLine ? s.World.Decrees : Array.Empty<DemoDecree>())
             Add(_decrees, d.Kind switch
             {
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
-                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦",
+                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -324,6 +328,7 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _fightOutcomes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _disabilities = new(StringComparer.Ordinal);
     private int _hardWins, _disabled;
+    private readonly Dictionary<string, int> _dragonEvents = new(StringComparer.Ordinal);
     private readonly List<int> _lineLengths = new();
     private readonly Dictionary<int, int> _generationLives = new();
     private readonly Dictionary<string, int> _heirs = new(StringComparer.Ordinal);
@@ -379,6 +384,7 @@ public sealed class PlaytestReport
             L("## 寫回世界（會動的世界）");
             L("- 詔令：" + (_decrees.Count == 0 ? "沒有" : string.Join("、", _decrees.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
             L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", _warOutcomes.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
+            L("- 世界裡的龍（怪-15～怪-18，各世界加總）：" + (_dragonEvents.Count == 0 ? "沒有" : string.Join("、", _dragonEvents.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
         }
         L();
         L("## 戰鬥（戰-3～戰-10）");

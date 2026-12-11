@@ -86,7 +86,11 @@ public static class DemoEventTypes
         [DemoSettlementEventKind.DemonOccupied] = new("TEMP_EV_DEMON_OCCUPIED", "魔物佔領", CauseRootCategory.Disaster),
         [DemoSettlementEventKind.EmpireProclaimed] = new("TEMP_EV_EMPIRE_PROCLAIMED", "一統稱帝", CauseRootCategory.Culture), // 第 08-98 章
         [DemoSettlementEventKind.EmpireFell] = new("TEMP_EV_EMPIRE_FELL", "帝國崩潰", CauseRootCategory.Culture),
-        [DemoSettlementEventKind.EmpireFortune] = new("TEMP_EV_EMPIRE_FORTUNE", "帝國國運", CauseRootCategory.Culture) // 第 08-107 章
+        [DemoSettlementEventKind.EmpireFortune] = new("TEMP_EV_EMPIRE_FORTUNE", "帝國國運", CauseRootCategory.Culture), // 第 08-107 章
+        [DemoSettlementEventKind.DragonLairFounded] = new("TEMP_EV_DRAGON_LAIR_FOUNDED", "龍巢出現", CauseRootCategory.Disaster), // New-World 怪-15～怪-18
+        [DemoSettlementEventKind.DragonRaid] = new("TEMP_EV_DRAGON_RAID", "龍患", CauseRootCategory.Disaster),
+        [DemoSettlementEventKind.DragonSlain] = new("TEMP_EV_DRAGON_SLAIN", "屠龍", CauseRootCategory.Disaster),
+        [DemoSettlementEventKind.DragonOccupied] = new("TEMP_EV_DRAGON_OCCUPIED", "龍佔王城", CauseRootCategory.Disaster)
     };
 
     private static readonly HashSet<string> Known = ByKind.Values.Select(e => e.TypeId).ToHashSet(StringComparer.Ordinal);
