@@ -46,4 +46,23 @@ public sealed class DeedsTests
         Assert.Equal(0, s.FameBonus("戰鬥"));
         Assert.Equal(0, s.FameBonus(null));
     }
+
+    [Fact]
+    public void MoreDeedsFromStatsAndStanding()
+    {
+        // 業-10
+        var s = Adult();
+        Assert.True(LifeSession.DeedNames.Count >= 35);
+        Assert.Equal(LifeSession.DeedNames.Count, LifeSession.DeedNames.Distinct().Count());
+        s.Character.Counters["地城通關"] = 3;
+        s.Character.Counters["交手"] = 60;
+        s.ApplyForTest("殘疾:斷臂;殘疾:獨眼;殘疾:跛腳");
+        Assert.Contains("地城征服者", s.Character.Deeds);
+        Assert.Contains("百戰之身", s.Character.Deeds);
+        Assert.Contains("傷痕累累", s.Character.Deeds);
+        s.ApplyForTest("治癒;部屬:獵狼;部屬:偽龍;部屬:龍血狼");
+        Assert.Contains("重獲新生", s.Character.Deeds);
+        Assert.Contains("馴獸大師", s.Character.Deeds);
+        Assert.DoesNotContain("富可敵國", s.Character.Deeds);
+    }
 }
