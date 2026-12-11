@@ -285,6 +285,40 @@ public sealed class LifeCatalog
         return Load(allEvents, allOptions, Csv.ReadEmbedded("focus.csv"), allGlossary);
     }
 
+    /// <summary>
+    /// 怪-12：對象寫成「魔物:棲地」的遭遇，展開成這個棲地每一種怪物一個事件（編號＝原編號·怪物）；
+    /// 標題、內容的 {對象}、{對象說明} 換成怪物；權重不變，條件加上「機率＝這種怪物佔的稀有度」（至少 1%），整池加起來約等於原本一個事件。
+    /// </summary>
+    public static IEnumerable<Dictionary<string, string>> ExpandMonsterPools(IEnumerable<Dictionary<string, string>> events)
+    {
+        foreach (var e in events)
+        {
+            var target = e.GetValueOrDefault("對象", "");
+            if (!target.StartsWith("魔物:", StringComparison.Ordinal))
+            {
+                yield return e;
+                continue;
+            }
+            var habitat = target[3..];
+            var pool = Encounters.Beings.Values.Where(b => b.Habitats.Contains(habitat)).OrderBy(b => b.Name, StringComparer.Ordinal).ToArray();
+            if (pool.Length == 0)
+                throw new InvalidDataException($"events 事件 {e["編號"]}：棲地「{habitat}」沒有怪物，可用：{string.Join("、", Encounters.MonsterHabitats)}。");
+            var total = pool.Sum(Encounters.Rarity);
+            foreach (var b in pool)
+            {
+                var copy = new Dictionary<string, string>(e, StringComparer.Ordinal)
+                {
+                    ["編號"] = $"{e["編號"]}·{b.Name}",
+                    ["對象"] = b.Name,
+                    ["條件"] = string.Join(";", new[] { e["條件"], $"機率={Math.Max(1, (int)Math.Round(100 * Encounters.Rarity(b) / total)).ToString(System.Globalization.CultureInfo.InvariantCulture)}" }.Where(x => x.Length > 0)),
+                    ["標題"] = e["標題"].Replace("{對象}", b.Name, StringComparison.Ordinal),
+                    ["內容"] = e["內容"].Replace("{對象}", b.Name, StringComparison.Ordinal).Replace("{對象說明}", b.Description, StringComparison.Ordinal),
+                };
+                yield return copy;
+            }
+        }
+    }
+
     public static LifeCatalog Load(IReadOnlyList<Dictionary<string, string>> events, IReadOnlyList<Dictionary<string, string>> options,
         IReadOnlyList<Dictionary<string, string>> focuses, IReadOnlyList<Dictionary<string, string>> glossary)
     {
@@ -395,7 +429,7 @@ public sealed class LifeCatalog
         foreach (var being in Encounters.Beings.Keys)
             Encounters.Options(being, "", "", 1, $"beings.csv {being}");
         var list = new List<LifeEvent>();
-        foreach (var e in events)
+        foreach (var e in ExpandMonsterPools(events))
         {
             var id = e["編號"];
             var where = $"events.csv 事件 {id}";

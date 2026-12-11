@@ -2,7 +2,26 @@ namespace NewWorld.Rpg;
 
 /// <summary>New-World 行-2：可對話的存在（config/rpg/beings.csv）。</summary>
 public sealed record Being(string Name, string Description, int Might, int Will, int Wariness, int Wealth, int Standing,
-    bool Lawful, bool Villain, bool Hostile, bool Trades, IReadOnlyList<string> Excluded, string Gain, string Loss);
+    bool Lawful, bool Villain, bool Hostile, bool Trades, IReadOnlyList<string> Excluded, string Gain, string Loss)
+{
+    /// <summary>怪-8：怪物的類型（野獸、魔物、不死、魔族、構裝、龍；beings.csv 的人物＝空）。</summary>
+    public string Kind { get; init; } = "";
+
+    /// <summary>怪-1、怪-13：龍等級（龍種、亞龍、飛龍、真龍、古龍；不是龍＝空）。</summary>
+    public string DragonTier { get; init; } = "";
+
+    /// <summary>怪-8：棲地（荒野、地城、魔境、龍巢）。</summary>
+    public IReadOnlyList<string> Habitats { get; init; } = Array.Empty<string>();
+
+    /// <summary>怪-8：SRD 的挑戰等級（數值，¼＝0.25）。</summary>
+    public double Challenge { get; init; }
+
+    /// <summary>怪-10：會不會說話（不會＝只能用少數幾個行為）。</summary>
+    public bool Speaks { get; init; } = true;
+
+    /// <summary>怪-11：馴服後成為哪個部屬（空＝不能馴服）。</summary>
+    public string Tame { get; init; } = "";
+}
 
 /// <summary>New-World 行-3：通用行為（config/rpg/actions.csv）。</summary>
 public sealed record EncounterAction(string Name, string Text, string Occasion, string? Check, int Dc, string Versus, string Conditions,
@@ -21,7 +40,30 @@ public static class Encounters
     public static readonly IReadOnlyList<string> Occasions = new[] { "全部", "敵意", "和平" };
     public static readonly IReadOnlyList<string> VersusStats = new[] { "戰力", "意志", "警覺", "" };
 
-    private static readonly Lazy<IReadOnlyDictionary<string, Being>> LoadedBeings = new(() => LoadBeings(Csv.ReadEmbedded("beings.csv")));
+    private static readonly Lazy<IReadOnlyDictionary<string, Being>> LoadedBeings = new(() => LoadBeings(Csv.ReadEmbedded("beings.csv").Concat(Csv.ReadEmbedded("monsters.csv"))));
+
+    /// <summary>怪-8：怪物的類型、棲地與龍等級。</summary>
+    public static readonly IReadOnlyList<string> MonsterKinds = new[] { "野獸", "魔物", "不死", "魔族", "構裝", "龍" };
+    public static readonly IReadOnlyList<string> MonsterHabitats = new[] { "荒野", "地城", "魔境", "龍巢" };
+    public static readonly IReadOnlyList<string> DragonTiers = new[] { "龍種", "亞龍", "飛龍", "真龍", "古龍" };
+
+    /// <summary>怪-10：不會說話的怪物只能用的行為。</summary>
+    public static readonly IReadOnlySet<string> MuteActions = new HashSet<string>(StringComparer.Ordinal) { "恐嚇", "搶奪", "殺害", "戰鬥", "防禦", "逃跑", "離開", "馴服" };
+
+    /// <summary>怪-12【TEMP】：怪物的稀有度＝100÷(1＋挑戰等級)。</summary>
+    public static double Rarity(Being b) => 100.0 / (1 + b.Challenge);
+
+    /// <summary>怪-8：挑戰等級的文字（1/4、1/2、整數）。</summary>
+    public static double ParseChallenge(string text, string where)
+        => text switch
+        {
+            "" => 0,
+            "1/8" => 0.125,
+            "1/4" => 0.25,
+            "1/2" => 0.5,
+            _ => int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n is >= 0 and <= 30
+                ? n : throw new InvalidDataException($"{where}：挑戰等級「{text}」要是 1/8、1/4、1/2 或 0～30。"),
+        };
     private static readonly Lazy<IReadOnlyList<EncounterAction>> LoadedActions = new(() => LoadActions(Csv.ReadEmbedded("actions.csv")));
 
     public static IReadOnlyDictionary<string, Being> Beings => LoadedBeings.Value;
@@ -41,7 +83,18 @@ public static class Encounters
         {
             var where = $"beings.csv {r["名稱"]}";
             var b = new Being(r["名稱"], r["說明"], Int(r["戰力"], where), Int(r["意志"], where), Int(r["警覺"], where), Int(r["財富"], where),
-                Int(r["地位"], where), r["執法"] == "是", r["惡人"] == "是", r["敵意"] == "是", r["交易"] == "是", List(r["不可"]), r["得到"], r["失去"]);
+                Int(r["地位"], where), r["執法"] == "是", r["惡人"] == "是", r["敵意"] == "是", r["交易"] == "是", List(r["不可"]), r["得到"], r["失去"])
+            {
+                Kind = r.GetValueOrDefault("類型", ""),
+                DragonTier = r.GetValueOrDefault("龍等級", ""),
+                Habitats = r.GetValueOrDefault("棲地", "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                Challenge = ParseChallenge(r.GetValueOrDefault("挑戰", ""), where),
+                Speaks = r.GetValueOrDefault("會說話", "是") != "否",
+                Tame = r.GetValueOrDefault("馴服", ""),
+            };
+            if (b.Kind.Length > 0 && !MonsterKinds.Contains(b.Kind) || b.DragonTier.Length > 0 && (b.Kind != "龍" || !DragonTiers.Contains(b.DragonTier))
+                || b.Habitats.Any(h => !MonsterHabitats.Contains(h)) || b.Kind.Length > 0 && b.Habitats.Count == 0)
+                throw new InvalidDataException($"{where}：類型要是 {string.Join("、", MonsterKinds)}；龍等級只給龍、要是 {string.Join("、", DragonTiers)}；怪物要有棲地（{string.Join("、", MonsterHabitats)}）。");
             if (b.Wealth < 0 || b.Standing is < 0 or > 9)
                 throw new InvalidDataException($"{where}：財富不能是負的，地位要在 0～9。");
             if (!result.TryAdd(b.Name, b))
@@ -104,13 +157,16 @@ public static class Encounters
             // 行-6：對執法的對象犯罪會被通緝；對惡人不算犯罪。
             .Replace("{犯罪}", b.Villain ? "" : b.Lawful ? "通緝" : "惡名+1", StringComparison.Ordinal)
             .Replace("{殺生}", b.Villain ? "善名+1" : "善惡-10;惡名+1", StringComparison.Ordinal)
-            .Replace("{可殺}", b.Villain ? "" : "善惡<60", StringComparison.Ordinal);
+            .Replace("{可殺}", b.Villain ? "" : "善惡<60", StringComparison.Ordinal)
+            .Replace("{馴服}", b.Tame, StringComparison.Ordinal);
         var options = new List<LifeEventOption>();
         var no = firstNo;
         foreach (var a in Actions)
         {
             if (a.Occasion == "敵意" && !b.Hostile || a.Occasion == "和平" && b.Hostile || b.Excluded.Contains(a.Name) || a.Name == "購買" && !b.Trades
-                || skip.Contains(a.Name))
+                || skip.Contains(a.Name)
+                || !b.Speaks && !MuteActions.Contains(a.Name) // 怪-10
+                || a.Name == "馴服" && b.Tame.Length == 0) // 怪-11
                 continue;
             var at = $"{where} 行為「{a.Name}」";
             var conditions = LifeCondition.ParseList(Join(T(a.Conditions)), at);
