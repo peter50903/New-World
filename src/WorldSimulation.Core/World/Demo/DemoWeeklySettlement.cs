@@ -368,7 +368,10 @@ public enum DemoSettlementEventKind
     DragonSlain = 68,
 
     /// <summary>New-World 怪-17：古龍佔領王城、搬巢（人數欄＝舊巢格編號×10⁷＋新巢格編號；根因）。</summary>
-    DragonOccupied = 69
+    DragonOccupied = 69,
+
+    /// <summary>New-World 業-9：玩家的傳奇事蹟或生平（人數欄＝0；根因）。</summary>
+    PlayerLegend = 70
 }
 
 /// <summary>
@@ -420,6 +423,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.DungeonCleared or DemoSettlementEventKind.DungeonAwakened
                 or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
                 or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain or DemoSettlementEventKind.DragonOccupied // New-World 怪-15～怪-18
+                or DemoSettlementEventKind.PlayerLegend // New-World 業-9
                 or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
                 or DemoSettlementEventKind.EmpireFortune // 第 08-107 章

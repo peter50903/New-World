@@ -385,6 +385,8 @@ public sealed class DemoCausalIndex
             case DemoSettlementEventKind.EmpireFortune: // 第 08-107 章
                 return parent is null && DemoUnification.UnpackFortune(e.Count) is { Fortune: >= 0 and <= DemoUnification.TempFortuneMax, Share: >= 0 and <= 100 }
                     && e.Count >= 0 ? null : "帝國國運是根因，事件人數欄是國運 ×1000＋國土 %";
+            case DemoSettlementEventKind.PlayerLegend: // New-World 業-9
+                return parent is null && e.Count == 0 ? null : "傳奇事蹟是根因，事件人數欄是 0";
             case DemoSettlementEventKind.DragonRaid: // New-World 怪-16
                 return parent is null && e.Count >= 0 ? null : "龍患是根因，事件人數欄是死亡人數";
             case DemoSettlementEventKind.DragonLairFounded: // New-World 怪-15、怪-17、怪-18

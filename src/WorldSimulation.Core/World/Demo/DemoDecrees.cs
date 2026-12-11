@@ -37,7 +37,10 @@ public enum DemoDecreeKind
     Amnesty = 11,
 
     /// <summary>New-World 怪-18：玩家屠龍（聚落欄＝龍巢的格編號；下一週記「屠龍」）。</summary>
-    SlayDragon = 12
+    SlayDragon = 12,
+
+    /// <summary>New-World 業-9：玩家的傳奇事蹟或生平（聚落欄＝玩家所在；下一週史書記「傳奇事蹟」）。</summary>
+    Legend = 13
 }
 
 /// <summary>

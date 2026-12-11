@@ -181,6 +181,9 @@ public sealed record LifeEventOption(
     /// <summary>行-4：這個選項違背的傾向（例：善良、守序）；玩家偏向那一邊越多，成功率越低。</summary>
     public IReadOnlyList<string> Against { get; init; } = Array.Empty<string>();
 
+    /// <summary>行-3、業-6：遭遇產生的選項是哪個通用行為（手寫選項＝null）。</summary>
+    public string? Action { get; init; }
+
     /// <summary>戰-3：這個選項是和誰的戰鬥（不是戰鬥＝null）。</summary>
     public Being? Foe { get; init; }
 }

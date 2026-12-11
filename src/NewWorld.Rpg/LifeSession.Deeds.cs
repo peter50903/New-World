@@ -1,0 +1,115 @@
+using WorldSimulation.Core.World.Demo;
+
+namespace NewWorld.Rpg;
+
+/// <summary>New-World 業-4～業-9：偉業、生平統計、名聲影響行為與惡名震懾、寫進史書。</summary>
+public sealed partial class LifeSession
+{
+    /// <summary>【TEMP】業-4：名揚天下、惡名昭彰的門檻；開創家族的子女數；壽終正寢的人類年齡。</summary>
+    public const int TempFamousDeed = 30, TempFamilyChildren = 3, TempGoodEndAge = 70;
+
+    /// <summary>【TEMP】業-6：名聲換成功率——善名、惡名每 2 點 +1（最多 +15）；惡名每 3 點讓好言相勸 -1（最多 -10）。</summary>
+    public const int TempFameDivisor = 2, TempFameMax = 15, TempInfamyDivisor = 3, TempInfamyMax = 10;
+
+    /// <summary>【TEMP】業-7：惡名每 1 點，敵意的人找上門的遭遇有幾 % 不會發生；最多幾 %。</summary>
+    public const int TempDeterPerInfamy = 3, TempDeterMax = 60;
+
+    private sealed record Deed(string Name, bool Chronicle, string Phrase, Func<LifeSession, bool> Done);
+
+    /// <summary>業-4：偉業清單（依序檢查；Chronicle＝業-9 當下寫進史書）。</summary>
+    private static readonly Deed[] Deeds =
+    {
+        new("屠戮古龍", true, "殺死了一頭古龍", s => s.Character.Counters.GetValueOrDefault("屠龍:古龍") > 0),
+        new("屠龍", true, "屠龍", s => s.Character.Counters.GetValueOrDefault("屠龍") > 0 || s.Character.Feats.Contains("屠龍者")),
+        new("降服飛龍", false, "", s => s.Character.Followers.Any(f => f.Contains("飛龍坐騎", StringComparison.Ordinal))),
+        new("開國之君", true, "開創了自己的國度", s => s.Character.Counters.GetValueOrDefault("建國") > 0),
+        new("君臨一國", false, "", s => !s.FrozenWorld && s.Character.Alive && s.RealmTop is not null),
+        new("打倒魔王", true, "打倒了魔王", s => s.Character.Flags.Contains("打敗魔王")),
+        new("攻破地城", false, "", s => s.Character.Counters.GetValueOrDefault("地城通關") > 0),
+        new("開拓新城", false, "", s => s.Character.Counters.GetValueOrDefault("建城") > 0),
+        new("傳奇之器", true, "得到了傳奇之器", s => s.Character.Items.Any(i => s._catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Rarity is "傳說" or "神器")),
+        new("大法師", false, "", s => s.Character.Expertise.Contains("奧秘")),
+        new("聖者", false, "", s => s.Character.Feats.Contains("聖者") || s.Character.Feats.Contains("大祭司")),
+        new("化身為龍", true, "浴火化身為龍", s => s.Character.Feats.Contains("龍身")),
+        new("成為真神", true, "登上神座，成為真神", s => s.Character.Feats.Contains("真神")),
+        new("超凡入聖", false, "", s => s.Character.GearMax("超凡", s._catalog) >= 2),
+        new("開創家族", false, "", s => s.Character.Children.Count >= TempFamilyChildren),
+        new("名揚天下", false, "", s => s.Character.GoodFame >= TempFamousDeed),
+        new("惡名昭彰", false, "", s => s.Character.BadFame >= TempFamousDeed),
+        new("壽終正寢", false, "", s => !s.Character.Alive && s.Character.CauseOfDeath == "年老" && s.HumanAge >= TempGoodEndAge),
+    };
+
+    /// <summary>業-4：全部偉業的名字（介面、試玩用）。</summary>
+    public static IReadOnlyList<string> DeedNames { get; } = Deeds.Select(d => d.Name).ToArray();
+
+    /// <summary>業-4、業-9：檢查新達成的偉業——顯示、寫進傳記；重大的寫回歷史引擎。</summary>
+    private void CheckDeeds(List<string>? result)
+    {
+        var c = Character;
+        foreach (var deed in Deeds)
+        {
+            if (c.Deeds.Contains(deed.Name) || !deed.Done(this))
+                continue;
+            c.Deeds.Add(deed.Name);
+            result?.Add($"【偉業】{deed.Name}");
+            c.Biography.Add($"{Age} 歲：達成偉業「{deed.Name}」。");
+            if (deed.Chronicle && !FrozenWorld && Places.Living(World, Here))
+                World.IssueDecree(DemoDecreeKind.Legend, Here, $"{c.Name}{deed.Phrase}", c.Name, c.Sex);
+        }
+    }
+
+    /// <summary>業-9：死後，有偉業的人另記一篇生平。</summary>
+    private void WriteLegend()
+    {
+        var c = Character;
+        if (c.Deeds.Count == 0 || FrozenWorld)
+            return;
+        var at = Places.Living(World, Here) ? Here : World.Sites.Settlements.Where(s => !s.IsRuin).Select(s => s.Id).DefaultIfEmpty(Here).First();
+        World.IssueDecree(DemoDecreeKind.Legend, at, $"{c.Name}（{c.Birth.Race}）{c.CauseOfDeath ?? "辭世"}，享年 {Age} 歲。一生的偉業：{string.Join("、", c.Deeds)}", c.Name, c.Sex);
+    }
+
+    /// <summary>業-5：加一筆統計。</summary>
+    private void Tally(string key, int amount = 1) => Character.Counters[key] = checked(Character.Counters.GetValueOrDefault(key) + amount);
+
+    /// <summary>業-6：名聲對某個通用行為的成功率加成（正＝更容易）。</summary>
+    public int FameBonus(string? action)
+    {
+        var c = Character;
+        int Fame(int fame) => Math.Min(TempFameMax, Math.Max(0, fame) / TempFameDivisor);
+        return action switch
+        {
+            "說服" or "利益交換" or "魅惑" => Fame(c.GoodFame) - Math.Min(TempInfamyMax, Math.Max(0, c.BadFame) / TempInfamyDivisor),
+            "求饒" => Fame(c.GoodFame),
+            "恐嚇" or "威脅" or "命令" => Fame(c.BadFame),
+            _ => 0,
+        };
+    }
+
+    /// <summary>行-4、業-6：選項的成功率修正（違背本性扣、名聲加減）。</summary>
+    private int Bias(LifeEventOption option) => Temperament.Penalty(Character, option.Against) - FameBonus(option.Action);
+
+    /// <summary>業-7：惡名震懾——敵意的人（不含怪物）找上門的遭遇，有一定機率不會發生。</summary>
+    private bool Deterred(LifeEvent e)
+    {
+        var infamy = Character.BadFame;
+        if (infamy <= 0 || !e.Options.Any(o => o.Foe is { Hostile: true, Kind.Length: 0 }))
+            return false;
+        return Next(100) < Math.Min(TempDeterMax, infamy * TempDeterPerInfamy);
+    }
+
+    /// <summary>業-4、業-5：結算畫面的偉業與生平統計。</summary>
+    private IEnumerable<string> DeedLines()
+    {
+        var c = Character;
+        int N(string key) => c.Counters.GetValueOrDefault(key);
+        yield return "";
+        yield return "── 偉業 ──";
+        yield return c.Deeds.Count == 0 ? "（沒有）" : string.Join("、", c.Deeds);
+        yield return "";
+        yield return "── 生平統計 ──";
+        yield return $"交手 {N("交手")} 場、打贏 {N("打贏")} 場；殺了 {N("殺人")} 個人、斬殺 {N("斬殺魔物")} 隻魔物、屠龍 {N("屠龍")} 次";
+        yield return $"施展法術 {N("施法")} 次；遷居 {N("遷居")} 次";
+        yield return $"一生賺了 {N("收入")} 金幣，最多時有 {N("最多金幣")} 金幣";
+        yield return $"子女 {c.Children.Count} 人、部屬 {c.Followers.Count} 人、殘疾 {c.Disabilities.Count} 處";
+    }
+}

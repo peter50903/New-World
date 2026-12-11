@@ -37,6 +37,9 @@ public sealed record LifeSaveData
 
     /// <summary>戰-10：殘疾（舊存檔沒有＝沒有殘疾）。</summary>
     public string[] Disabilities { get; init; } = Array.Empty<string>();
+
+    /// <summary>業-4：達成的偉業（舊存檔沒有＝還沒有）。</summary>
+    public string[] Deeds { get; init; } = Array.Empty<string>();
     public string[] Equipped { get; init; } = Array.Empty<string>();
 
     /// <summary>承-3：子女（舊存檔沒有＝沒有子女）。</summary>
@@ -181,6 +184,7 @@ public sealed partial class LifeSession
             Feats = c.Feats.ToArray(),
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
+            Deeds = c.Deeds.ToArray(),
             Equipped = c.Equipped.ToArray(),
             Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive)).ToArray(),
             Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
@@ -251,6 +255,7 @@ public sealed partial class LifeSession
         c.Feats.AddRange(data.Feats);
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
+        c.Deeds.AddRange(data.Deeds);
         c.Equipped.AddRange(data.Equipped);
         c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive }));
         foreach (var (k, v) in data.Counters)
