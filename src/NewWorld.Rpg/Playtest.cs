@@ -255,6 +255,13 @@ public sealed class PlaytestReport
         Lives++;
         var c = s.Character;
         _childCounts.Add(c.Children.Count);
+        foreach (var d in c.Deeds) // 業-4
+            Add(_deeds, d);
+        if (c.Deeds.Count == 0)
+            _noDeeds++;
+        _kills.Add(c.Counters.GetValueOrDefault("殺人"));
+        _slain.Add(c.Counters.GetValueOrDefault("斬殺魔物"));
+        _spells.Add(c.Counters.GetValueOrDefault("施法"));
         // 戰-3～戰-10：戰鬥結果（傳記裡的「（打贏）」之類）、苦戰得勝、死時的殘疾。
         foreach (var line in c.Biography)
             foreach (var outcome in FightOutcomes)
@@ -329,6 +336,9 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _disabilities = new(StringComparer.Ordinal);
     private int _hardWins, _disabled;
     private readonly Dictionary<string, int> _dragonEvents = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _deeds = new(StringComparer.Ordinal);
+    private readonly List<int> _kills = new(), _slain = new(), _spells = new();
+    private int _noDeeds;
     private readonly List<int> _lineLengths = new();
     private readonly Dictionary<int, int> _generationLives = new();
     private readonly Dictionary<string, int> _heirs = new(StringComparer.Ordinal);
@@ -390,6 +400,10 @@ public sealed class PlaytestReport
         L("## 戰鬥（戰-3～戰-10）");
         L("- 戰鬥結果：" + (_fightOutcomes.Count == 0 ? "（沒有戰鬥）" : string.Join("、", FightOutcomes.Where(_fightOutcomes.ContainsKey).Select(o => $"{o} {_fightOutcomes[o]}"))));
         L($"- 苦戰得勝過的人生 {Pct(_hardWins)}；死時帶著殘疾的 {Pct(_disabled)}" + (_disabilities.Count == 0 ? "" : "：" + string.Join("、", _disabilities.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+        L();
+        L("## 偉業與生平統計（業-4、業-5）");
+        L($"- 沒有任何偉業的人生 {Pct(_noDeeds)}；" + string.Join("、", LifeSession.DeedNames.Select(n => $"{n} {Pct(_deeds.GetValueOrDefault(n))}")));
+        L($"- 殺人：中位 {Median(_kills):0}、最多 {(_kills.Count == 0 ? 0 : _kills.Max())}；斬殺魔物：中位 {Median(_slain):0}、最多 {(_slain.Count == 0 ? 0 : _slain.Max())}；施法：中位 {Median(_spells):0}、最多 {(_spells.Count == 0 ? 0 : _spells.Max())}");
         L();
         L("## 家族（承-3～承-6）");
         L($"- 每一生的子女數：中位 {Median(_childCounts):0}、最多 {(_childCounts.Count == 0 ? 0 : _childCounts.Max())}；沒有子女的 {Pct(_childCounts.Count(n => n == 0))}");

@@ -72,7 +72,7 @@ public sealed partial class LifeSession
         {
             "穩紮穩打" => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + TempSteadyBonus)),
             "施法" when SpellSkill() is { } spell => (spell, o.Dc, With(spell, CheckTarget(f.Event, spell) - penalty)),
-            "談判" => ("說服", ParleyDc(f.Foe), With("說服", CheckTarget(f.Event, "說服"))),
+            "談判" => ("說服", ParleyDc(f.Foe), With("說服", CheckTarget(f.Event, "說服") + FameBonus("說服"))), // 業-6
             "逃跑" or "撤退" => ("特技", FleeDc(f.Foe), With("特技", CheckTarget(f.Event, "特技"))),
             _ => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty)), // 猛攻、再拚一次、拚死一搏
         };
@@ -89,6 +89,8 @@ public sealed partial class LifeSession
     {
         if (use is not null && Character.Items.Remove(use))
             result.Add($"你用了{LifeText.Mark("道具", use)}。");
+        if (move == "施法")
+            Tally("施法"); // 業-5
         var (check, dc, target) = MoveCheck(f, move, use);
         if (InfiniteFor(check))
             return true;
@@ -278,6 +280,18 @@ public sealed partial class LifeSession
     private void EndFight(FightState f, string outcome, bool? won)
     {
         _fight = null;
+        // 業-5：交手、打贏；打贏殺害或怪物＝殺了人、斬殺魔物；業-4：屠戮古龍。
+        Tally("交手");
+        if (won == true)
+        {
+            Tally("打贏");
+            if (f.Foe.Kind.Length > 0)
+                Tally("斬殺魔物");
+            else if (f.Option.Action == "殺害")
+                Tally("殺人");
+            if (f.Foe.DragonTier == "古龍")
+                Tally("屠龍:古龍");
+        }
         Character.Biography.Add($"{Age} 歲：{f.Event.Title}——{LifeText.Plain(Format(f.Option.Text))}（{outcome}）。");
         OnResolve?.Invoke(f.Event, f.Option, won == true);
         Character.Recompute(Age, AdultYears, _catalog);

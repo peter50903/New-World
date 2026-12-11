@@ -236,6 +236,11 @@ public static class DemoWorldChronicle
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId,
                         Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
                     break;
+                case DemoSettlementEventKind.PlayerLegend:
+                    // New-World 業-9：玩家的傳奇事蹟與生平是重大事件（進史書）。
+                    Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Representative, e.EventId,
+                        Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
+                    break;
                 case DemoSettlementEventKind.DragonRaid:
                     // New-World 怪-16：龍患是一般事件。
                     Add(e.Week, DemoChronicleLevel.Normal, DemoChronicleCategory.Wilds, e.EventId,

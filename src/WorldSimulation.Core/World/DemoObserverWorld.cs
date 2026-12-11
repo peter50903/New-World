@@ -1406,6 +1406,17 @@ public sealed partial class DemoObserverWorld
                         monsterEvents = monsterEvents.Concat(demonEvents).ToList();
                 }
                 DemoPerf.Mark("細項：魔王國");
+                // New-World 業-9：玩家的傳奇事蹟與生平（接在魔王國之後；聚落已不在就記在最近的有人聚落）。
+                foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.Legend))
+                {
+                    var here = lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId)
+                        ?? lifecycle.Outcome.Sites.Settlements.Where(s => !s.IsRuin).OrderBy(s => s.Id).FirstOrDefault();
+                    if (here is null)
+                        continue;
+                    var legend = new DemoSettlementEvent(report.Week, report.WorldTime, here.Id, here.Name, DemoSettlementEventKind.PlayerLegend, 0, d.Cause,
+                        EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
+                    monsterEvents = monsterEvents.Concat(new[] { legend }).ToList();
+                }
                 // New-World 怪-15、怪-17、怪-18：龍巢出現、龍佔王城、屠龍（接在魔王國之後）。
                 if (DragonsEnabled && laws.Monsters)
                 {

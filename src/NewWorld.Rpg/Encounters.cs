@@ -182,6 +182,7 @@ public static class Encounters
                 // 行-4：傷害惡人不違背善良。
                 Against = b.Villain ? a.Against.Where(s => s != "善良").ToArray() : a.Against,
                 Foe = a.Fight && a.Check is not null ? b : null, // 戰-3
+                Action = a.Name, // 業-6
             });
         }
         return options;

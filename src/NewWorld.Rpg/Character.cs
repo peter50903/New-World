@@ -97,6 +97,9 @@ public sealed class Character
     public List<string> Feats { get; } = new();
 
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
+    /// <summary>業-4：這一生達成的偉業（依達成順序）。</summary>
+    public List<string> Deeds { get; } = new();
+
     /// <summary>戰-10：殘疾（glossary.csv「殘疾」類；先得到的在前）。</summary>
     public List<string> Disabilities { get; } = new();
 

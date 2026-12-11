@@ -197,6 +197,8 @@ public sealed partial class LifeSession
                 Resolve(e, _currentOptions[index], result, _currentUses[index]);
             _current = null;
         }
+        CheckDeeds(result); // 業-4
+        Character.Counters["最多金幣"] = (int)Math.Min(int.MaxValue, Math.Max(Character.Counters.GetValueOrDefault("最多金幣"), Character.Gold)); // 業-5
         if (_fight is not null && Character.Alive)
         {
             Prompt = FightPrompt();
@@ -463,6 +465,7 @@ public sealed partial class LifeSession
     private void MoveTo(int settlement, string why)
     {
         Character.Residence = settlement;
+        Tally("遷居"); // 業-5
         _ruler = RulerId(); // 換了國度不算統治者更替
         Character.Biography.Add($"{Age} 歲：{why}，到了{Places.NameOf(World, settlement)}。");
     }
@@ -494,6 +497,7 @@ public sealed partial class LifeSession
         income *= Race.HalfYearsPerPeriod;
         cost *= Race.HalfYearsPerPeriod;
         Character.Gold += income;
+        Tally("收入", income); // 業-5
         result.Add($"這{Race.PeriodName}你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
         if (Character.Gold < cost)
         {
@@ -529,7 +533,7 @@ public sealed partial class LifeSession
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(e.Id, out var seen)
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
-            && e.Conditions.All(Holds)).ToList();
+            && e.Conditions.All(Holds) && !Deterred(e)).ToList();
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
@@ -580,6 +584,7 @@ public sealed partial class LifeSession
         var result = new List<string>();
         foreach (var e in LifeEffect.ParseList(effects, "測試"))
             Apply(e, result);
+        CheckDeeds(result); // 業-4：和 Choose 一樣，效果套完就檢查偉業
         return result;
     }
 
@@ -619,8 +624,8 @@ public sealed partial class LifeSession
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
-                    $"{CheckTerm(c)} 難度 {p.Option.Dc}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}",
-                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Temperament.Penalty(Character, p.Option.Against) + (p.Use is null ? 0 : UseBonus(p.Use, c)), p.Option.Dc))).ToArray());
+                    $"{CheckTerm(c)} 難度 {p.Option.Dc}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), p.Option.Dc))).ToArray());
     }
 
     /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
@@ -657,7 +662,9 @@ public sealed partial class LifeSession
         else if (option.Check is { } rolled)
         {
             // 行-4：違背本性，成功率降低。
-            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) - Temperament.Penalty(Character, option.Against) + (use is null ? 0 : UseBonus(use, rolled)), option.Dc);
+            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) - Bias(option) + (use is null ? 0 : UseBonus(use, rolled)), option.Dc);
+            if (rolled is "奧秘" or "宗教")
+                Tally("施法"); // 業-5
             var roll = Next(100) + 1;
             success = roll <= threshold;
             result.Add($"{CheckTerm(rolled)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
@@ -793,6 +800,8 @@ public sealed partial class LifeSession
                 break;
             case "標記":
                 c.Flags.Add(effect.Target);
+                if (effect.Target == "地城剛通關")
+                    Tally("地城通關"); // 業-4
                 break;
             case "移除標記":
                 c.Flags.Remove(effect.Target);
@@ -837,6 +846,7 @@ public sealed partial class LifeSession
             // 權-7：玩家寫回世界——下一次週結算由歷史引擎套用，記進週報與史書。
             case "建國":
                 World.IssueDecree(DemoDecreeKind.Independence, Here, $"{c.Name}在{HereName}起事，自立為一方之主");
+                Tally("建國"); // 業-4
                 Crown(Here);
                 c.Biography.Add($"{Age} 歲：在{HereName}自立。");
                 break;
@@ -1117,9 +1127,10 @@ public sealed partial class LifeSession
             $"部屬：{(c.Followers.Count == 0 ? "無" : string.Join("、", c.Followers.Select(x => LifeText.Mark("部屬", x))))}",
             // 承-3、承-5：活著的子女與繼承人。
             $"子女：{(LivingChildren.Count == 0 ? "無" : string.Join("、", LivingChildren.Select(k => $"{k.Name}（{(k.Sex == DemoTempSex.Female ? "女" : "男")}，{AgeOf(k)} 歲{(k == LawHeir ? "，繼承人" : "")}）")))}",
-            "",
-            "── 生平 ──",
         };
+        lines.AddRange(DeedLines()); // 業-4、業-5
+        lines.Add("");
+        lines.Add("── 生平 ──");
         lines.AddRange(c.Biography);
         return new LifePrompt("這一生", lines, Array.Empty<LifeChoice>());
     }
@@ -1246,6 +1257,7 @@ public sealed partial class LifeSession
         Character.CauseOfDeath = cause;
         Character.Biography.Add($"{Age} 歲：因{cause}去世。");
         _pending.Clear();
+        CheckDeeds(null); // 業-4：壽終正寢
         Pass();
     }
 
@@ -1276,6 +1288,7 @@ public sealed partial class LifeSession
         if (founded is { } id && Places.Living(World, id))
         {
             MoveTo(id, "帶著追隨者開拓新家");
+            Tally("建城"); // 業-4
             Crown(id);
             _worldFlags.Add("建城成功");
         }
@@ -1358,6 +1371,7 @@ public sealed partial class LifeSession
     /// <summary>玩家死了（或昇神）：他的領袖位子照當地繼承法傳下去。</summary>
     private void Pass()
     {
+        WriteLegend(); // 業-9
         _ruledAtDeath = RuledSettlements;
         foreach (var id in RuledSettlements)
             World.IssueDecree(DemoDecreeKind.Passing, id, $"{Character.Name}辭世", Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));
