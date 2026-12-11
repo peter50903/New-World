@@ -336,9 +336,16 @@ public sealed partial class LifeSession
     }
 
     /// <summary>怪-18、怪-20：所在地 12 格內最近的龍巢（沒有＝null）。</summary>
+    /// 龍巢照玩家所在的那一週算（世界先算好下一段時，不能看到未來的龍巢——時-10）。
     private DemoDragonLair? NearestLair()
-        => World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is { } site
-            ? DemoDragons.NearestLair(World.DragonLairs, new DemoCellRef(site.Column, site.Row)) : null;
+    {
+        if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is not { } site)
+            return null;
+        var week = WorldDay / 7;
+        var lairs = new List<DemoDragonLair>();
+        DemoDragons.Collect(World.SettlementEvents().Where(e => e.Week <= week && DemoDragons.IsDragonEvent(e.Kind)), World.Map, lairs);
+        return DemoDragons.NearestLair(lairs, new DemoCellRef(site.Column, site.Row));
+    }
 
     /// <summary>【TEMP】時-15：「附近」＝與家鄉的格距（取橫縱較大者）在幾格內。</summary>
     public const int TempNearbyCells = 6;
