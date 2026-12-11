@@ -143,6 +143,25 @@ public static class LifeSave
         return Import(File.ReadAllText(Path.Combine(folder, LifeFileName), Encoding.UTF8), reader.ReadToEnd(), catalog);
     }
 
+    /// <summary>介-13：存檔欄位的摘要（只讀角色檔，不讀世界；沒有存檔＝null）。</summary>
+    public static SaveSummary? Peek(string folder)
+    {
+        if (!Exists(folder))
+            return null;
+        try
+        {
+            var data = JsonSerializer.Deserialize<LifeSaveData>(File.ReadAllText(Path.Combine(folder, LifeFileName), Encoding.UTF8), Json);
+            if (data?.Birth is null)
+                return null;
+            return new SaveSummary(data.Birth.Name, data.Birth.Race, data.Days / DemoSettlementHistory.DaysPerYear, data.Rank,
+                File.GetLastWriteTime(Path.Combine(folder, LifeFileName)));
+        }
+        catch (JsonException)
+        {
+            return new SaveSummary("（存檔已損壞）", "", 0, "", File.GetLastWriteTime(Path.Combine(folder, LifeFileName)));
+        }
+    }
+
     /// <summary>這一生結束時刪掉存檔（不能繼續已經死去的人生）。</summary>
     public static void Delete(string folder)
     {
@@ -280,3 +299,6 @@ public sealed partial class LifeSession
 
 /// <summary>承-3：存檔裡的一個孩子。</summary>
 public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, bool Alive);
+
+/// <summary>介-13：存檔欄位的摘要。</summary>
+public sealed record SaveSummary(string Name, string Race, int Age, string Rank, DateTime SavedAt);
