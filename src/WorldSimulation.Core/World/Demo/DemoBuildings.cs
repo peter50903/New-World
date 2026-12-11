@@ -290,6 +290,7 @@ public static class DemoBuildings
                 }
                 break;
             case DemoSettlementEventKind.MonsterSwarm:
+            case DemoSettlementEventKind.DragonRaid: // New-World 怪-16：龍焰從天而降，和獸潮一樣重
                 Hit(Wall, 1, 300, 600);
                 Hit(Gate, 1, 300, 600);
                 Hit(Inside, 2, 300, 700);
@@ -346,7 +347,7 @@ public static class DemoBuildings
 
     private static readonly HashSet<DemoSettlementEventKind> Damaging = new()
     {
-        DemoSettlementEventKind.SettlementRuined, DemoSettlementEventKind.MonsterRaid, DemoSettlementEventKind.MonsterSwarm,
+        DemoSettlementEventKind.SettlementRuined, DemoSettlementEventKind.MonsterRaid, DemoSettlementEventKind.MonsterSwarm, DemoSettlementEventKind.DragonRaid,
         DemoSettlementEventKind.SecessionBattle, DemoSettlementEventKind.ConquestBattle, DemoSettlementEventKind.CivilWar,
         DemoSettlementEventKind.Occupied, DemoSettlementEventKind.Conquered, DemoSettlementEventKind.Earthquake,
         DemoSettlementEventKind.Tornado, DemoSettlementEventKind.Flood, DemoSettlementEventKind.Meteorite
@@ -682,6 +683,7 @@ public static class DemoBuildings
     private static string RuinedHow(DemoSettlementEventKind? kind) => kind switch
     {
         DemoSettlementEventKind.MonsterSwarm => "被獸潮攻破",
+        DemoSettlementEventKind.DragonRaid => "被龍焰燒毀", // New-World 怪-16
         DemoSettlementEventKind.MonsterRaid => "被怪物打毀",
         DemoSettlementEventKind.SecessionBattle or DemoSettlementEventKind.ConquestBattle or DemoSettlementEventKind.CivilWar
             or DemoSettlementEventKind.Occupied or DemoSettlementEventKind.Conquered => "毀於戰火",

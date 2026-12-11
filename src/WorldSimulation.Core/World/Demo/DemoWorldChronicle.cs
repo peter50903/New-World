@@ -229,6 +229,18 @@ public static class DemoWorldChronicle
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId,
                         Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
                     break;
+                case DemoSettlementEventKind.DragonLairFounded:
+                case DemoSettlementEventKind.DragonSlain:
+                case DemoSettlementEventKind.DragonOccupied:
+                    // New-World 怪-15、怪-17、怪-18：龍巢出現、屠龍、龍佔王城是重大事件（進史書）。
+                    Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId,
+                        Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
+                    break;
+                case DemoSettlementEventKind.DragonRaid:
+                    // New-World 怪-16：龍患是一般事件。
+                    Add(e.Week, DemoChronicleLevel.Normal, DemoChronicleCategory.Wilds, e.EventId,
+                        Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
+                    break;
                 case DemoSettlementEventKind.MonsterSwarm:
                     // 第 12-2h 章：獸潮是重大事件（人類與怪物的領地爭奪，進史書）。
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId,

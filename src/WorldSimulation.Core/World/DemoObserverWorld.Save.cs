@@ -127,6 +127,9 @@ public sealed partial class DemoObserverWorld
         // New-World 權-8：有詔令時才多一欄（沒有詔令的存檔一個位元組都不變，世界庫與舊存檔照樣讀得回）。
         if (!_decrees.IsEmpty)
             stateJson = stateJson[..^1] + ",\"Decrees\":" + JsonSerializer.Serialize(_decrees.ToArray()) + "}";
+        // New-World 怪-14：有龍的世界多一欄（舊存檔沒有這一欄，讀回來就沒有龍）。
+        if (DragonsEnabled)
+            stateJson = stateJson[..^1] + ",\"Dragons\":true}";
         using var stateDocument = JsonDocument.Parse(stateJson);
         var manifest = new DemoSaveManifest(
             TempSaveVersion, _recipe.RulesVersion, _recipe.ConfigHash, DemoSaveHeader.CurrentTempConfigHash,

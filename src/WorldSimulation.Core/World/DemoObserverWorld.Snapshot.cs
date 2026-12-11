@@ -31,6 +31,7 @@ public sealed partial class DemoObserverWorld
         // 第 08-6c 章：指定時代的紀錄先裝上（下面的來源帳要用每週的時代核對）。
         candidate.InstallAgeChanges(ReadAgeChanges(state, days / 7));
         candidate.InstallDecrees(ReadDecrees(state, days / 7)); // New-World 權-8
+        candidate.InstallDragons(ReadDragons(state)); // New-World 怪-14
         var map = candidate.Map;
         var initialSites = candidate._sites;
         for (var i = 0; i < days; i++)
@@ -810,6 +811,10 @@ public sealed partial class DemoObserverWorld
         }
         return decrees;
     }
+
+    /// <summary>New-World 怪-14：存檔有「Dragons」一欄且為 true＝有龍；沒有這一欄（舊存檔）＝沒有龍。</summary>
+    internal static bool ReadDragons(JsonElement state)
+        => state.TryGetProperty("Dragons", out var element) && element.ValueKind == JsonValueKind.True;
 
     private static void Reject(string reason)
         => throw new InvalidDataException($"TEMP 存檔驗證失敗：{reason}，已拒絕載入。");

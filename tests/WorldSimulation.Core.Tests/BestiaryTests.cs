@@ -50,4 +50,14 @@ public sealed class BestiaryTests
         Assert.InRange(chances.Sum(), 95, 130);
         Assert.True(chances[Array.FindIndex(wild, e => e.Id == "M0_01·狼")] > chances[Array.FindIndex(wild, e => e.Id == "M0_01·紫蟲")]);
     }
+
+    [Fact]
+    public void DragonLairFlagsReachLife()
+    {
+        // 怪-20：世界記號與「魔物:龍巢」的遭遇。
+        Assert.Contains("附近有龍巢", LifeSession.WorldFlags);
+        Assert.Contains("龍患", LifeSession.WorldFlags);
+        Assert.Contains("屠龍", LifeSession.WorldFlags);
+        Assert.Contains(LifeCatalog.Default.Events, e => e.Id == "M0_06·遠古赤龍");
+    }
 }

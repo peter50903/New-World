@@ -356,7 +356,19 @@ public enum DemoSettlementEventKind
     EmpireFell = 64,
 
     /// <summary>第 08-107 章：帝國國運（稱帝時與每滿一年；人數欄＝國運 ×1000＋國土 %；根因）。</summary>
-    EmpireFortune = 65
+    EmpireFortune = 65,
+
+    /// <summary>New-World 怪-15：龍巢出現（人數欄＝格編號×10＋1 真龍／2 古龍；根因）。</summary>
+    DragonLairFounded = 66,
+
+    /// <summary>New-World 怪-16、怪-17：龍患（人數欄＝死亡人數，與天災同一欄週帳；根因）。</summary>
+    DragonRaid = 67,
+
+    /// <summary>New-World 怪-18：屠龍（人數欄＝龍巢的格編號；根因）。</summary>
+    DragonSlain = 68,
+
+    /// <summary>New-World 怪-17：古龍佔領王城、搬巢（人數欄＝舊巢格編號×10⁷＋新巢格編號；根因）。</summary>
+    DragonOccupied = 69
 }
 
 /// <summary>
@@ -407,6 +419,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSlain or DemoSettlementEventKind.MonsterSwarm
                 or DemoSettlementEventKind.DungeonCleared or DemoSettlementEventKind.DungeonAwakened
                 or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
+                or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain or DemoSettlementEventKind.DragonOccupied // New-World 怪-15～怪-18
                 or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
                 or DemoSettlementEventKind.EmpireFortune // 第 08-107 章

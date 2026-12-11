@@ -431,7 +431,7 @@ public static class DemoSaga
     }
 
     /// <summary>第 08-10j 節：史書列出的死因（依這個順序比大小相同時的先後）。</summary>
-    public static readonly string[] DeathCauseNames = { "戰火", "餓死", "怪物", "天災", "野獸" };
+    public static readonly string[] DeathCauseNames = { "戰火", "餓死", "怪物", "天災", "野獸", "龍患" };
 
     /// <summary>第 08-10j 節：這種事件的人數欄是哪一種死因的死亡人數；不是死亡事件＝null。</summary>
     public static string? DeathCause(DemoSettlementEventKind kind) => kind switch
@@ -439,6 +439,7 @@ public static class DemoSaga
         DemoSettlementEventKind.SecessionBattle or DemoSettlementEventKind.ConquestBattle => "戰火",
         DemoSettlementEventKind.StarvationDeath or DemoSettlementEventKind.MigrantStarvationDeath => "餓死",
         DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm => "怪物",
+        DemoSettlementEventKind.DragonRaid => "龍患", // New-World 怪-16
         DemoSettlementEventKind.Earthquake or DemoSettlementEventKind.Tornado or DemoSettlementEventKind.Meteorite
             or DemoSettlementEventKind.Flood => "天災",
         DemoSettlementEventKind.BeastAttack => "野獸",

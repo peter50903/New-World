@@ -330,7 +330,15 @@ public sealed partial class LifeSession
             Character.Biography.Add($"{Age} 歲：{Places.NameOf(World, w.Realm)}改朝換代，通緝你的命令作廢了。");
         }
         CollectWorldNews();
+        // 怪-20：所在地附近有龍巢。
+        if (NearestLair() is not null)
+            _worldFlags.Add("附近有龍巢");
     }
+
+    /// <summary>怪-18、怪-20：所在地 12 格內最近的龍巢（沒有＝null）。</summary>
+    private DemoDragonLair? NearestLair()
+        => World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is { } site
+            ? DemoDragons.NearestLair(World.DragonLairs, new DemoCellRef(site.Column, site.Row)) : null;
 
     /// <summary>【TEMP】時-15：「附近」＝與家鄉的格距（取橫縱較大者）在幾格內。</summary>
     public const int TempNearbyCells = 6;
@@ -366,11 +374,14 @@ public sealed partial class LifeSession
         (DemoSettlementEventKind.EmpireProclaimed, "天下", "帝國建立"),
         (DemoSettlementEventKind.KnowledgeLearned, "家鄉", "新知識"),
         (DemoSettlementEventKind.BuildingCompleted, "家鄉", "新建築"),
+        (DemoSettlementEventKind.DragonRaid, "附近", "龍患"), // 怪-20
+        (DemoSettlementEventKind.DragonOccupied, "天下", "龍患"),
+        (DemoSettlementEventKind.DragonSlain, "天下", "屠龍"),
     };
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
-        WorldNewsMap.Select(m => m.Flag).Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Distinct().ToArray();
+        WorldNewsMap.Select(m => m.Flag).Append("附近有龍巢").Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Distinct().ToArray();
 
     private void CollectWorldNews()
     {
@@ -865,6 +876,16 @@ public sealed partial class LifeSession
                 c.Wanted.Clear();
                 break;
             case "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦":
+                break;
+            case "屠龍":
+                // 怪-18：寫回歷史引擎——附近的龍巢下一週記「屠龍」（凍結世界裡沒有龍巢＝只留在人生裡）。
+                if (!FrozenWorld && NearestLair() is { } lair)
+                {
+                    World.IssueDecree(DemoDecreeKind.SlayDragon, (int)lair.CellId, $"在龍巢裡結束了牠的時代", c.Name, c.Sex);
+                    result.Add($"{lair.Name}倒下了。這件事會被寫進史書。");
+                }
+                c.Counters["屠龍"] = c.Counters.GetValueOrDefault("屠龍") + 1;
+                c.Biography.Add($"{Age} 歲：屠龍。");
                 break;
             case "開拓":
                 // 權-7：帶著追隨者到附近的空地建新聚落；抵達後玩家搬過去、成為那裡的主人（見 CheckFounding）。
