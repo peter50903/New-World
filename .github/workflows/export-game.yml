@@ -1,0 +1,103 @@
+# New-World 介-14：匯出可執行的遊戲（Windows），連同世界庫一起打包。
+name: 匯出遊戲
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 同時發布成 GitHub Release（是＝建立 game-版本號 Release）
+        default: '否'
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Godot 4.7.2 .NET 引擎（快取）
+        uses: actions/cache@v4
+        with:
+          path: /tmp/godot-dotnet.zip
+          key: godot-mono-linux-x86_64-4.7.2-sha256-129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247
+      - name: Godot 4.7.2 .NET 匯出範本（快取）
+        uses: actions/cache@v4
+        with:
+          path: /tmp/godot-templates.tpz
+          key: godot-mono-export-templates-4.7.2
+      - name: 安裝引擎與匯出範本
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          if [[ ! -f /tmp/godot-dotnet.zip ]]; then
+            curl -fL --retry 3 --connect-timeout 20 --max-time 300 "$base/Godot_v4.7.2-stable_mono_linux_x86_64.zip" -o /tmp/godot-dotnet.zip
+          fi
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  /tmp/godot-dotnet.zip" | sha256sum -c -
+          if [[ ! -f /tmp/godot-templates.tpz ]]; then
+            curl -fL --retry 3 --connect-timeout 20 --max-time 900 "$base/Godot_v4.7.2-stable_mono_export_templates.tpz" -o /tmp/godot-templates.tpz
+          fi
+          mkdir -p /tmp/godot-dotnet
+          unzip -qo /tmp/godot-dotnet.zip -d /tmp/godot-dotnet
+          engine="$(find /tmp/godot-dotnet -type f -name 'Godot*mono_linux*.x86_64' -print -quit)"
+          chmod +x "$engine"
+          echo "GODOT=$engine" >> "$GITHUB_ENV"
+          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable.mono"
+          mkdir -p "$dest" /tmp/templates
+          unzip -qo /tmp/godot-templates.tpz -d /tmp/templates
+          cp -r /tmp/templates/templates/* "$dest/"
+          ls "$dest" | head
+      - name: 匯出 Windows 版
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet restore godot/NewWorld.Godot.csproj
+          timeout 300 "$GODOT" --headless --path godot --editor --import 2>&1 | tail -5 || true
+          mkdir -p build/windows
+          timeout 900 "$GODOT" --headless --path godot --export-release "Windows Desktop" ../build/windows/NewWorld.exe 2>&1 | tee /tmp/export.log
+          test -f build/windows/NewWorld.exe
+          ls -la build/windows
+      - name: 放進世界庫
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(grep -oE 'TempSaveVersion = [0-9]+' src/WorldSimulation.Core/World/DemoObserverWorld.Save.cs | grep -oE '[0-9]+$')
+          tag="world-library-v${version}"
+          mkdir -p build/windows/worlds
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir build/windows/worlds --pattern 'index.json' --pattern 'world-*.json.gz'
+            echo "::notice title=世界庫::${tag}：$(ls build/windows/worlds/*.json.gz 2>/dev/null | wc -l) 個世界"
+          else
+            echo "::warning title=沒有世界庫::找不到 ${tag}；遊戲裡只能選「全新生成」。可先執行「世界庫」workflow。"
+          fi
+          cat > build/windows/讀我.txt <<'TXT'
+          New-World｜冒險人生
+          執行 NewWorld.exe 開始遊戲。worlds 資料夾是世界庫（大地圖世界），要和 NewWorld.exe 放在一起。
+          存檔在 %APPDATA%\Godot\app_userdata\New-World。
+          本遊戲使用 D&D 5.2.1 SRD（CC-BY-4.0）的規則與怪物。
+          TXT
+          (cd build && zip -qr ../NewWorld-windows.zip windows)
+          ls -la NewWorld-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NewWorld-windows
+          path: NewWorld-windows.zip
+      - name: 發布 Release
+        if: github.event.inputs.release == '是'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="game-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          gh release create "$tag" NewWorld-windows.zip --repo "$GITHUB_REPOSITORY" --title "New-World 遊戲（${GITHUB_SHA::7}）" \
+            --notes "Windows 版，含世界庫。解壓後執行 NewWorld.exe。" --target "$GITHUB_SHA"
