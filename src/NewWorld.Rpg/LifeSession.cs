@@ -146,7 +146,8 @@ public sealed partial class LifeSession
     /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
     /// 玩家的選擇目前不會改動世界，所以先算與當場算的結果完全相同。
     /// </summary>
-    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultYears;
+    /// <remarks>權-9：只在選人生重心時先算——這一段的事件可能下詔令（建國、屠龍……），詔令要在世界剛好推進到玩家這一刻時才下。</remarks>
+    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultYears && _choosingFocus;
 
     /// <summary>
     /// 先把下一段的世界推進好（介面在背景執行緒呼叫；呼叫期間不得同時呼叫 <see cref="Choose"/> 或讀取 <see cref="World"/>）。
@@ -336,9 +337,16 @@ public sealed partial class LifeSession
     }
 
     /// <summary>怪-18、怪-20：所在地 12 格內最近的龍巢（沒有＝null）。</summary>
+    /// 龍巢照玩家所在的那一週算（世界先算好下一段時，不能看到未來的龍巢——時-10）。
     private DemoDragonLair? NearestLair()
-        => World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is { } site
-            ? DemoDragons.NearestLair(World.DragonLairs, new DemoCellRef(site.Column, site.Row)) : null;
+    {
+        if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is not { } site)
+            return null;
+        var week = WorldDay / 7;
+        var lairs = new List<DemoDragonLair>();
+        DemoDragons.Collect(World.SettlementEvents().Where(e => e.Week <= week && DemoDragons.IsDragonEvent(e.Kind)), World.Map, lairs);
+        return DemoDragons.NearestLair(lairs, new DemoCellRef(site.Column, site.Row));
+    }
 
     /// <summary>【TEMP】時-15：「附近」＝與家鄉的格距（取橫縱較大者）在幾格內。</summary>
     public const int TempNearbyCells = 6;
