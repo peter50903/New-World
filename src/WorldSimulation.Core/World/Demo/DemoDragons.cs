@@ -24,8 +24,8 @@ public static class DemoDragons
     /// <summary>【TEMP】怪-15：離有人聚落、離其他龍巢最少幾格；幾格內沒有有人聚落算人煙稀少；幾格內有地下城算魔力豐富。</summary>
     public const int TempMinSettlementDistance = 4, TempMinLairDistance = 8, TempLonelyRange = 6, TempMagicRange = 3;
 
-    /// <summary>【TEMP】怪-16：每週出擊的機率（萬分比）、燒掠範圍（格）、殺死居民的 %：真龍、古龍。</summary>
-    public const int TempRaidPermyriad = 150, TempAncientRaidPermyriad = 200, TempRange = 10, TempAncientRange = 14,
+    /// <summary>【TEMP】怪-16：每週出擊的機率（萬分比；試玩：原 1.5%／2% 一年燒將近一次，太頻繁）、燒掠範圍（格）、殺死居民的 %：真龍、古龍。</summary>
+    public const int TempRaidPermyriad = 40, TempAncientRaidPermyriad = 60, TempRange = 10, TempAncientRange = 14,
         TempKillPercent = 8, TempAncientKillPercent = 15;
 
     /// <summary>【TEMP】怪-17：古龍燒掠都城時摧毀它、佔為新巢的機率（%）。</summary>
@@ -236,7 +236,7 @@ public static class DemoDragons
                 if (moved.Contains(lair.CellId) || slain.Contains(lair.CellId))
                     continue;
                 var range = lair.Ancient ? TempAncientRange : TempRange;
-                var hunters = living.Where(s => tier(s.Id) >= DemoSettlementTier.Town && DemoHexWorld.Distance(new DemoCellRef(s.Column, s.Row), lair.Cell) <= range)
+                var hunters = living.Where(s => tier(s.Id) >= DemoSettlementTier.Village && DemoHexWorld.Distance(new DemoCellRef(s.Column, s.Row), lair.Cell) <= range)
                     .OrderByDescending(s => residents(s.Id)).ThenBy(s => s.Id).FirstOrDefault();
                 if (hunters is null)
                     continue;

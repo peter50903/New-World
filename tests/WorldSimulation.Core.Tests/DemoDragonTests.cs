@@ -85,7 +85,7 @@ public sealed class DemoDragonTests
                     Assert.Equal(ancient ? 30 : 16, s.Deaths);
             }
         }
-        Assert.InRange(raids, 40, 120); // 1.5%＋2% × 2000 週
+        Assert.InRange(raids, 8, 40); // 0.4%＋0.6% × 2000 週
         Assert.True(taken > 0);
     }
 
