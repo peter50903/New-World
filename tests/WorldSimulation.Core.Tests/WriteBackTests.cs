@@ -15,7 +15,9 @@ public sealed class WriteBackTests
         Assert.Empty(s.World.Decrees);
         s.ApplyForTest("建國");
         s.ApplyForTest("登基");
-        Assert.Equal(new[] { DemoDecreeKind.Independence, DemoDecreeKind.Crown, DemoDecreeKind.Usurp, DemoDecreeKind.Crown }, s.World.Decrees.Select(d => d.Kind));
+        Assert.Equal(new[] { DemoDecreeKind.Independence, DemoDecreeKind.Crown, DemoDecreeKind.Usurp, DemoDecreeKind.Crown },
+            s.World.Decrees.Where(d => d.Kind != DemoDecreeKind.Legend).Select(d => d.Kind)); // 業-9：開國之君另記傳奇事蹟
+        Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Legend);
         Assert.Equal(s.Here, s.World.Decrees[0].SettlementId);
         Assert.All(s.World.Decrees, d => Assert.Contains(s.Character.Name, d.Cause, StringComparison.Ordinal));
         Assert.Contains(s.Here, s.RuledSettlements);

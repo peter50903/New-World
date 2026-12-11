@@ -22,7 +22,7 @@ public sealed class DeedsTests
         var s = Adult();
         var result = s.ApplyForTest("道具:真龍之心");
         Assert.Contains("【偉業】傳奇之器", result);
-        Assert.Empty(s.ApplyForTest("金幣+1").Where(r => r.StartsWith("【偉業】", StringComparison.Ordinal)));
+        Assert.DoesNotContain(s.ApplyForTest("金幣+1"), r => r.StartsWith("【偉業】", StringComparison.Ordinal));
         Assert.Contains(s.World.Decrees, d => d.Kind == DemoDecreeKind.Legend && d.Cause.Contains("傳奇之器", StringComparison.Ordinal));
         s.ApplyForTest("專長:屠龍者;生子;生子;生子");
         Assert.Contains("屠龍", s.Character.Deeds);
