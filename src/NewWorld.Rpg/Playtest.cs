@@ -262,6 +262,8 @@ public sealed class PlaytestReport
         _kills.Add(c.Counters.GetValueOrDefault("殺人"));
         _slain.Add(c.Counters.GetValueOrDefault("斬殺魔物"));
         _spells.Add(c.Counters.GetValueOrDefault("施法"));
+        _goodFame.Add(c.GoodFame);
+        _badFame.Add(c.BadFame);
         // 戰-3～戰-10：戰鬥結果（傳記裡的「（打贏）」之類）、苦戰得勝、死時的殘疾。
         foreach (var line in c.Biography)
             foreach (var outcome in FightOutcomes)
@@ -291,7 +293,7 @@ public sealed class PlaytestReport
             {
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
-                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍",
+                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -337,7 +339,7 @@ public sealed class PlaytestReport
     private int _hardWins, _disabled;
     private readonly Dictionary<string, int> _dragonEvents = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _deeds = new(StringComparer.Ordinal);
-    private readonly List<int> _kills = new(), _slain = new(), _spells = new();
+    private readonly List<int> _kills = new(), _slain = new(), _spells = new(), _goodFame = new(), _badFame = new();
     private int _noDeeds;
     private readonly List<int> _lineLengths = new();
     private readonly Dictionary<int, int> _generationLives = new();
@@ -403,6 +405,8 @@ public sealed class PlaytestReport
         L();
         L("## 偉業與生平統計（業-4、業-5）");
         L($"- 沒有任何偉業的人生 {Pct(_noDeeds)}；" + string.Join("、", LifeSession.DeedNames.Select(n => $"{n} {Pct(_deeds.GetValueOrDefault(n))}")));
+        static int P80(List<int> xs) => xs.Count == 0 ? 0 : xs.OrderBy(x => x).ElementAt(xs.Count * 4 / 5);
+        L($"- 死時的善名：中位 {Median(_goodFame):0}、前 20% 在 {P80(_goodFame)} 以上、最高 {(_goodFame.Count == 0 ? 0 : _goodFame.Max())}；惡名：中位 {Median(_badFame):0}、前 20% 在 {P80(_badFame)} 以上、最高 {(_badFame.Count == 0 ? 0 : _badFame.Max())}");
         L($"- 殺人：中位 {Median(_kills):0}、最多 {(_kills.Count == 0 ? 0 : _kills.Max())}；斬殺魔物：中位 {Median(_slain):0}、最多 {(_slain.Count == 0 ? 0 : _slain.Max())}；施法：中位 {Median(_spells):0}、最多 {(_spells.Count == 0 ? 0 : _spells.Max())}");
         L();
         L("## 家族（承-3～承-6）");

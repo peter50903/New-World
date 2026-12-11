@@ -527,22 +527,26 @@ public sealed partial class LifeSession
 
     // ── 事件 ──
 
+    /// <summary>怪-12：抽怪遭遇展開後的編號「原編號·怪物」屬於哪一池（不是展開的＝自己）。</summary>
+    private static string PoolOf(string id) => id.IndexOf('·', StringComparison.Ordinal) is var i and > 0 ? id[..i] : id;
+
     private void QueueEvents(string stage, int count)
     {
         var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
-            && !(_lastSeenDay.TryGetValue(e.Id, out var seen)
+            && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
-        var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界")).ToList();
+        // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
+        var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界") && PoolOf(e.Id) == e.Id).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
             var pick = Weighted(worldEvents);
             worldEvents.Remove(pick);
             _pending.Enqueue(pick);
         }
-        var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界")).ToList();
+        var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id).ToList();
         // 時-18：路線事件（權重 50 以上）條件一成立，就高機率先排進這一段。
         var routes = rest.Where(e => e.Weight >= RouteWeight).ToList();
         if (count > 0 && routes.Count > 0 && Next(100) < TempRoutePercent)
@@ -605,6 +609,7 @@ public sealed partial class LifeSession
     {
         Character.SeenEvents.Add(e.Id);
         _lastSeenDay[e.Id] = _days;
+        _lastSeenDay[PoolOf(e.Id)] = _days; // 怪-12
         _current = e;
         _currentNews = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
         var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();

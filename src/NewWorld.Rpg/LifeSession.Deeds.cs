@@ -6,13 +6,13 @@ namespace NewWorld.Rpg;
 public sealed partial class LifeSession
 {
     /// <summary>【TEMP】業-4：名揚天下、惡名昭彰的門檻；開創家族的子女數；壽終正寢的人類年齡。</summary>
-    public const int TempFamousDeed = 30, TempFamilyChildren = 3, TempGoodEndAge = 70;
+    public const int TempFamousDeed = 110, TempFamilyChildren = 3, TempGoodEndAge = 70;
 
-    /// <summary>【TEMP】業-6：名聲換成功率——善名、惡名每 2 點 +1（最多 +15）；惡名每 3 點讓好言相勸 -1（最多 -10）。</summary>
-    public const int TempFameDivisor = 2, TempFameMax = 15, TempInfamyDivisor = 3, TempInfamyMax = 10;
+    /// <summary>【TEMP】業-6：名聲換成功率——善名、惡名每 8 點 +1（最多 +15）；惡名每 10 點讓好言相勸 -1（最多 -10）。試玩：死時善名中位 79、前兩成 126 以上。</summary>
+    public const int TempFameDivisor = 8, TempFameMax = 15, TempInfamyDivisor = 10, TempInfamyMax = 10;
 
-    /// <summary>【TEMP】業-7：惡名每 1 點，敵意的人找上門的遭遇有幾 % 不會發生；最多幾 %。</summary>
-    public const int TempDeterPerInfamy = 3, TempDeterMax = 60;
+    /// <summary>【TEMP】業-7：惡名每 2 點，敵意的人找上門的遭遇有 1% 不會發生；最多幾 %。</summary>
+    public const int TempDeterInfamyPerPercent = 2, TempDeterMax = 60;
 
     private sealed record Deed(string Name, bool Chronicle, string Phrase, Func<LifeSession, bool> Done);
 
@@ -94,7 +94,7 @@ public sealed partial class LifeSession
         var infamy = Character.BadFame;
         if (infamy <= 0 || !e.Options.Any(o => o.Foe is { Hostile: true, Kind.Length: 0 }))
             return false;
-        return Next(100) < Math.Min(TempDeterMax, infamy * TempDeterPerInfamy);
+        return Next(100) < Math.Min(TempDeterMax, infamy / TempDeterInfamyPerPercent);
     }
 
     /// <summary>業-4、業-5：結算畫面的偉業與生平統計。</summary>
