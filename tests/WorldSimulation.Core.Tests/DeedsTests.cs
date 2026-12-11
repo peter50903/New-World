@@ -54,8 +54,8 @@ public sealed class DeedsTests
         var s = Adult();
         Assert.True(LifeSession.DeedNames.Count >= 35);
         Assert.Equal(LifeSession.DeedNames.Count, LifeSession.DeedNames.Distinct().Count());
-        s.Character.Counters["地城通關"] = 3;
-        s.Character.Counters["交手"] = 60;
+        s.Character.Counters["地城通關"] = LifeSession.TempDungeonMaster;
+        s.Character.Counters["交手"] = LifeSession.TempManyFights;
         s.ApplyForTest("殘疾:斷臂;殘疾:獨眼;殘疾:跛腳");
         Assert.Contains("地城征服者", s.Character.Deeds);
         Assert.Contains("百戰之身", s.Character.Deeds);

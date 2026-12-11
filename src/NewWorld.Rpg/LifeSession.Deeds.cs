@@ -9,8 +9,8 @@ public sealed partial class LifeSession
     public const int TempFamousDeed = 110, TempFamilyChildren = 3, TempGoodEndAge = 70;
 
     /// <summary>【TEMP】業-10：多子多孫、長命百歲、富可敵國、白手起家、殺人如麻、魔物剋星、百戰之身、地城征服者、浪跡天涯、一代宗師、博學多聞、馴獸大師、傷痕累累的門檻。</summary>
-    public const int TempManyChildren = 6, TempCentenarian = 100, TempRichGold = 5000, TempSelfMadeGold = 1000, TempManyKills = 30,
-        TempMonsterBane = 20, TempManyFights = 60, TempDungeonMaster = 3, TempWanderer = 6, TempGrandMaster = 3, TempPolymath = 10,
+    public const int TempManyChildren = 6, TempCentenarian = 100, TempRichGold = 5000, TempSelfMadeGold = 1000, TempManyKills = 20,
+        TempMonsterBane = 10, TempManyFights = 40, TempDungeonMaster = 5, TempWanderer = 6, TempGrandMaster = 5, TempPolymath = 10,
         TempBeastMaster = 3, TempScarred = 3;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
