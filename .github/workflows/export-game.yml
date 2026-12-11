@@ -63,6 +63,12 @@ jobs:
           mkdir -p build/windows
           timeout 900 "$GODOT" --headless --path godot --export-release "Windows Desktop" ../build/windows/NewWorld.exe 2>&1 | tee /tmp/export.log
           test -f build/windows/NewWorld.exe
+          # C# 沒匯出（缺方案檔等）時 Godot 只會警告，這裡當成失敗。
+          if grep -E '^ERROR' /tmp/export.log; then
+            echo "::error title=匯出失敗::$(grep -E '^ERROR' /tmp/export.log | head -3 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            exit 1
+          fi
+          test -d build/windows/data_NewWorld.Godot_windows_x86_64 || ls -R build/windows | head -30
           ls -la build/windows
       - name: 放進世界庫
         shell: bash
