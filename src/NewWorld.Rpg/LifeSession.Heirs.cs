@@ -54,6 +54,24 @@ public sealed partial class LifeSession
         return child;
     }
 
+    /// <summary>承-9：成婚——記下配偶與生平。</summary>
+    private void Marry(string name)
+    {
+        var c = Character;
+        if (c.Spouse == name)
+            return;
+        c.Spouse = name;
+        c.Biography.Add($"{Age} 歲：與{name}成婚。");
+    }
+
+    /// <summary>承-9：隨機一個異性的名字（姓氏隨機）。</summary>
+    private string SpouseName()
+    {
+        var settings = DemoNameTempSettings.Current;
+        var given = Character.Sex == DemoTempSex.Male ? settings.FemaleGiven : settings.MaleGiven;
+        return $"{given[Next(given.Count)]}·{settings.Family[Next(settings.Family.Count)]}";
+    }
+
     /// <summary>承-3：最小的未成年孩子夭折（沒有就什麼都不發生）。</summary>
     private ChildInfo? LoseChild()
     {
@@ -94,7 +112,7 @@ public sealed partial class LifeSession
             _ => p.Birth.Status,
         };
         var dead = new BirthParent(p.Name, p.Sex, parent.Age, 0, "已故");
-        var other = new BirthParent("（不詳）", p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male, 0, 0, "");
+        var other = new BirthParent(p.Spouse ?? "（不詳）", p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male, 0, 0, "");
         var player = new PlayerCharacter(child.Name, child.Sex, p.Birth.Race, status, year, month, day, parent.Here, parent.HereName,
             p.Sex == DemoTempSex.Male ? dead : other, p.Sex == DemoTempSex.Male ? other : dead);
         var opening = new List<string>
@@ -112,6 +130,9 @@ public sealed partial class LifeSession
         c.GoodFame = p.GoodFame / 2;
         c.BadFame = p.BadFame / 2;
         c.Flags.Add("繼承者");
+        // 承-10：上一位的生平記進先祖。
+        c.Ancestors.AddRange(p.Ancestors);
+        c.Ancestors.Add(new AncestorInfo(p.Name, p.Sex, p.Birth.Race, p.Rank, parent.Age, p.CauseOfDeath ?? "", p.Deeds.ToArray()));
         if (p.BadFame >= TempFeudFame)
             c.Flags.Add("家族仇敵");
         if (heir)

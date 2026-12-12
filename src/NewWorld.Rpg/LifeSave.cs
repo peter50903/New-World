@@ -44,6 +44,11 @@ public sealed record LifeSaveData
 
     /// <summary>承-3：子女（舊存檔沒有＝沒有子女）。</summary>
     public ChildSave[] Children { get; init; } = Array.Empty<ChildSave>();
+
+    /// <summary>承-9、承-10：配偶與先祖（舊存檔沒有＝未婚、沒有先祖）。</summary>
+    public string? Spouse { get; init; }
+
+    public AncestorInfo[] Ancestors { get; init; } = Array.Empty<AncestorInfo>();
     public Dictionary<string, int> Counters { get; init; } = new();
     public string Rank { get; init; } = "";
     public int Residence { get; init; }
@@ -206,6 +211,8 @@ public sealed partial class LifeSession
             Deeds = c.Deeds.ToArray(),
             Equipped = c.Equipped.ToArray(),
             Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive)).ToArray(),
+            Spouse = c.Spouse,
+            Ancestors = c.Ancestors.ToArray(),
             Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
             Rank = c.Rank,
             Residence = c.Residence,
@@ -277,6 +284,8 @@ public sealed partial class LifeSession
         c.Deeds.AddRange(data.Deeds);
         c.Equipped.AddRange(data.Equipped);
         c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive }));
+        c.Spouse = data.Spouse;
+        c.Ancestors.AddRange(data.Ancestors);
         foreach (var (k, v) in data.Counters)
             c.Counters[k] = v;
         c.Biography.AddRange(data.Biography);

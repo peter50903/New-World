@@ -807,6 +807,12 @@ public sealed partial class LifeSession
                 c.Flags.Add(effect.Target);
                 if (effect.Target == "地城剛通關")
                     Tally("地城通關"); // 業-4
+                if (effect.Target == "已婚" && c.Spouse is null)
+                    Marry(SpouseName()); // 承-9：沒寫名字就隨機取一個
+                break;
+            case "配偶":
+                c.Flags.Add("已婚");
+                Marry(effect.Target);
                 break;
             case "移除標記":
                 c.Flags.Remove(effect.Target);

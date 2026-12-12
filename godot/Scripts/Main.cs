@@ -26,6 +26,8 @@ public partial class Main : Control
     private RichTextLabel _bag = null!;
     private RichTextLabel _deeds = null!;
     private RichTextLabel _history = null!;
+    private RichTextLabel _timeline = null!;
+    private RichTextLabel _family = null!;
     private TabContainer _tabs = null!;
 
     /// <summary>介-11：正在讀史書（讀的時候世界不能推進）。</summary>
@@ -511,6 +513,8 @@ public partial class Main : Control
         _bag = Page("背包");
         _deeds = Page("偉業");
         _history = Page("史書");
+        _timeline = Page("年表"); // 介-19
+        _family = Page("家族"); // 介-20
         _tabs.TabChanged += tab =>
         {
             if (tab == 3)
@@ -778,6 +782,11 @@ public partial class Main : Control
         _deeds.AppendText($"[b]偉業 {board.Count(d => d.Done)}／{board.Count}[/b]\n");
         foreach (var (name, done) in board)
             _deeds.AppendText(done ? $"[color=#ffd36e]★ {name}[/color]\n" : $"[color=#777777]☆ {name}[/color]\n");
+        // 介-19、介-20：年表與家族。
+        _timeline.Clear();
+        _timeline.AppendText(string.Join("\n", session.Timeline().Select(Rich)));
+        _family.Clear();
+        _family.AppendText(string.Join("\n", session.FamilyTree().Select(line => line.StartsWith("──", StringComparison.Ordinal) ? $"[b]{Rich(line)}[/b]" : Rich(line))));
         _deeds.AppendText("\n[b]生平統計[/b]\n");
         foreach (var line in session.LifeStats())
             _deeds.AppendText(Rich(line) + "\n");
@@ -837,7 +846,8 @@ public partial class Main : Control
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             SetFontSize(_fontSize + TempFontStep);
             SetFontSize(_fontSize - TempFontStep);
-            if (_history.GetParsedText().Length == 0 || _deeds.GetParsedText().Length == 0 || _bag.GetParsedText().Length == 0)
+            if (_history.GetParsedText().Length == 0 || _deeds.GetParsedText().Length == 0 || _bag.GetParsedText().Length == 0
+                || _timeline.GetParsedText().Length == 0 || !_family.GetParsedText().Contains("── 父母 ──", StringComparison.Ordinal))
                 throw new InvalidOperationException("分頁是空的");
             // 介-18：地圖畫得出來、關得掉。
             await ToggleMap();

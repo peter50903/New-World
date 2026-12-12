@@ -13,6 +13,54 @@ public sealed partial class LifeSession
     public IReadOnlyList<(string Name, bool Done)> DeedBoard
         => DeedNames.Select(n => (n, Character.Deeds.Contains(n))).ToArray();
 
+    /// <summary>介-19：年表——這一生的大事（照時間）。</summary>
+    public IReadOnlyList<string> Timeline() => Character.Biography.ToArray();
+
+    /// <summary>介-20：家族——先祖、父母、自己、配偶、子女。名字已上人物色。</summary>
+    public IReadOnlyList<string> FamilyTree()
+    {
+        var c = Character;
+        string Person(string name) => LifeText.Mark("人物", name);
+        string Sex(DemoTempSex sex, string male, string female) => sex == DemoTempSex.Female ? female : male;
+        var lines = new List<string>();
+        if (c.Ancestors.Count > 0)
+        {
+            lines.Add("── 先祖 ──");
+            for (var i = 0; i < c.Ancestors.Count; i++)
+            {
+                var a = c.Ancestors[i];
+                lines.Add($"第 {i + 1} 代　{Person(a.Name)}（{a.Race}・{a.Rank}，享年 {a.Age}{(a.Cause.Length == 0 ? "" : $"，{a.Cause}")}）"
+                    + (a.Deeds.Length == 0 ? "" : $"｜偉業：{string.Join("、", a.Deeds)}"));
+            }
+            lines.Add("");
+        }
+        lines.Add("── 父母 ──");
+        foreach (var (role, parent) in new[] { ("父親", c.Birth.Father), ("母親", c.Birth.Mother) })
+        {
+            var note = parent.Description.Length == 0 ? "" : $"（{parent.Description}）";
+            lines.Add($"{role}　{(parent.Name.StartsWith('（') ? parent.Name : Person(parent.Name))}{note}");
+        }
+        lines.Add("");
+        lines.Add("── 你 ──");
+        lines.Add($"{Person(c.Name)}（{c.Birth.Race}・{c.Rank}，{Age} 歲{(c.Alive ? "" : $"，{c.CauseOfDeath}")}）");
+        lines.Add("");
+        lines.Add("── 配偶 ──");
+        lines.Add(c.Spouse is { } spouse ? Person(spouse) : c.Flags.Contains("已婚") ? "已婚" : "（未婚）");
+        lines.Add("");
+        lines.Add("── 子女 ──");
+        if (c.Children.Count == 0)
+            lines.Add("（沒有）");
+        foreach (var kid in c.Children)
+        {
+            var notes = new List<string> { Sex(kid.Sex, "兒子", "女兒") };
+            notes.Add(kid.Alive ? $"{AgeOf(kid)} 歲" : "已故");
+            if (kid.Alive && kid == LawHeir)
+                notes.Add("繼承人");
+            lines.Add($"{Person(kid.Name)}（{string.Join("，", notes)}）");
+        }
+        return lines;
+    }
+
     /// <summary>業-5、介-11：生平統計的幾行字。</summary>
     public IReadOnlyList<string> LifeStats() => DeedLines().SkipWhile(l => l != "── 生平統計 ──").Skip(1).ToArray();
 

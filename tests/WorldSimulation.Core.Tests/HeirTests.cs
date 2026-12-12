@@ -106,4 +106,64 @@ public sealed class HeirTests
         Assert.Contains(n.World.Decrees, d => d.Kind == DemoDecreeKind.Passing && d.Person == s.Character.Name);
         Assert.Equal("新的一生", n.Prompt.Title);
     }
+
+    [Fact]
+    public void MarriageNamesTheSpouseAndTheFamilyTreeShowsTheLine()
+    {
+        var s = Ruler();
+        s.ApplyForTest("標記:已婚");
+        var spouse = Assert.IsType<string>(s.Character.Spouse);
+        Assert.Contains('·', spouse);
+        Assert.Contains(s.Character.Biography, l => l.Contains($"與{spouse}成婚", StringComparison.Ordinal));
+        s.ApplyForTest("配偶:莉恩");
+        Assert.Equal("莉恩", s.Character.Spouse);
+
+        var day = s.WorldDay;
+        s.Character.Children.Add(new ChildInfo { Name = "長子·測", Sex = DemoTempSex.Male, BirthWorldDay = day - (s.AdultYears + 4) * 365 });
+        s.ApplyForTest("死亡:測試");
+        var parentName = s.Character.Name;
+        var h = LifeSession.ContinueAs(s, s.LivingChildren[0]);
+        var ancestor = Assert.Single(h.Character.Ancestors);
+        Assert.Equal(parentName, ancestor.Name);
+        Assert.Equal("測試", ancestor.Cause);
+        Assert.Contains("莉恩", new[] { h.Character.Birth.Father.Name, h.Character.Birth.Mother.Name });
+        var tree = h.FamilyTree();
+        Assert.Contains("── 先祖 ──", tree);
+        Assert.Contains(tree, l => l.Contains(parentName, StringComparison.Ordinal) && l.StartsWith("第 1 代", StringComparison.Ordinal));
+        Assert.Contains("── 子女 ──", tree);
+        Assert.NotEmpty(h.Timeline());
+
+        // 承-10：再接一代，先祖累積。
+        h.ApplyForTest("生子");
+        h.ApplyForTest("死亡:測試二");
+        var g = LifeSession.ContinueAs(h, h.LivingChildren[0]);
+        Assert.Equal(new[] { parentName, h.Character.Name }, g.Character.Ancestors.Select(a => a.Name));
+    }
+
+    [Fact]
+    public void SpouseAndAncestorsSurviveASave()
+    {
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        for (var i = 0; i < 400 && !s.CanSave && !s.Ended; i++)
+            s.Choose(0);
+        Assert.True(s.CanSave);
+        s.ApplyForTest("配偶:莉恩");
+        s.Character.Ancestors.Add(new AncestorInfo("老祖·測", DemoTempSex.Male, "人類", "農民", 70, "年老", new[] { "壽終正寢" }));
+        var folder = Path.Combine(Path.GetTempPath(), "nw-family-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            LifeSave.Save(s, folder);
+            var back = LifeSave.Load(folder);
+            Assert.Equal("莉恩", back.Character.Spouse);
+            var a = Assert.Single(back.Character.Ancestors);
+            Assert.Equal("老祖·測", a.Name);
+            Assert.Equal(new[] { "壽終正寢" }, a.Deeds);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
 }
