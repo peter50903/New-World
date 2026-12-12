@@ -106,6 +106,12 @@ public sealed class Character
     /// <summary>承-3：具名的子女（照世界的時間長大）。</summary>
     public List<ChildInfo> Children { get; } = new();
 
+    /// <summary>承-9：配偶的名字（還沒成婚＝null）。</summary>
+    public string? Spouse { get; set; }
+
+    /// <summary>承-10：家族的先祖（最早的在前）。</summary>
+    public List<AncestorInfo> Ancestors { get; } = new();
+
     public Dictionary<string, int> Counters { get; } = new(StringComparer.Ordinal);
 
     /// <summary>態-18：所在地（聚落編號；0＝還在出生地）。</summary>
@@ -181,6 +187,9 @@ public sealed class Character
 }
 
 /// <summary>承-3：玩家的一個孩子。</summary>
+/// <summary>承-10：一位先祖的生平摘要。</summary>
+public sealed record AncestorInfo(string Name, DemoTempSex Sex, string Race, string Rank, int Age, string Cause, string[] Deeds);
+
 public sealed class ChildInfo
 {
     public required string Name { get; init; }
