@@ -101,6 +101,22 @@ public partial class Main : Control
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key)
             return;
+        // 介-18：M 開關地圖、Esc 關地圖；地圖開著時不選選項。
+        if (_session is not null && key.Keycode == Key.M)
+        {
+            GetViewport().SetInputAsHandled();
+            _ = ToggleMap();
+            return;
+        }
+        if (MapOpen)
+        {
+            if (key.Keycode == Key.Escape)
+            {
+                CloseMap();
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
         if (_typing)
         {
             FinishTyping();
@@ -454,8 +470,15 @@ public partial class Main : Control
         var main = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         main.AddThemeConstantOverride("separation", 10);
         columns.AddChild(main);
-        _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        main.AddChild(_status);
+        // 介-18：狀態列旁的「地圖」按鈕。
+        var top = new HBoxContainer();
+        top.AddThemeConstantOverride("separation", 10);
+        main.AddChild(top);
+        _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        top.AddChild(_status);
+        var mapButton = new Button { Text = "地圖（M）", FocusMode = FocusModeEnum.None };
+        mapButton.Pressed += () => _ = ToggleMap();
+        top.AddChild(mapButton);
         _log = new RichTextLabel
         {
             ScrollFollowing = true,
@@ -788,6 +811,7 @@ public partial class Main : Control
 
     private void Clear()
     {
+        CloseMap();
         _waitLabel = null;
         foreach (var child in _root.GetChildren())
             child.QueueFree();
@@ -815,6 +839,12 @@ public partial class Main : Control
             SetFontSize(_fontSize - TempFontStep);
             if (_history.GetParsedText().Length == 0 || _deeds.GetParsedText().Length == 0 || _bag.GetParsedText().Length == 0)
                 throw new InvalidOperationException("分頁是空的");
+            // 介-18：地圖畫得出來、關得掉。
+            await ToggleMap();
+            if (!MapOpen || _mapLayer!.FindChildren("*", "TextureRect", true, false).Count == 0)
+                throw new InvalidOperationException("地圖沒有畫出來");
+            CloseMap();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // 介-16、介-17：逐字顯示時選項先藏起來，按鍵先顯示完；數字鍵選得到選項。
             if (!_session.Ended)
             {

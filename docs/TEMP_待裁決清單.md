@@ -684,6 +684,7 @@
 | `src/NewWorld.Rpg/LifeSession.Combat.cs` | 6 | New-World 戰-5～戰-10：重要戰鬥的戰力門檻、擊中次數與輪數、穩紮穩打加成、傷害、撤退與談判難度、殘疾機率 |
 | `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 4 | New-World 業-4～業-7、業-10：偉業門檻；名聲換成功率；惡名震懾機率 |
 | `godot/Scripts/Main.cs` | 2 | New-World 介-12、介-13：字級範圍與級距、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度 |
+| `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍 |
 | `src/NewWorld.Rpg/LifeSession.Pages.cs` | 1 | New-World 介-11：史書分頁列幾個國度、幾條大事、看幾年 |
 | `src/NewWorld.Rpg/LifeSession.Heirs.cs` | 1 | New-World 承-6：父母惡名 5 以上，子女有家族仇敵 |
 | `src/NewWorld.Rpg/Temperament.cs` | 2 | New-World 態-19／20：陣營與性格的門檻 20；行-4 違背本性每 2 點扣 1 |

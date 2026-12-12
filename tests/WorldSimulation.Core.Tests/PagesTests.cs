@@ -40,6 +40,30 @@ public sealed class PagesTests
     }
 
     [Fact]
+    public void WorldMapCoversEveryCellAndMarksWhereYouAre()
+    {
+        var s = Adult();
+        var map = s.WorldMap();
+        Assert.Equal(map.Columns * map.Rows, map.Terrain.Length);
+        Assert.Equal(map.Terrain.Length, map.Province.Length);
+        Assert.Equal(map.Terrain.Length, map.Realm.Length);
+        Assert.NotEmpty(map.Sites);
+        Assert.Contains(map.Sites, site => site.Id == s.Here);
+        Assert.Equal(s.World.Map.Columns, map.Columns);
+        Assert.InRange(map.HereColumn, 0, map.Columns - 1);
+        Assert.InRange(map.HereRow, 0, map.Rows - 1);
+        // 領地屬於有人住的聚落；國度至少兩座聚落；海不屬於任何領地。
+        var ids = map.Sites.Select(site => site.Id).ToHashSet();
+        Assert.All(map.Province.Where(p => p != 0), p => Assert.Contains(p, ids));
+        Assert.All(map.Realms, r => Assert.True(r.Settlements >= 2));
+        for (var i = 0; i < map.Terrain.Length; i++)
+        {
+            if (map.Terrain[i] == WorldMapData.Sea)
+                Assert.Equal(0, map.Province[i]);
+        }
+    }
+
+    [Fact]
     public void PeekReadsTheSlotWithoutTheWorld()
     {
         var s = Adult();
