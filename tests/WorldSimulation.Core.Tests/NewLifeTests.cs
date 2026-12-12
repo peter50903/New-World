@@ -146,6 +146,20 @@ public sealed class NewLifeTests
     }
 
     [Fact]
+    public void VagrantsAreBornInVillagesAndStartWithNothing()
+    {
+        var world = Shared.Value.World;
+        foreach (var place in NewLifeStarter.BirthPlaces(world))
+            Assert.Equal(place.Tier >= DemoSettlementTier.Village, NewLifeStarter.Allows(BirthStatus.Vagrant, place));
+        if (NewLifeStarter.BirthPlaces(world).Any(p => p.Tier >= DemoSettlementTier.Village))
+        {
+            var life = NewLifeStarter.Born(world, Small with { Status = BirthStatus.Vagrant });
+            Assert.Equal(BirthStatus.Vagrant, life.Player.Status);
+            Assert.Equal("流民", BirthStatuses.Name(life.Player.Status));
+        }
+    }
+
+    [Fact]
     public void StatusNamesParseBothWays()
     {
         foreach (var status in Enum.GetValues<BirthStatus>())
