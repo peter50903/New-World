@@ -62,6 +62,7 @@ public partial class Main : Control
     {
         _fontSize = LoadFontSize();
         _typewriter = LoadSetting("typewriter", false);
+        LoadTips(); // 介-21
         Theme = new Theme { DefaultFont = Fonts.Regular, DefaultFontSize = _fontSize };
         MigrateLegacySave();
         var margin = new MarginContainer();
@@ -181,6 +182,10 @@ public partial class Main : Control
         _session = null;
         _root.AddChild(new Label { Text = "New-World｜冒險人生", ThemeTypeVariation = "HeaderLarge" });
         _root.AddChild(new Label { Text = "在一個有數百年歷史的世界裡出生，一路活到死亡。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        // 介-21：怎麼玩。
+        var help = new Button { Text = "怎麼玩", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        help.Pressed += ShowHowToPlay;
+        _root.AddChild(help);
 
         _root.AddChild(FontButtons());
 
@@ -323,6 +328,7 @@ public partial class Main : Control
                 FinishTyping();
         };
         row.AddChild(typing);
+        row.AddChild(TipsToggle()); // 介-21
         return row;
     }
 
@@ -529,6 +535,7 @@ public partial class Main : Control
                 _log.AppendText(Rich(line) + "\n");
             _typeFrom = _log.GetTotalCharacterCount();
         }
+        Tip("開始"); // 介-21
         ShowPrompt();
     }
 
@@ -546,6 +553,7 @@ public partial class Main : Control
         _log.Pop();
         foreach (var line in prompt.Lines)
             _log.AppendText(Rich(line) + "\n");
+        TipsFor(session, prompt); // 介-21
 
         foreach (var child in _choices.GetChildren())
             child.QueueFree();
@@ -849,6 +857,11 @@ public partial class Main : Control
             if (_history.GetParsedText().Length == 0 || _deeds.GetParsedText().Length == 0 || _bag.GetParsedText().Length == 0
                 || _timeline.GetParsedText().Length == 0 || !_family.GetParsedText().Contains("── 父母 ──", StringComparison.Ordinal))
                 throw new InvalidOperationException("分頁是空的");
+            // 介-21：第一次玩的提示出現過、說明頁打得開。
+            if (!_log.GetParsedText().Contains("【提示】", StringComparison.Ordinal))
+                throw new InvalidOperationException("沒有出現提示");
+            ShowHowToPlay();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // 介-18：地圖畫得出來、關得掉。
             await ToggleMap();
             if (!MapOpen || _mapLayer!.FindChildren("*", "TextureRect", true, false).Count == 0)
