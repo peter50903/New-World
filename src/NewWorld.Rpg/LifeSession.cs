@@ -1428,6 +1428,7 @@ public sealed partial class LifeSession
         BirthStatus.Merchant => 30,
         BirthStatus.SlaveTrader => 40,
         BirthStatus.Slave => 0,
+        BirthStatus.Vagrant => 0,
         BirthStatus.Noble => 100,
         BirthStatus.Royal => 300,
         BirthStatus.Artisan => 10,

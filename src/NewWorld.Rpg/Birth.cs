@@ -14,6 +14,8 @@ public enum BirthStatus
     Royal,
     Slave,
     SlaveTrader,
+    /// <summary>生-4：流民（使用者 2026-12-12 加；放最後，存檔與介面清單的順序不變）。</summary>
+    Vagrant,
 }
 
 public static class BirthStatuses
@@ -29,6 +31,7 @@ public static class BirthStatuses
         BirthStatus.Royal => "王族",
         BirthStatus.Slave => "奴隸",
         BirthStatus.SlaveTrader => "奴隸商人",
+        BirthStatus.Vagrant => "流民",
         _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };
 
@@ -59,6 +62,7 @@ public static class BirthStatuses
         BirthStatus.Royal => 4,
         BirthStatus.Slave => 5,
         BirthStatus.SlaveTrader => 2,
+        BirthStatus.Vagrant => 5,
         _ => 0,
     };
 
