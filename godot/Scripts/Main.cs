@@ -39,6 +39,15 @@ public partial class Main : Control
 
     /// <summary>【TEMP】介-12、介-13：字級範圍與每次調整多少；存檔格數。</summary>
     private const int TempFontMin = 14, TempFontMax = 28, TempFontStep = 2, TempSlots = 5;
+
+    /// <summary>【TEMP】介-17：逐字顯示每秒幾個字；介-15：成功率多高算綠、算黃。</summary>
+    private const double TempTypeSpeed = 80, TempOddsGood = 0.7, TempOddsFair = 0.4;
+
+    /// <summary>介-17：逐字顯示開關、這一次從第幾個字開始、已經顯示了多少。</summary>
+    private bool _typewriter;
+    private int _typeFrom = -1;
+    private double _typed;
+    private bool _typing;
     private VBoxContainer _choices = null!;
     private LifeSession? _session;
     private Task? _prepare;
@@ -50,6 +59,7 @@ public partial class Main : Control
     public override void _Ready()
     {
         _fontSize = LoadFontSize();
+        _typewriter = LoadSetting("typewriter", false);
         Theme = new Theme { DefaultFont = Fonts.Regular, DefaultFontSize = _fontSize };
         MigrateLegacySave();
         var margin = new MarginContainer();
@@ -71,11 +81,79 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
+        if (_typing)
+        {
+            _typed += delta * TempTypeSpeed;
+            var total = _log.GetTotalCharacterCount();
+            if (_typeFrom + (int)_typed >= total)
+                FinishTyping();
+            else
+                _log.VisibleCharacters = _typeFrom + (int)_typed;
+        }
         if (_waitLabel is null || _waitingText is null)
             return;
         _waited += delta;
         _waitLabel.Text = $"{_waitingText}（{_waited:0} 秒）";
     }
+
+    /// <summary>介-16：數字鍵選選項；逐字顯示時任何鍵先把文字顯示完。</summary>
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+            return;
+        if (_typing)
+        {
+            FinishTyping();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        var index = key.Keycode switch
+        {
+            >= Key.Key1 and <= Key.Key9 => (int)(key.Keycode - Key.Key1),
+            >= Key.Kp1 and <= Key.Kp9 => (int)(key.Keycode - Key.Kp1),
+            _ => -1,
+        };
+        if (index < 0 || _choices is null || !IsInstanceValid(_choices) || !_choices.IsInsideTree() || !_choices.Visible)
+            return;
+        var buttons = _choices.GetChildren().OfType<Button>().Where(b => !b.IsQueuedForDeletion() && b.Visible && !b.Disabled).ToList();
+        if (index >= buttons.Count)
+            return;
+        GetViewport().SetInputAsHandled();
+        buttons[index].EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    /// <summary>介-17：從第 from 個字開始逐字顯示（關著就直接顯示）。</summary>
+    private void StartTyping(int from)
+    {
+        if (!_typewriter || from >= _log.GetTotalCharacterCount())
+        {
+            FinishTyping();
+            return;
+        }
+        _typeFrom = from;
+        _typed = 0;
+        _typing = true;
+        _log.VisibleCharacters = from;
+        _choices.Visible = false;
+    }
+
+    private void FinishTyping()
+    {
+        _typing = false;
+        _typeFrom = -1;
+        if (_log is not null && IsInstanceValid(_log))
+            _log.VisibleCharacters = -1;
+        if (_choices is not null && IsInstanceValid(_choices))
+            _choices.Visible = true;
+    }
+
+    /// <summary>介-15：成功率的顏色。</summary>
+    private static Color OddsColor(double chance) => chance switch
+    {
+        >= TempOddsGood => new Color(0.66f, 0.9f, 0.63f),
+        >= TempOddsFair => new Color(0.95f, 0.84f, 0.46f),
+        _ => new Color(1f, 0.61f, 0.56f),
+    };
 
     // ── 開局 ──
 
@@ -217,7 +295,31 @@ public partial class Main : Control
             button.Pressed += () => SetFontSize(_fontSize + delta);
             row.AddChild(button);
         }
+        // 介-17：逐字顯示開關。
+        var typing = new CheckButton { Text = "逐字", ButtonPressed = _typewriter, FocusMode = FocusModeEnum.None };
+        typing.Toggled += on =>
+        {
+            _typewriter = on;
+            SaveSetting("typewriter", on);
+            if (!on && _typing)
+                FinishTyping();
+        };
+        row.AddChild(typing);
         return row;
+    }
+
+    private static bool LoadSetting(string key, bool fallback)
+    {
+        var config = new ConfigFile();
+        return config.Load(SettingsPath) == Error.Ok ? (bool)config.GetValue("ui", key, fallback) : fallback;
+    }
+
+    private static void SaveSetting(string key, bool value)
+    {
+        var config = new ConfigFile();
+        config.Load(SettingsPath);
+        config.SetValue("ui", key, value);
+        config.Save(SettingsPath);
     }
 
     private void SetFontSize(int size)
@@ -362,6 +464,11 @@ public partial class Main : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         main.AddChild(_log);
+        _log.GuiInput += e =>
+        {
+            if (_typing && e is InputEventMouseButton { Pressed: true })
+                FinishTyping();
+        };
         _choices = new VBoxContainer();
         _choices.AddThemeConstantOverride("separation", 6);
         main.AddChild(_choices);
@@ -386,11 +493,14 @@ public partial class Main : Control
             if (tab == 3)
                 _ = RefreshHistory();
         };
+        _typing = false;
+        _typeFrom = 0;
         if (resumed)
         {
             _log.AppendText("（讀取存檔，接著上次的人生。）\n\n── 生平 ──\n");
             foreach (var line in session.Character.Biography)
                 _log.AppendText(Rich(line) + "\n");
+            _typeFrom = _log.GetTotalCharacterCount();
         }
         ShowPrompt();
     }
@@ -433,6 +543,8 @@ public partial class Main : Control
             var again = new Button { Text = "再活一次", CustomMinimumSize = new Vector2(0, 44) };
             again.Pressed += ShowStart;
             _choices.AddChild(again);
+            if (_typeFrom >= 0)
+                StartTyping(_typeFrom);
             return;
         }
         for (var i = 0; i < prompt.Choices.Count; i++)
@@ -447,9 +559,17 @@ public partial class Main : Control
                 CustomMinimumSize = new Vector2(0, 40),
                 TooltipText = Tooltip(choice.Text + (choice.Check ?? "")),
             };
+            if (choice.Check is not null && choice.Chance is { } chance)
+            {
+                var color = OddsColor(chance);
+                foreach (var name in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color" })
+                    button.AddThemeColorOverride(name, color);
+            }
             button.Pressed += () => _ = Choose(index);
             _choices.AddChild(button);
         }
+        if (_typeFrom >= 0)
+            StartTyping(_typeFrom);
         // 介-10：輪到選人生重心時自動存檔；時-10：存完再在背景先推進下一段世界（兩件事都不能和選擇同時進行）。
         var save = session.CanSave;
         if (save || session.CanPrepareWorld)
@@ -498,6 +618,7 @@ public partial class Main : Control
             var session = _session;
             var chosen = session.Prompt.Choices[index].Text;
             var result = await Task.Run(() => session.Choose(index));
+            _typeFrom = _log.GetTotalCharacterCount();
             _log.PushColor(new Color(0.6f, 0.8f, 1f));
             _log.AddText($"→ {LifeText.Plain(chosen)}\n");
             _log.Pop();
@@ -694,6 +815,26 @@ public partial class Main : Control
             SetFontSize(_fontSize - TempFontStep);
             if (_history.GetParsedText().Length == 0 || _deeds.GetParsedText().Length == 0 || _bag.GetParsedText().Length == 0)
                 throw new InvalidOperationException("分頁是空的");
+            // 介-16、介-17：逐字顯示時選項先藏起來，按鍵先顯示完；數字鍵選得到選項。
+            if (!_session.Ended)
+            {
+                _typewriter = true;
+                var before = _session.ChoicesMade;
+                StartTyping(0);
+                if (!_typing || _choices.Visible)
+                    throw new InvalidOperationException("逐字顯示沒有開始");
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.Key1, Pressed = true });
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (_typing || !_choices.Visible)
+                    throw new InvalidOperationException("按鍵沒有把文字顯示完");
+                _typewriter = false;
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.Key1, Pressed = true });
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (_session.ChoicesMade == before && clock.Elapsed.TotalSeconds < 120)
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (_session.ChoicesMade == before)
+                    throw new InvalidOperationException("數字鍵沒有選到選項");
+            }
             GD.Print($"NEW_WORLD_SMOKE_OK: Choices={_session!.ChoicesMade} Age={_session.Age} Font={Fonts.Regular.GetFontName()} Deeds={_session.DeedBoard.Count(d => d.Done)}/{_session.DeedBoard.Count}");
         }
         catch (Exception e)
