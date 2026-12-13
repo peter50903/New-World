@@ -24,6 +24,13 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 throw new InvalidDataException($"{where}：條件「{text}」的關係「{badRelation}」不存在，可用：{string.Join("、", Relations.All)}。");
             return new LifeCondition(prefix.TrimEnd(':'), "", text[prefix.Length..]);
         }
+        // 人-11～人-14：宿敵:歸來|背叛|得勢|弱點不明|弱點已知。
+        if (text.StartsWith("宿敵:", StringComparison.Ordinal))
+        {
+            if (!Nemesis.States.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", Nemesis.States)}。");
+            return new LifeCondition("宿敵", "", text[3..]);
+        }
         foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
@@ -144,6 +151,15 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
         }
         if (text.StartsWith("人物死亡:", StringComparison.Ordinal) && text.Length > 5)
             return new LifeEffect("人物死亡", text[5..], 0);
+        // 人-10、人-12、人-13：交手:勝|敗|逃|饒|辱|殺；打探；收服。
+        if (text.StartsWith("交手:", StringComparison.Ordinal))
+        {
+            if (!Nemesis.Bouts.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：「{text}」的結果不存在，可用：{string.Join("、", Nemesis.Bouts)}。");
+            return new LifeEffect("交手", text[3..], 0);
+        }
+        if (text is "打探" or "收服")
+            return new LifeEffect(text, "", 0);
         // 承-9：配偶:名字（成婚的對象）。
         if (text.StartsWith("配偶:", StringComparison.Ordinal) && text.Length > 3)
             return new LifeEffect("配偶", text[3..], 0);
