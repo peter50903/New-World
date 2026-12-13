@@ -355,6 +355,10 @@ public sealed partial class LifeSession
             case "人物死亡":
                 PersonDies(p, effect.Target, result);
                 break;
+            case "成婚":
+                Character.Flags.Add("已婚");
+                Marry(p.Name); // 承-9：和找上門的那個人成婚
+                break;
         }
     }
 

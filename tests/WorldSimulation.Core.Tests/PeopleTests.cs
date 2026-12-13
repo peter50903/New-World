@@ -71,6 +71,11 @@ public sealed class PeopleTests
         Assert.Equal("", lien.Relation);
         Assert.Contains(s.FamilyTree(), l => l.Contains("莉恩", StringComparison.Ordinal));
 
+        var u = Born(5);
+        u.ApplyForTest("結識:戀人:艾拉:女;成婚");
+        Assert.Equal("艾拉", u.Character.Spouse);
+        Assert.Contains(u.Character.People, p => p.Name == "艾拉" && p.Kin == "配偶");
+
         var t = Born(4);
         t.ApplyForTest("標記:已婚");
         Assert.Contains(t.Character.People, p => p.Kin == "配偶" && p.Name == t.Character.Spouse);

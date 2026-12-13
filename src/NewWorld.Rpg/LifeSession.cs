@@ -834,7 +834,7 @@ public sealed partial class LifeSession
                 c.Flags.Add("已婚");
                 Marry(effect.Target);
                 break;
-            case "結識" or "關係" or "好感" or "人物死亡":
+            case "結識" or "關係" or "好感" or "人物死亡" or "成婚":
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
             case "移除標記":
