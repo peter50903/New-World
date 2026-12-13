@@ -46,8 +46,8 @@ public sealed partial class LifeSession
     /// <summary>人-6：這個事件找上門的那個人（事件條件寫了 關係:X，或選項裡剛結識的人）。</summary>
     private Person? _bound;
 
-    /// <summary>【TEMP】人-16：和人的戰鬥結束時，對手成為宿敵的機率（你落敗或脫身、你打贏、你戰死）；活著的宿敵到幾個就不再生出新的。</summary>
-    public const int TempGrudgeLostPercent = 12, TempGrudgeWonPercent = 4, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3;
+    /// <summary>【TEMP】人-16、人-17：和人的戰鬥結束時，對手記住你的機率（你落敗或脫身、你打贏、你戰死）；活著的對手、宿敵到幾個就不再生出新的；打鬥生出的對手的好感。</summary>
+    public const int TempGrudgeLostPercent = 12, TempGrudgeWonPercent = 4, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3, TempGrudgeOpinion = -60;
 
     /// <summary>人-15：正在套用選項的效果（這時死去＝死在找上門的那個人手裡）。</summary>
     private bool _resolving;
@@ -126,18 +126,23 @@ public sealed partial class LifeSession
                 Name = kid.Name, Sex = kid.Sex, Race = p.Birth.Race, Kin = "手足", Opinion = 30,
                 BirthWorldDay = kid.BirthWorldDay, Alive = kid.Alive, Death = kid.Alive ? "" : "夭折",
             });
-        // 人-15：世代的仇——繼承上一代的宿敵（活著的，和死裡逃生還沒回來的）。
+        // 人-15、人-17：世代的仇——繼承上一代那一個宿敵（活著的，和死裡逃生還沒回來的）；殺了上一代的人也記上一筆
+        // （上一代沒有宿敵，殺他的人就成了子女的宿敵；否則是對手）。
         var parentRole = p.Sex == DemoTempSex.Male ? "父親" : "母親";
-        foreach (var foe in p.People.Where(x => x.Relation == "宿敵" && (x.Alive || x.Hidden)))
+        var foes = p.People.Where(x => (x.Alive || x.Hidden) && (x.Relation == "宿敵" || Relations.Hostile(x.Relation) && x.Bouts.LastOrDefault() == "弒"))
+            .OrderBy(x => x.Relation == "宿敵" ? 0 : 1).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();
+        foreach (var foe in foes)
         {
             var slew = foe.Bouts.LastOrDefault() == "弒";
             var heir = new Person
             {
-                Name = foe.Name, Sex = foe.Sex, Race = foe.Race, BirthWorldDay = foe.BirthWorldDay, Relation = "宿敵", Opinion = Relations.BaseOpinion("宿敵"),
+                Name = foe.Name, Sex = foe.Sex, Race = foe.Race, BirthWorldDay = foe.BirthWorldDay,
                 Reason = slew ? (parentRole == "父親" ? "殺父之仇" : "殺母之仇") : $"{parentRole}的宿敵", Rank = foe.Rank,
                 Alive = foe.Alive, Death = foe.Death, Spouse = foe.Spouse, EngineId = foe.EngineId, EngineSettlement = foe.EngineSettlement,
                 Power = foe.Power, Strength = foe.Strength, Weakness = foe.Weakness, Hidden = foe.Hidden, ReturnDay = foe.ReturnDay,
             };
+            heir.Relation = Enmity(heir, "宿敵");
+            heir.Opinion = Relations.BaseOpinion(heir.Relation);
             heir.Scars.AddRange(foe.Scars);
             heir.Bouts.Add((slew ? "弒" : "仇") + (parentRole == "父親" ? "父" : "母"));
             heir.Memories.Add($"{Age} 歲：{(slew ? $"你的{parentRole}死在{Him(foe)}手裡" : $"{Him(foe)}是你{parentRole}的宿敵")}");
@@ -238,7 +243,7 @@ public sealed partial class LifeSession
             "戀人" when p.Opinion <= TempBondBreak => ("", "和你分手了"),
             _ => ("", ""),
         };
-        if (text.Length == 0)
+        if (text.Length == 0 || to == "宿敵" && Enmity(p, to) != "宿敵") // 人-17：位子有人了，對手不會升成宿敵
             return;
         p.Relation = to;
         Arm(p);
@@ -293,14 +298,18 @@ public sealed partial class LifeSession
         var relation = parts[0];
         var name = parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null;
         var reason = _current is { } e ? $"〈{e.Title}〉" : "";
+        void Become(Person p)
+        {
+            p.Relation = Enmity(p, relation); // 人-17
+            p.Opinion = Relations.BaseOpinion(p.Relation);
+            p.Reason = reason;
+            Arm(p);
+            _bound = p;
+        }
         if (name is not null && Character.People.FirstOrDefault(p => p.Name == name && p.Alive) is { } known)
         {
-            known.Relation = relation;
-            known.Opinion = Relations.BaseOpinion(relation);
-            known.Reason = reason;
-            Arm(known);
-            _bound = known;
-            result.Add($"{LifeText.Mark("人物", known.Name)}成了你的{Relations.Label(relation)}。");
+            Become(known);
+            result.Add($"{LifeText.Mark("人物", known.Name)}成了你的{Relations.Label(known.Relation)}。");
             return;
         }
         Person person;
@@ -311,12 +320,8 @@ public sealed partial class LifeSession
                 return;
             if (Character.People.FirstOrDefault(p => p.EngineId == leader.Id) is { } ruler)
             {
-                ruler.Relation = relation;
-                ruler.Opinion = Relations.BaseOpinion(relation);
-                ruler.Reason = reason;
-                Arm(ruler);
-                _bound = ruler;
-                result.Add($"{LifeText.Mark("人物", ruler.Name)}成了你的{Relations.Label(relation)}。");
+                Become(ruler);
+                result.Add($"{LifeText.Mark("人物", ruler.Name)}成了你的{Relations.Label(ruler.Relation)}。");
                 return;
             }
             person = new Person
@@ -339,13 +344,9 @@ public sealed partial class LifeSession
                 BirthWorldDay = WorldDay - age * DemoSettlementHistory.DaysPerYear - PNext(DemoSettlementHistory.DaysPerYear),
             };
         }
-        person.Relation = relation;
-        person.Opinion = Relations.BaseOpinion(relation);
-        person.Reason = reason;
-        Arm(person);
+        Become(person);
         Character.People.Add(person);
-        _bound = person;
-        result.Add($"你結識了{LifeText.Mark("人物", person.Name)}（{Relations.Label(relation)}）。");
+        result.Add($"你結識了{LifeText.Mark("人物", person.Name)}（{Relations.Label(person.Relation)}）。");
     }
 
     /// <summary>人-6：事件找上門時，選出那個人（符合事件上全部的人物條件；有多個就隨機一個）。</summary>
@@ -370,7 +371,7 @@ public sealed partial class LifeSession
     }
 
     /// <summary>人-11～人-14：條件 宿敵:狀態（只看宿敵）。</summary>
-    private static bool InState(Person p, string state) => p.Relation == "宿敵" && state switch
+    private static bool InState(Person p, string state) => Relations.Hostile(p.Relation) && state switch // 人-17：對手也算
     {
         "歸來" => p.Returned,
         "背叛" => p.Betrayed,
@@ -409,7 +410,7 @@ public sealed partial class LifeSession
                 Settle(p, result);
                 break;
             case "關係":
-                var to = effect.Target == "無" ? "" : effect.Target;
+                var to = effect.Target == "無" ? "" : Enmity(p, effect.Target); // 人-17
                 if (to == p.Relation)
                     break;
                 p.Relation = to;
@@ -476,6 +477,17 @@ public sealed partial class LifeSession
     }
 
     private static string Him(Person p) => p.Sex == DemoTempSex.Female ? "她" : "他";
+
+    /// <summary>人-17：一生只有一個宿敵——位子已經有別人坐了（活著、死了、和好、收服都算），就只能是對手。</summary>
+    private string Enmity(Person p, string relation)
+    {
+        if (relation != "宿敵")
+            return relation;
+        if (Character.People.FirstOrDefault(x => x.IsNemesis) is { } one && one != p)
+            return "對手";
+        p.IsNemesis = true;
+        return "宿敵";
+    }
 
     /// <summary>人-9：結仇（或效忠）的那一刻，定下威勢、強項、弱點。</summary>
     private void Arm(Person p)
@@ -554,7 +566,7 @@ public sealed partial class LifeSession
         var fresh = Nemesis.Scars.Where(x => !p.Scars.Contains(x)).ToList();
         if (fresh.Count > 0)
             p.Scars.Add(fresh[PNext(fresh.Count)]);
-        p.Relation = "宿敵";
+        p.Relation = Enmity(p, "宿敵"); // 人-17：位子有人了就是對手
         Arm(p);
         p.Power = Math.Min(Nemesis.MaxPower, p.Power + 1);
         p.Opinion = -100;
@@ -575,7 +587,7 @@ public sealed partial class LifeSession
         if (chance == 0 || PNext(1000) >= chance)
             return;
         var was = Relations.Label(p.Relation);
-        p.Relation = "宿敵";
+        p.Relation = Enmity(p, "宿敵"); // 人-17
         p.Opinion = Relations.BaseOpinion("宿敵");
         p.Reason = "背叛了你";
         p.Betrayed = true;
@@ -661,7 +673,7 @@ public sealed partial class LifeSession
             "戰死" => (TempGrudgeSlainPercent, "弒"),
             _ => (0, ""),
         };
-        if (chance == 0 || LivingPeople.Count(p => p.Relation == "宿敵") >= TempGrudgeMaxNemeses || PNext(100) >= chance)
+        if (chance == 0 || LivingPeople.Count(p => Relations.Hostile(p.Relation)) >= TempGrudgeMaxNemeses || PNext(100) >= chance)
             return;
         var sex = RandomSex();
         var age = Math.Max(Race.Years(16), Age + Race.Years(PNext(21) - 10));
@@ -672,8 +684,11 @@ public sealed partial class LifeSession
         {
             Name = foeName, Sex = sex, Race = Character.Birth.Race,
             BirthWorldDay = WorldDay - age * DemoSettlementHistory.DaysPerYear - PNext(DemoSettlementHistory.DaysPerYear),
-            Relation = "宿敵", Opinion = Relations.BaseOpinion("宿敵"), Reason = $"〈{e.Title}〉那個{foe.Name}",
+            Reason = $"〈{e.Title}〉那個{foe.Name}",
         };
+        // 人-17：打鬥生出的仇人先是對手（恨得比一般對手深）；只有殺了你的人直接是宿敵（給子女繼承）。
+        person.Relation = bout == "弒" ? Enmity(person, "宿敵") : "對手";
+        person.Opinion = person.Relation == "宿敵" ? Relations.BaseOpinion("宿敵") : TempGrudgeOpinion;
         Arm(person);
         person.Bouts.Add(bout);
         if (bout != "勝")
