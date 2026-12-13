@@ -36,16 +36,17 @@ public sealed partial class LifeSession
         }
         lines.Add("── 父母 ──");
         foreach (var (role, parent) in new[] { ("父親", c.Birth.Father), ("母親", c.Birth.Mother) })
-        {
-            var note = parent.Description.Length == 0 ? "" : $"（{parent.Description}）";
-            lines.Add($"{role}　{(parent.Name.StartsWith('（') ? parent.Name : Person(parent.Name))}{note}");
-        }
+            lines.Add(KinLine(role, parent.Name, parent.Description.Length == 0 ? "" : $"（{parent.Description}）"));
         lines.Add("");
         lines.Add("── 你 ──");
         lines.Add($"{Person(c.Name)}（{c.Birth.Race}・{c.Rank}，{Age} 歲{(c.Alive ? "" : $"，{c.CauseOfDeath}")}）");
         lines.Add("");
         lines.Add("── 配偶 ──");
-        lines.Add(c.Spouse is { } spouse ? Person(spouse) : c.Flags.Contains("已婚") ? "已婚" : "（未婚）");
+        var spouses = c.People.Where(p => p.Kin == "配偶").ToList();
+        if (spouses.Count > 0)
+            lines.AddRange(spouses.Select(p => KinLine(p.Alive ? "" : "（前）", p.Name, "").TrimStart('　')));
+        else
+            lines.Add(c.Spouse is { } spouse ? Person(spouse) : c.Flags.Contains("已婚") ? "已婚" : "（未婚）");
         lines.Add("");
         lines.Add("── 子女 ──");
         if (c.Children.Count == 0)
@@ -58,6 +59,7 @@ public sealed partial class LifeSession
                 notes.Add("繼承人");
             lines.Add($"{Person(kid.Name)}（{string.Join("，", notes)}）");
         }
+        lines.AddRange(PeopleLines()); // 人-7
         return lines;
     }
 

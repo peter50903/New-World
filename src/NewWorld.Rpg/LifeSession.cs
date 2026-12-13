@@ -169,7 +169,9 @@ public sealed partial class LifeSession
     {
         ArgumentNullException.ThrowIfNull(life);
         ArgumentNullException.ThrowIfNull(options);
-        return new LifeSession(life, options, catalog ?? LifeCatalog.Default);
+        var s = new LifeSession(life, options, catalog ?? LifeCatalog.Default);
+        s.SetUpFamily(); // 人-1
+        return s;
     }
 
     /// <summary>做出選擇；回傳這個選擇的結果文字，<see cref="Prompt"/> 換成下一個畫面。</summary>
@@ -230,6 +232,7 @@ public sealed partial class LifeSession
             {
                 var (age, stage) = _childhood.Dequeue();
                 AdvanceTo(age);
+                LivePeople(_news); // 人-5：童年也聽得到家裡的事
                 QueueEvents(stage, 1);
                 continue;
             }
@@ -526,6 +529,7 @@ public sealed partial class LifeSession
                 return;
             }
         }
+        LivePeople(result); // 人-5
         QueueEvents("成年", EventsPerPeriod);
     }
 
@@ -623,6 +627,7 @@ public sealed partial class LifeSession
         _lastSeenDay[e.Id] = _days;
         _lastSeenDay[PoolOf(e.Id)] = _days; // 怪-12
         _current = e;
+        Bind(e); // 人-6
         _currentNews = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
         var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         OnPresent?.Invoke(e, available);
@@ -637,7 +642,9 @@ public sealed partial class LifeSession
         }
         _currentOptions = pairs.Select(p => p.Option).ToArray();
         _currentUses = pairs.Select(p => p.Use).ToArray();
-        Prompt = new LifePrompt(e.Title, new[] { $"（{Age} 歲）", Format(e.Text) },
+        var lines = _news.Concat(new[] { $"（{Age} 歲）", Format(e.Text) }).ToArray();
+        _news.Clear();
+        Prompt = new LifePrompt(e.Title, lines,
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
@@ -694,6 +701,7 @@ public sealed partial class LifeSession
         Character.Biography.Add($"{Age} 歲：{e.Title}——{LifeText.Plain(Format(option.Text))}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
+        RememberChoice(e, option); // 人-4
         // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
         Character.Recompute(Age, AdultYears, _catalog);
     }
@@ -825,6 +833,9 @@ public sealed partial class LifeSession
             case "配偶":
                 c.Flags.Add("已婚");
                 Marry(effect.Target);
+                break;
+            case "結識" or "關係" or "好感" or "人物死亡":
+                ApplyPerson(effect, result); // 人-2～人-6
                 break;
             case "移除標記":
                 c.Flags.Remove(effect.Target);
@@ -1007,6 +1018,8 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
+        if (condition.Key is "關係" or "無關係")
+            return HoldsPerson(condition); // 人-6
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
         {
@@ -1182,7 +1195,7 @@ public sealed partial class LifeSession
     private string Format(string text)
     {
         var c = Character;
-        text = text.Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
+        text = FormatPerson(text).Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
             .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{所在地}", LifeText.Mark("地點", HereName))
             .Replace("{君主}", RulerName())
