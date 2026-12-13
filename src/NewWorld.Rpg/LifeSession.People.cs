@@ -20,8 +20,8 @@ public sealed partial class LifeSession
     /// <summary>人-3：好感到多少，朋友變摯友、對手變宿敵；到多少，朋友疏遠、對手和解、戀人分手。</summary>
     public const int TempBondUp = 80, TempBondBreak = 0;
 
-    /// <summary>【TEMP】人-3、人-17：對手的好感掉到多少才會升成宿敵（比朋友變摯友難）。</summary>
-    public const int TempNemesisBond = 90;
+    /// <summary>【TEMP】人-3、人-17：對手的好感掉到多少才會升成宿敵。</summary>
+    public const int TempNemesisBond = 80;
 
     /// <summary>【TEMP】人-10、人-11：打敗他留下傷疤的機率；死裡逃生的機率；過幾段回來（最少、最多）；饒他、羞辱他的好感變化。</summary>
     public const int TempScarOnWinPercent = 25, TempCheatDeathPercent = 40, TempReturnMinPeriods = 2, TempReturnMaxPeriods = 6,
