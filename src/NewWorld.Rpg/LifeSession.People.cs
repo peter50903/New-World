@@ -354,9 +354,10 @@ public sealed partial class LifeSession
         _bound = null;
         var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
         var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
-        if (relations.Count == 0 && states.Count == 0)
+        var names = e.Conditions.Where(c => c.Key == "人物").Select(c => c.Value).ToList();
+        if (relations.Count == 0 && states.Count == 0 && names.Count == 0)
             return;
-        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)))
+        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name))
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
         if (candidates.Count == 0)
             return;
@@ -384,6 +385,8 @@ public sealed partial class LifeSession
     {
         if (condition.Key == "宿敵")
             return LivingPeople.Any(p => InState(p, condition.Value));
+        if (condition.Key == "人物")
+            return LivingPeople.Any(p => p.Name == condition.Value); // 人-8
         var set = condition.Value.Split('|');
         var any = LivingPeople.Any(p => set.Contains(p.Relation));
         return condition.Key == "關係" ? any : !any;

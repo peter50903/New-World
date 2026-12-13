@@ -1020,7 +1020,7 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
-        if (condition.Key is "關係" or "無關係" or "宿敵")
+        if (condition.Key is "關係" or "無關係" or "宿敵" or "人物")
             return HoldsPerson(condition); // 人-6、人-11～人-14
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
