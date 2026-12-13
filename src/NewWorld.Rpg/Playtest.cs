@@ -139,7 +139,16 @@ public static class Playtest
                             if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
                                 break;
                         }
-                        session.Choose(Pick(session, policy, random));
+                        var pick = Pick(session, policy, random);
+                        // 參-16：這個選擇帶來的偉業與道具記在哪個事件、哪個選項上。
+                        var source = session.PresentedEvent is { } shown
+                            ? $"{shown.Id}〈{shown.Title}〉「{LifeText.Plain(session.Prompt.Choices[pick].Text)}」"
+                            : $"（{session.Prompt.Title}）";
+                        var deedsBefore = session.Character.Deeds.Count;
+                        var itemsBefore = session.Character.Items.ToHashSet(StringComparer.Ordinal);
+                        session.Choose(pick);
+                        report.Gained(source, session.Character.Deeds.Skip(deedsBefore),
+                            session.Character.Items.Where(i => !itemsBefore.Contains(i)).Distinct(StringComparer.Ordinal));
                     }
                     next = session.Ended && generation < options.Generations ? session.LawHeir ?? session.LivingChildren.FirstOrDefault() : null;
                     report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices,
@@ -253,6 +262,23 @@ public sealed class PlaytestReport
             _eventLives[e.Id] = _eventLives.GetValueOrDefault(e.Id) + 1;
         foreach (var o in options)
             _optionShown[(e.Id, o.No)] = _optionShown.GetValueOrDefault((e.Id, o.No)) + 1;
+    }
+
+    /// <summary>參-16：偉業與道具是從哪裡得到的（來源→次數）。</summary>
+    private readonly Dictionary<string, Dictionary<string, int>> _deedSources = new(StringComparer.Ordinal), _itemSources = new(StringComparer.Ordinal);
+
+    internal void Gained(string source, IEnumerable<string> deeds, IEnumerable<string> items)
+    {
+        static void Note(Dictionary<string, Dictionary<string, int>> d, string what, string from)
+        {
+            if (!d.TryGetValue(what, out var sources))
+                d[what] = sources = new Dictionary<string, int>(StringComparer.Ordinal);
+            sources[from] = sources.GetValueOrDefault(from) + 1;
+        }
+        foreach (var deed in deeds)
+            Note(_deedSources, deed, source);
+        foreach (var item in items)
+            Note(_itemSources, item, source);
     }
 
     internal void Resolved(LifeEvent e, LifeEventOption o, bool success)
@@ -535,6 +561,20 @@ public sealed class PlaytestReport
             var o = e.Options.First(x => x.No == no);
             L($"- {id}#{no}〈{e.Title}〉{o.Check} 難度 {o.Dc}：{ok}/{checks}（{100.0 * ok / checks:0}%）");
         }
+        L();
+        L("## 偉業與道具的來源（參-16，每項前 5 個；次數／佔這一項的比例）");
+        void Sources(string what, Dictionary<string, int> sources)
+        {
+            var total = sources.Values.Sum();
+            L($"- {what}（{total} 次）：" + string.Join("；", sources.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(5)
+                .Select(x => $"{x.Key} {x.Value}（{100.0 * x.Value / total:0}%）")));
+        }
+        foreach (var name in LifeSession.DeedNames.Where(_deedSources.ContainsKey))
+            Sources($"偉業「{name}」", _deedSources[name]);
+        bool Legendary(string item) => _catalog.Glossary.TryGetValue(("道具", item), out var g) && g.Rarity is "傳說" or "神器";
+        foreach (var (item, sources) in _itemSources.Where(x => Legendary(x.Key) || x.Value.Values.Sum() >= Lives / 5)
+                     .OrderByDescending(x => x.Value.Values.Sum()).ThenBy(x => x.Key, StringComparer.Ordinal))
+            Sources($"道具「{item}」", sources);
         L();
         L("## 記號（拿到的人生比例）");
         L(string.Join("、", _flags.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
