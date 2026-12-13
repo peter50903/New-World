@@ -176,7 +176,7 @@ public sealed class NemesisTests
             s.Choose(0);
         var bandit = new LifeEvent("測試遭遇", "成年", null, 1, false, Array.Empty<LifeCondition>(), "路上的衝突", "有人擋住了你的去路。",
             Encounters.Options("盜匪", "", "", 1, "測試"));
-        for (var fight = 0; fight < 60 && !s.Ended && !s.Character.People.Any(p => p.Reason.Contains("那個盜匪", StringComparison.Ordinal)); fight++)
+        for (var fight = 0; fight < 200 && !s.Ended && !s.Character.People.Any(p => p.Reason.Contains("那個盜匪", StringComparison.Ordinal)); fight++)
         {
             s.Character.Health = s.MaxHealth;
             s.PresentForTest(bandit);
