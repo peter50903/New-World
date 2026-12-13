@@ -55,7 +55,7 @@ public sealed partial class LifeSession
         new("富可敵國", true, "富可敵國", s => s.Character.Counters.GetValueOrDefault("最多金幣") >= TempRichGold),
         new("白手起家", false, "", s => s.Character.Birth.Status is BirthStatus.Slave or BirthStatus.Vagrant or BirthStatus.Peasant
             && (SocialRank.Peerage.Contains(s.Character.Rank) || s.Character.Rank is "騎士" or "王族" || s.Character.Counters.GetValueOrDefault("最多金幣") >= TempSelfMadeGold)),
-        new("位極人臣", false, "", s => s.Character.Rank is "公爵" or "侯爵"),
+        new("位極人臣", false, "", s => s.Character.Rank is "公爵" or "侯爵" && SocialRank.AtBirth(s.Character.Birth) is not ("公爵" or "侯爵")), // 2026-12-13：生來就是的不算
         new("征服者", true, "率軍攻下了敵國的城池", s => s.Character.Counters.GetValueOrDefault("戰勝") > 0),
         new("殺人如麻", false, "", s => s.Character.Counters.GetValueOrDefault("殺人") >= TempManyKills),
         new("魔物剋星", false, "", s => s.Character.Counters.GetValueOrDefault("斬殺魔物") >= TempMonsterBane),
