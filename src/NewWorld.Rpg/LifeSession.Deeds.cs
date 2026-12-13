@@ -14,7 +14,7 @@ public sealed partial class LifeSession
     /// 之前（一律 40‰）：精通中位 6／前 5% 10；熟練中位 10／前 5% 14；遷居前 5% 12；交手前 5% 29；
     /// 斬殺魔物最多 6；馴服最多 1；最多金幣前 1% 3451、前 5% 2172；殘疾前 1% 2；施法前 20% 10、前 5% 14。
     public const int TempManyChildren = 6, TempCentenarian = 90, TempRichGold = 4000, TempSelfMadeGold = 2000, TempManyKills = 20,
-        TempMonsterBane = 4, TempManyFights = 30, TempDungeonMaster = 5, TempWanderer = 9, TempGrandMaster = 11, TempPolymath = 14,
+        TempMonsterBane = 4, TempManyFights = 30, TempDungeonMaster = 3, TempWanderer = 9, TempGrandMaster = 11, TempPolymath = 14,
         TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 12;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
