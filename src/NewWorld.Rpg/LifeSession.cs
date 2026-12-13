@@ -130,6 +130,9 @@ public sealed partial class LifeSession
 
     /// <summary>族-4：相當於人類幾歲（事件的年齡條件、老化、老死看這個）。</summary>
     public int HumanAge => Race.HumanAge(Age);
+
+    /// <summary>【TEMP】時-12：50 歲後每半年的老死機率＝（年齡－50）²÷這個數。原本 4000：活到 80 只有 0.7%；8000：中位約 70、活到 80 約 9%、90 約 0.3%。</summary>
+    public const double TempOldAgeDivisor = 8000;
     public Character Character { get; }
     public LifePrompt Prompt { get; private set; }
     public bool Ended => !Character.Alive;
@@ -515,7 +518,7 @@ public sealed partial class LifeSession
         // 時-13、族-4：老死看相當的人類年齡。
         if (HumanAge >= 50 && Character.Alive && !Immortal)
         {
-            var p = (HumanAge - 50) * (HumanAge - 50) / 4000.0;
+            var p = (HumanAge - 50) * (HumanAge - 50) / TempOldAgeDivisor;
             if (Roll(p))
             {
                 Die("年老");
