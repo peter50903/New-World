@@ -341,16 +341,17 @@ public sealed partial class LifeSession
             _worldFlags.Add("附近有龍巢");
     }
 
-    /// <summary>怪-18、怪-20：所在地 12 格內最近的龍巢（沒有＝null）。</summary>
+    /// <summary>怪-18、怪-20：所在地附近（<see cref="TempNearbyCells"/> 格內）最近的龍巢（沒有＝null）。
+    /// 2026-12-13 平衡：原本 12 格，會動的世界裡成年後 84% 的時間都「附近有龍巢」。</summary>
     /// 龍巢照玩家所在的那一週算（世界先算好下一段時，不能看到未來的龍巢——時-10）。
-    private DemoDragonLair? NearestLair()
+    private DemoDragonLair? NearestLair(int range = TempNearbyCells)
     {
         if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is not { } site)
             return null;
         var week = WorldDay / 7;
         var lairs = new List<DemoDragonLair>();
         DemoDragons.Collect(World.SettlementEvents().Where(e => e.Week <= week && DemoDragons.IsDragonEvent(e.Kind)), World.Map, lairs);
-        return DemoDragons.NearestLair(lairs, new DemoCellRef(site.Column, site.Row));
+        return DemoDragons.NearestLair(lairs, new DemoCellRef(site.Column, site.Row), range);
     }
 
     /// <summary>【TEMP】時-15：「附近」＝與家鄉的格距（取橫縱較大者）在幾格內。</summary>
@@ -388,7 +389,7 @@ public sealed partial class LifeSession
         (DemoSettlementEventKind.KnowledgeLearned, "家鄉", "新知識"),
         (DemoSettlementEventKind.BuildingCompleted, "家鄉", "新建築"),
         (DemoSettlementEventKind.DragonRaid, "附近", "龍患"), // 怪-20
-        (DemoSettlementEventKind.DragonOccupied, "天下", "龍患"),
+        (DemoSettlementEventKind.DragonOccupied, "附近", "龍患"), // 2026-12-13：龍患的事件寫的是龍就在附近
         (DemoSettlementEventKind.DragonSlain, "天下", "屠龍"),
     };
 
@@ -916,7 +917,7 @@ public sealed partial class LifeSession
                 break;
             case "屠龍":
                 // 怪-18：寫回歷史引擎——附近的龍巢下一週記「屠龍」（凍結世界裡沒有龍巢＝只留在人生裡）。
-                if (!FrozenWorld && NearestLair() is { } lair)
+                if (!FrozenWorld && NearestLair(DemoDragons.TempPlayerSlayRange) is { } lair) // 來燒掠的龍可能住得比「附近」遠
                 {
                     World.IssueDecree(DemoDecreeKind.SlayDragon, (int)lair.CellId, $"在龍巢裡結束了牠的時代", c.Name, c.Sex);
                     result.Add($"{lair.Name}倒下了。這件事會被寫進史書。");
