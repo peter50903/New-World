@@ -585,8 +585,9 @@ public sealed partial class LifeSession
     /// <summary>時-20：人生的機緣——這個事件這輩子有沒有機會遇到（照名字與出生日算，存檔讀檔不變）。故事鏈的後續、具名人物、宿敵的後續、路線事件不受影響。</summary>
     internal bool Fated(LifeEvent e)
     {
-        if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界") || e.Conditions.Any(c => c.Key is "標記" or "人物" or "宿敵"))
-            return true; // 世界事件權重高是為了優先，不是路線
+        if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
+            || e.Conditions.Any(c => c.Key is "標記" or "人物" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+            return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續
         var hash = 2166136261u; // FNV-1a（不用 string.GetHashCode：每次執行都不一樣）
         foreach (var ch in $"{Character.Name}|{Character.Birth.BirthYear}-{Character.Birth.BirthMonth}-{Character.Birth.BirthDayOfMonth}|{Character.Birth.SettlementId}|{e.Id}")
             hash = (hash ^ (uint)ch) * 16777619u;

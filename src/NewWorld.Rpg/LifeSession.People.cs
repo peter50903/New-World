@@ -20,6 +20,9 @@ public sealed partial class LifeSession
     /// <summary>人-3：好感到多少，朋友變摯友、對手變宿敵；到多少，朋友疏遠、對手和解、戀人分手。</summary>
     public const int TempBondUp = 80, TempBondBreak = 0;
 
+    /// <summary>【TEMP】人-3、人-17：對手的好感掉到多少才會升成宿敵（比朋友變摯友難）。</summary>
+    public const int TempNemesisBond = 90;
+
     /// <summary>【TEMP】人-10、人-11：打敗他留下傷疤的機率；死裡逃生的機率；過幾段回來（最少、最多）；饒他、羞辱他的好感變化。</summary>
     public const int TempScarOnWinPercent = 25, TempCheatDeathPercent = 40, TempReturnMinPeriods = 2, TempReturnMaxPeriods = 6,
         TempSpareOpinion = 30, TempShameOpinion = 20;
@@ -47,7 +50,7 @@ public sealed partial class LifeSession
     private Person? _bound;
 
     /// <summary>【TEMP】人-16、人-17：和人的戰鬥結束時，對手記住你的機率（你落敗或脫身、你打贏、你戰死）；活著的對手、宿敵到幾個就不再生出新的；打鬥生出的對手的好感。</summary>
-    public const int TempGrudgeLostPercent = 12, TempGrudgeWonPercent = 4, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3, TempGrudgeOpinion = -60;
+    public const int TempGrudgeLostPercent = 6, TempGrudgeWonPercent = 2, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3, TempGrudgeOpinion = -60;
 
     /// <summary>人-15：正在套用選項的效果（這時死去＝死在找上門的那個人手裡）。</summary>
     private bool _resolving;
@@ -237,7 +240,7 @@ public sealed partial class LifeSession
         var (to, text) = p.Relation switch
         {
             "朋友" when p.Opinion >= TempBondUp => ("摯友", "成了你最好的朋友"),
-            "對手" when p.Opinion <= -TempBondUp => ("宿敵", "成了你的宿敵"),
+            "對手" when p.Opinion <= -TempNemesisBond => ("宿敵", "成了你的宿敵"),
             "朋友" or "摯友" when p.Opinion <= TempBondBreak => ("", "和你疏遠了"),
             "對手" or "宿敵" when p.Opinion > TempBondBreak => ("", "和你化解了恩怨"),
             "戀人" when p.Opinion <= TempBondBreak => ("", "和你分手了"),
