@@ -46,6 +46,9 @@ public sealed partial class LifeSession
     /// <summary>人-6：這個事件找上門的那個人（事件條件寫了 關係:X，或選項裡剛結識的人）。</summary>
     private Person? _bound;
 
+    /// <summary>【TEMP】人-16：和人的戰鬥結束時，對手成為宿敵的機率（你落敗或脫身、你打贏、你戰死）；活著的宿敵到幾個就不再生出新的。</summary>
+    public const int TempGrudgeLostPercent = 25, TempGrudgeWonPercent = 10, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3;
+
     /// <summary>人-15：正在套用選項的效果（這時死去＝死在找上門的那個人手裡）。</summary>
     private bool _resolving;
 
@@ -639,6 +642,63 @@ public sealed partial class LifeSession
         p.Power = Math.Min(Nemesis.MaxPower, p.Power + 1);
         Remember(p, $"{Age} 歲：殺了你");
         Character.Biography.Add($"{Age} 歲：死在{p.Name}手裡。");
+    }
+
+    /// <summary>人-16：和人的戰鬥結束時，對手可能成為具名的宿敵。</summary>
+    private void Grudge(LifeEvent e, Being foe, string outcome, List<string> result)
+    {
+        if (foe.Kind.Length > 0 || !foe.Speaks || foe.Name is "君主" or "王族")
+            return;
+        var (chance, bout) = outcome switch
+        {
+            "落敗" => (TempGrudgeLostPercent, "敗"),
+            "脫身" => (TempGrudgeLostPercent, "逃"),
+            "打贏" => (TempGrudgeWonPercent, "勝"),
+            "戰死" => (TempGrudgeSlainPercent, "弒"),
+            _ => (0, ""),
+        };
+        if (chance == 0 || LivingPeople.Count(p => p.Relation == "宿敵") >= TempGrudgeMaxNemeses || PNext(100) >= chance)
+            return;
+        var sex = RandomSex();
+        var age = Math.Max(Race.Years(16), Age + Race.Years(PNext(21) - 10));
+        var foeName = RandomName(sex);
+        for (var attempt = 0; attempt < 8 && Character.People.Any(p => p.Name == foeName); attempt++)
+            foeName = RandomName(sex);
+        var person = new Person
+        {
+            Name = foeName, Sex = sex, Race = Character.Birth.Race,
+            BirthWorldDay = WorldDay - age * DemoSettlementHistory.DaysPerYear - PNext(DemoSettlementHistory.DaysPerYear),
+            Relation = "宿敵", Opinion = Relations.BaseOpinion("宿敵"), Reason = $"〈{e.Title}〉那個{foe.Name}",
+        };
+        Arm(person);
+        person.Bouts.Add(bout);
+        if (bout != "勝")
+            person.Power = Math.Min(Nemesis.MaxPower, person.Power + 1); // 他贏了就變強
+        Character.People.Add(person);
+        var name = LifeText.Mark("人物", person.Name);
+        var he = Him(person);
+        switch (bout)
+        {
+            case "敗":
+                Remember(person, $"{Age} 歲：打敗了你");
+                result.Add($"那個{foe.Name}叫{name}。{he}記住了你的臉——下次見面，{he}不會手下留情。");
+                break;
+            case "逃":
+                Remember(person, $"{Age} 歲：看著你逃走");
+                result.Add($"那個{foe.Name}叫{name}。你逃走的時候，聽見{he}在後面大喊你的名字。");
+                break;
+            case "勝":
+                var scar = Nemesis.Scars[PNext(Nemesis.Scars.Count)];
+                person.Scars.Add(scar);
+                Remember(person, $"{Age} 歲：被你打敗，{scar}");
+                result.Add($"那個{foe.Name}——{name}——活了下來。{he}{scar}，逃走前回頭看了你一眼。你知道，{he}還會再來。");
+                break;
+            default:
+                Remember(person, $"{Age} 歲：殺了你");
+                result.Add($"殺了你的那個{foe.Name}，名叫{name}。");
+                break;
+        }
+        Character.Biography.Add($"{Age} 歲：和{foe.Name}{person.Name}結下了仇。");
     }
 
     /// <summary>人-7：人物分頁——兄弟姊妹與結識的人（活著的在前）。</summary>

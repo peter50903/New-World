@@ -168,6 +168,31 @@ public sealed class NemesisTests
     }
 
     [Fact]
+    public void FightsWithPeopleCanMakeANemesis()
+    {
+        // 人-16：和盜匪打了很多場（撤退、落敗、打贏），總有一個記住了你。
+        var s = Born();
+        for (var i = 0; i < 400 && !s.CanSave && !s.Ended; i++)
+            s.Choose(0);
+        var bandit = new LifeEvent("測試遭遇", "成年", null, 1, false, Array.Empty<LifeCondition>(), "路上的衝突", "有人擋住了你的去路。",
+            Encounters.Options("盜匪", "", "", 1, "測試"));
+        for (var fight = 0; fight < 60 && !s.Ended && !s.Character.People.Any(p => p.Reason.Contains("那個盜匪", StringComparison.Ordinal)); fight++)
+        {
+            s.Character.Health = s.MaxHealth;
+            s.PresentForTest(bandit);
+            s.Choose(s.Prompt.Choices.Select((c, n) => (c, n)).First(x => x.c.Text.StartsWith("和盜匪打一場", StringComparison.Ordinal)).n);
+            for (var round = 0; round < 20 && s.InFight; round++)
+                s.Choose(s.Prompt.Choices.Select((c, n) => (c, n)).First(x => x.c.Text is "撤退" or "猛攻" or "爬起來再拚一次" or "拚死一搏").n);
+        }
+        var foe = Assert.Single(s.Character.People.Where(p => p.Reason.Contains("那個盜匪", StringComparison.Ordinal)).Take(1));
+        Assert.Equal("宿敵", foe.Relation);
+        Assert.Contains(foe.Bouts.Single(), new[] { "敗", "逃", "勝", "弒" });
+        Assert.NotEmpty(foe.Strength);
+        Assert.Contains(s.Character.Biography, l => l.Contains("結下了仇", StringComparison.Ordinal));
+        Assert.True(s.Character.People.Count(p => p.Alive && p.Relation == "宿敵") <= LifeSession.TempGrudgeMaxNemeses);
+    }
+
+    [Fact]
     public void NemesisFieldsSurviveASave()
     {
         var s = Born();

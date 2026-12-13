@@ -152,7 +152,7 @@ public sealed partial class LifeSession
         Hurt(amount, "戰死", result, maim: TempMaimInFightPercent);
         if (!Character.Alive)
         {
-            EndFight(f, "戰死", null);
+            EndFight(f, "戰死", null, result);
             return false;
         }
         return true;
@@ -241,13 +241,13 @@ public sealed partial class LifeSession
             return;
         foreach (var effect in f.Option.Failure.Where(x => x.Key != "健康"))
             Apply(effect, result);
-        EndFight(f, "落敗", false);
+        EndFight(f, "落敗", false, result);
     }
 
     private void Fall(FightState f, string text, List<string> result)
     {
         result.Add(text);
-        EndFight(f, "戰死", false);
+        EndFight(f, "戰死", false, result);
         Character.Health = 0;
         Die("戰死");
     }
@@ -255,7 +255,7 @@ public sealed partial class LifeSession
     private void Escape(FightState f, List<string> result)
     {
         result.Add("你脫身了，全身而退。");
-        EndFight(f, "脫身", false);
+        EndFight(f, "脫身", false, result);
     }
 
     /// <summary>戰-9：打贏——照成功效果，再依開打時的勝算加碼。</summary>
@@ -279,13 +279,15 @@ public sealed partial class LifeSession
                 Apply(new LifeEffect("善名", "", tier), result);
             Character.Counters["苦戰得勝"] = Character.Counters.GetValueOrDefault("苦戰得勝") + 1;
         }
-        EndFight(f, "打贏", true);
+        EndFight(f, "打贏", true, result);
     }
 
     /// <summary>戰鬥結束：寫進傳記、通知試玩器、重算屬性。</summary>
-    private void EndFight(FightState f, string outcome, bool? won)
+    private void EndFight(FightState f, string outcome, bool? won, List<string>? result = null)
     {
         _fight = null;
+        if (result is not null)
+            Grudge(f.Event, f.Foe, outcome, result); // 人-16
         // 業-5：交手、打贏；打贏殺害或怪物＝殺了人、斬殺魔物；業-4：屠戮古龍。
         Tally("交手");
         if (won == true)
