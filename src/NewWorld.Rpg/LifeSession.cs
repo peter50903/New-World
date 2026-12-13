@@ -648,8 +648,8 @@ public sealed partial class LifeSession
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
-                    $"{CheckTerm(c)} 難度 {p.Option.Dc}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
-                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), p.Option.Dc))).ToArray());
+                    $"{CheckTerm(c)} 難度 {Versus(p.Option).Dc}{Versus(p.Option).Note}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc))).ToArray());
     }
 
     /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
@@ -686,7 +686,7 @@ public sealed partial class LifeSession
         else if (option.Check is { } rolled)
         {
             // 行-4：違背本性，成功率降低。
-            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) - Bias(option) + (use is null ? 0 : UseBonus(use, rolled)), option.Dc);
+            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) - Bias(option) + (use is null ? 0 : UseBonus(use, rolled)), Versus(option).Dc); // 人-12
             if (rolled is "奧秘" or "宗教")
                 Tally("施法"); // 業-5
             var roll = Next(100) + 1;
@@ -699,8 +699,10 @@ public sealed partial class LifeSession
             result.Add(Format(text));
         // 傳記先記下這件事，再套用效果（效果可能讓角色死亡，死因要記在後面）。
         Character.Biography.Add($"{Age} 歲：{e.Title}——{LifeText.Plain(Format(option.Text))}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
+        _resolving = true; // 人-15
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
+        _resolving = false;
         RememberChoice(e, option); // 人-4
         // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
         Character.Recompute(Age, AdultYears, _catalog);
@@ -834,7 +836,7 @@ public sealed partial class LifeSession
                 c.Flags.Add("已婚");
                 Marry(effect.Target);
                 break;
-            case "結識" or "關係" or "好感" or "人物死亡" or "成婚":
+            case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服":
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
             case "移除標記":
@@ -1018,8 +1020,8 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
-        if (condition.Key is "關係" or "無關係")
-            return HoldsPerson(condition); // 人-6
+        if (condition.Key is "關係" or "無關係" or "宿敵")
+            return HoldsPerson(condition); // 人-6、人-11～人-14
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
         {
@@ -1289,6 +1291,7 @@ public sealed partial class LifeSession
     {
         if (!Character.Alive)
             return;
+        SlainBy(); // 人-15
         Character.Alive = false;
         Character.CauseOfDeath = cause;
         Character.Biography.Add($"{Age} 歲：因{cause}去世。");

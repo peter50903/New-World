@@ -39,11 +39,40 @@ public sealed class Person
     /// <summary>人-4：和你之間的共同記憶（最新的在前）。</summary>
     public List<string> Memories { get; } = new();
 
+    /// <summary>人-9：威勢（0＝無名小卒～4＝名震天下）。</summary>
+    public int Power { get; set; }
+
+    /// <summary>人-12：強項、弱點（空＝還沒結仇過）；弱點打探到了沒有。</summary>
+    public string Strength { get; set; } = "";
+
+    public string Weakness { get; set; } = "";
+    public bool WeaknessKnown { get; set; }
+
+    /// <summary>人-11：傷疤（先留下的在前）。</summary>
+    public List<string> Scars { get; } = new();
+
+    /// <summary>人-10：交手紀錄（勝、敗、逃、饒、辱、殺、弒＝他殺了你；繼承來的：弒父、弒母、仇父、仇母）。</summary>
+    public List<string> Bouts { get; } = new();
+
+    /// <summary>人-11：死裡逃生——你以為他死了（Alive＝false），到 ReturnDay 那天回來。</summary>
+    public bool Hidden { get; set; }
+
+    public int ReturnDay { get; set; }
+
+    /// <summary>人-11、人-13：剛死裡逃生回來、剛背叛你（事件條件 宿敵:歸來、宿敵:背叛 用掉就清除）。</summary>
+    public bool Returned { get; set; }
+
+    public bool Betrayed { get; set; }
+
     public int AgeAt(int worldDay) => (worldDay - BirthWorldDay) / DemoSettlementHistory.DaysPerYear;
 
     public bool BornBy(int worldDay) => BirthWorldDay <= worldDay;
 
-    internal PersonSave ToSave() => new(Name, Sex, Race, BirthWorldDay, Kin, Relation, Reason, Opinion, Rank, Alive, Death, Spouse, EngineId, EngineSettlement, Memories.ToArray());
+    internal PersonSave ToSave() => new(Name, Sex, Race, BirthWorldDay, Kin, Relation, Reason, Opinion, Rank, Alive, Death, Spouse, EngineId, EngineSettlement, Memories.ToArray())
+    {
+        Power = Power, Strength = Strength, Weakness = Weakness, WeaknessKnown = WeaknessKnown, Scars = Scars.ToArray(), Bouts = Bouts.ToArray(),
+        Hidden = Hidden, ReturnDay = ReturnDay, Returned = Returned, Betrayed = Betrayed,
+    };
 
     internal static Person FromSave(PersonSave s)
     {
@@ -53,19 +82,42 @@ public sealed class Person
             Opinion = s.Opinion, Rank = s.Rank, Alive = s.Alive, Death = s.Death, Spouse = s.Spouse, EngineId = s.EngineId, EngineSettlement = s.EngineSettlement,
         };
         p.Memories.AddRange(s.Memories);
+        p.Power = s.Power;
+        p.Strength = s.Strength ?? "";
+        p.Weakness = s.Weakness ?? "";
+        p.WeaknessKnown = s.WeaknessKnown;
+        p.Scars.AddRange(s.Scars ?? Array.Empty<string>());
+        p.Bouts.AddRange(s.Bouts ?? Array.Empty<string>());
+        p.Hidden = s.Hidden;
+        p.ReturnDay = s.ReturnDay;
+        p.Returned = s.Returned;
+        p.Betrayed = s.Betrayed;
         return p;
     }
 }
 
 /// <summary>人-1：存檔用的人物。</summary>
 public sealed record PersonSave(string Name, DemoTempSex Sex, string Race, int BirthWorldDay, string Kin, string Relation, string Reason, int Opinion,
-    string Rank, bool Alive, string Death, string Spouse, long EngineId, int EngineSettlement, string[] Memories);
+    string Rank, bool Alive, string Death, string Spouse, long EngineId, int EngineSettlement, string[] Memories)
+{
+    // 人-9～人-15：宿敵（舊存檔沒有這些欄位＝預設值）。
+    public int Power { get; init; }
+    public string? Strength { get; init; }
+    public string? Weakness { get; init; }
+    public bool WeaknessKnown { get; init; }
+    public string[]? Scars { get; init; }
+    public string[]? Bouts { get; init; }
+    public bool Hidden { get; init; }
+    public int ReturnDay { get; init; }
+    public bool Returned { get; init; }
+    public bool Betrayed { get; init; }
+}
 
 /// <summary>人-2、人-3：關係類型與態度的文字。</summary>
 public static class Relations
 {
     /// <summary>人-2：關係類型（照 CK3）。</summary>
-    public static readonly IReadOnlyList<string> All = new[] { "朋友", "摯友", "對手", "宿敵", "戀人", "導師", "學生", "恩人", "欠你人情" };
+    public static readonly IReadOnlyList<string> All = new[] { "朋友", "摯友", "對手", "宿敵", "戀人", "導師", "學生", "恩人", "欠你人情", "效忠" };
 
     /// <summary>【TEMP】人-3：剛建立關係時的好感，也是一般好感慢慢淡回去的地方。</summary>
     public static int BaseOpinion(string relation) => relation switch
@@ -78,6 +130,7 @@ public static class Relations
         "導師" or "學生" => 50,
         "恩人" => 40,
         "欠你人情" => 60,
+        "效忠" => 30,
         _ => 0,
     };
 
@@ -97,5 +150,66 @@ public static class Relations
     };
 
     /// <summary>關係在畫面上的說法。</summary>
-    public static string Label(string relation) => relation == "欠你人情" ? "欠你人情的人" : relation;
+    public static string Label(string relation) => relation switch { "欠你人情" => "欠你人情的人", "效忠" => "效忠你的人", _ => relation };
+
+    /// <summary>人-9：對手、宿敵是專屬的敵人。</summary>
+    public static bool Hostile(string relation) => relation is "對手" or "宿敵";
+}
+
+/// <summary>人-9～人-15：宿敵系統（參照《中土世界：戰爭之影》）。</summary>
+public static class Nemesis
+{
+    /// <summary>【TEMP】人-9：威勢的說法（0～4）。</summary>
+    public static readonly IReadOnlyList<string> Powers = new[] { "無名小卒", "小有名氣", "一方之霸", "威震一國", "名震天下" };
+
+    public const int MaxPower = 4;
+
+    /// <summary>人-12：強項（和他較量時這個技能比較難）。</summary>
+    public static readonly IReadOnlyList<(string Name, string Skill)> Strengths = new[]
+    {
+        ("身經百戰", "運動"), ("疑心病重", "欺瞞"), ("天不怕地不怕", "威嚇"), ("耳目眾多", "隱匿"), ("鐵石心腸", "說服"), ("城府極深", "洞察"), ("通曉巫術", "奧秘"),
+    };
+
+    /// <summary>人-12：弱點（打探到之後，和他較量時這個技能比較容易）。</summary>
+    public static readonly IReadOnlyList<(string Name, string Skill)> Weaknesses = new[]
+    {
+        ("貪財", "說服"), ("好酒", "隱匿"), ("脾氣暴躁", "欺瞞"), ("迷信", "宗教"), ("膽小", "威嚇"), ("舊傷未癒", "運動"), ("粗心大意", "巧手"), ("愛聽奉承", "表演"),
+    };
+
+    /// <summary>人-11：死裡逃生留下的傷疤（接在「他」後面）。</summary>
+    public static readonly IReadOnlyList<string> Scars = new[]
+    {
+        "半邊臉被燒得面目全非", "少了一隻眼睛", "左手換成了一隻鐵鉤", "脖子上多了一道從耳下劃到鎖骨的刀疤", "走起路來一跛一跛", "胸口留著一個沒癒合好的箭傷",
+    };
+
+    /// <summary>人-10：效果 交手:結果。</summary>
+    public static readonly IReadOnlyList<string> Bouts = new[] { "勝", "敗", "逃", "饒", "辱", "殺" };
+
+    /// <summary>人-11～人-14：條件 宿敵:狀態。</summary>
+    public static readonly IReadOnlyList<string> States = new[] { "歸來", "背叛", "得勢", "弱點不明", "弱點已知" };
+
+    /// <summary>【TEMP】人-12、人-13：和他較量時，每級威勢加多少難度；強項加多少；已知弱點減多少；效忠的人給的加成。</summary>
+    public const int TempDcPerPower = 1, TempStrengthDc = 2, TempWeaknessDc = 3, TempSwornBonus = 5;
+
+    public static string SkillOf(string trait)
+        => Strengths.Concat(Weaknesses).FirstOrDefault(t => t.Name == trait).Skill ?? "";
+
+    public static string PowerName(int power) => Powers[Math.Clamp(power, 0, MaxPower)];
+
+    /// <summary>人-10：{上次交手}——上一次交手的結果（he＝他／她）。</summary>
+    public static string LastBout(Person p, string he) => p.Bouts.LastOrDefault() switch
+    {
+        "勝" => $"你上次打敗了{he}",
+        "敗" => $"{he}上次打敗了你",
+        "逃" => $"你上次從{he}手裡逃走",
+        "饒" => $"你上次饒了{he}一命",
+        "辱" => $"你上次當眾羞辱了{he}",
+        "殺" => $"你以為已經殺了{he}",
+        "弒" => $"{he}殺了你",
+        "弒父" => $"{he}害死了你的父親",
+        "弒母" => $"{he}害死了你的母親",
+        "仇父" => $"{he}是你父親的宿敵",
+        "仇母" => $"{he}是你母親的宿敵",
+        _ => "你們還沒真正交過手",
+    };
 }

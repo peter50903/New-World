@@ -20,6 +20,14 @@ public sealed partial class LifeSession
     /// <summary>人-3：好感到多少，朋友變摯友、對手變宿敵；到多少，朋友疏遠、對手和解、戀人分手。</summary>
     public const int TempBondUp = 80, TempBondBreak = 0;
 
+    /// <summary>【TEMP】人-10、人-11：打敗他留下傷疤的機率；死裡逃生的機率；過幾段回來（最少、最多）；饒他、羞辱他的好感變化。</summary>
+    public const int TempScarOnWinPercent = 25, TempCheatDeathPercent = 40, TempReturnMinPeriods = 2, TempReturnMaxPeriods = 6,
+        TempSpareOpinion = 30, TempShameOpinion = 20;
+
+    /// <summary>【TEMP】人-13、人-14：效忠的人（好感 50 以下）、朋友與學生（好感不到 20）每段背叛的機率（千分比）；宿敵每段做一件事的機率與權重（壯大、壞你的事、害死你身邊的人）。</summary>
+    public const int TempSwornBetrayPermille = 20, TempSwornLoyalOpinion = 50, TempFriendBetrayPermille = 5, TempFriendBetrayOpinion = 20,
+        TempNemesisActPermille = 60, TempNemesisGrowWeight = 5, TempNemesisRuinWeight = 3, TempNemesisKillWeight = 2;
+
     // 人物用自己的亂數，不影響原本的事件、檢定（舊的試玩與測試結果不變）。
     private EntityLocalRandom? _peopleRandom;
     private ulong _peopleDraws;
@@ -37,6 +45,9 @@ public sealed partial class LifeSession
 
     /// <summary>人-6：這個事件找上門的那個人（事件條件寫了 關係:X，或選項裡剛結識的人）。</summary>
     private Person? _bound;
+
+    /// <summary>人-15：正在套用選項的效果（這時死去＝死在找上門的那個人手裡）。</summary>
+    private bool _resolving;
 
     /// <summary>人-1：活著、已經出生的人物。</summary>
     public IEnumerable<Person> LivingPeople => Character.People.Where(p => p.Alive && p.BornBy(WorldDay));
@@ -112,6 +123,23 @@ public sealed partial class LifeSession
                 Name = kid.Name, Sex = kid.Sex, Race = p.Birth.Race, Kin = "手足", Opinion = 30,
                 BirthWorldDay = kid.BirthWorldDay, Alive = kid.Alive, Death = kid.Alive ? "" : "夭折",
             });
+        // 人-15：世代的仇——繼承上一代的宿敵（活著的，和死裡逃生還沒回來的）。
+        var parentRole = p.Sex == DemoTempSex.Male ? "父親" : "母親";
+        foreach (var foe in p.People.Where(x => x.Relation == "宿敵" && (x.Alive || x.Hidden)))
+        {
+            var slew = foe.Bouts.LastOrDefault() == "弒";
+            var heir = new Person
+            {
+                Name = foe.Name, Sex = foe.Sex, Race = foe.Race, BirthWorldDay = foe.BirthWorldDay, Relation = "宿敵", Opinion = Relations.BaseOpinion("宿敵"),
+                Reason = slew ? (parentRole == "父親" ? "殺父之仇" : "殺母之仇") : $"{parentRole}的宿敵", Rank = foe.Rank,
+                Alive = foe.Alive, Death = foe.Death, Spouse = foe.Spouse, EngineId = foe.EngineId, EngineSettlement = foe.EngineSettlement,
+                Power = foe.Power, Strength = foe.Strength, Weakness = foe.Weakness, Hidden = foe.Hidden, ReturnDay = foe.ReturnDay,
+            };
+            heir.Scars.AddRange(foe.Scars);
+            heir.Bouts.Add((slew ? "弒" : "仇") + (parentRole == "父親" ? "父" : "母"));
+            heir.Memories.Add($"{Age} 歲：{(slew ? $"你的{parentRole}死在{Him(foe)}手裡" : $"{Him(foe)}是你{parentRole}的宿敵")}");
+            c.People.Add(heir);
+        }
     }
 
     /// <summary>人-5：人物也在過日子——變老、死去、成婚、升遷或落魄；好感慢慢淡回去（人-3）。</summary>
@@ -126,8 +154,13 @@ public sealed partial class LifeSession
 
     private void LivePeopleOnce(int day, bool now, List<string> result)
     {
+        // 人-11：死裡逃生的人回來了。
+        foreach (var p in Character.People.Where(x => x.Hidden && x.ReturnDay <= day).ToList())
+            Return(p, result);
         foreach (var p in Character.People.Where(x => x.Alive && x.BornBy(day)).ToList())
         {
+            if (!p.Alive)
+                continue; // 這一段剛被宿敵害死
             if (p.EngineId != 0)
             {
                 // 歷史引擎裡的真實人物：不在聚落的代表人物裡了＝去世或下落不明。
@@ -169,6 +202,9 @@ public sealed partial class LifeSession
                     p.Rank = "流民";
                     News(p, "家道中落，流落街頭", result);
                 }
+                MaybeBetray(p, result); // 人-13
+                if (p.Relation == "宿敵")
+                    NemesisActs(p, result); // 人-14
             }
             Fade(p, result);
         }
@@ -202,15 +238,17 @@ public sealed partial class LifeSession
         if (text.Length == 0)
             return;
         p.Relation = to;
+        Arm(p);
         Remember(p, $"{Age} 歲：{text}");
         News(p, text, result, always: true);
     }
 
-    private void PersonDies(Person p, string cause, List<string> result)
+    private void PersonDies(Person p, string cause, List<string> result, bool quiet = false)
     {
         p.Alive = false;
         p.Death = cause;
-        News(p, $"去世了（{cause}）", result, always: true);
+        if (!quiet)
+            News(p, $"去世了（{cause}）", result, always: true);
         // 承-9：配偶去世，可以再婚。
         if (p.Kin == "配偶" && Character.Spouse == p.Name)
             Character.Flags.Remove("已婚");
@@ -257,6 +295,7 @@ public sealed partial class LifeSession
             known.Relation = relation;
             known.Opinion = Relations.BaseOpinion(relation);
             known.Reason = reason;
+            Arm(known);
             _bound = known;
             result.Add($"{LifeText.Mark("人物", known.Name)}成了你的{Relations.Label(relation)}。");
             return;
@@ -272,6 +311,7 @@ public sealed partial class LifeSession
                 ruler.Relation = relation;
                 ruler.Opinion = Relations.BaseOpinion(relation);
                 ruler.Reason = reason;
+                Arm(ruler);
                 _bound = ruler;
                 result.Add($"{LifeText.Mark("人物", ruler.Name)}成了你的{Relations.Label(relation)}。");
                 return;
@@ -299,6 +339,7 @@ public sealed partial class LifeSession
         person.Relation = relation;
         person.Opinion = Relations.BaseOpinion(relation);
         person.Reason = reason;
+        Arm(person);
         Character.People.Add(person);
         _bound = person;
         result.Add($"你結識了{LifeText.Mark("人物", person.Name)}（{Relations.Label(relation)}）。");
@@ -309,16 +350,37 @@ public sealed partial class LifeSession
     {
         _bound = null;
         var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
-        if (relations.Count == 0)
+        var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
+        if (relations.Count == 0 && states.Count == 0)
             return;
-        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation))).OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
-        if (candidates.Count > 0)
-            _bound = candidates[PNext(candidates.Count)];
+        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)))
+            .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+        if (candidates.Count == 0)
+            return;
+        _bound = candidates[PNext(candidates.Count)];
+        // 人-11、人-13：剛回來、剛背叛的消息，找上門一次就用掉。
+        if (states.Contains("歸來"))
+            _bound.Returned = false;
+        if (states.Contains("背叛"))
+            _bound.Betrayed = false;
     }
+
+    /// <summary>人-11～人-14：條件 宿敵:狀態（只看宿敵）。</summary>
+    private static bool InState(Person p, string state) => p.Relation == "宿敵" && state switch
+    {
+        "歸來" => p.Returned,
+        "背叛" => p.Betrayed,
+        "得勢" => p.Power >= 3,
+        "弱點不明" => !p.WeaknessKnown,
+        "弱點已知" => p.WeaknessKnown,
+        _ => false,
+    };
 
     /// <summary>人-6：條件 關係:X|Y＝有一個活著的人和你是這種關係；無關係:X＝沒有。</summary>
     private bool HoldsPerson(LifeCondition condition)
     {
+        if (condition.Key == "宿敵")
+            return LivingPeople.Any(p => InState(p, condition.Value));
         var set = condition.Value.Split('|');
         var any = LivingPeople.Any(p => set.Contains(p.Relation));
         return condition.Key == "關係" ? any : !any;
@@ -349,8 +411,28 @@ public sealed partial class LifeSession
                 {
                     p.Opinion = Relations.BaseOpinion(to);
                     p.Reason = _current is { } e ? $"〈{e.Title}〉" : p.Reason;
+                    Arm(p);
                     result.Add($"{LifeText.Mark("人物", p.Name)}成了你的{Relations.Label(to)}。");
                 }
+                break;
+            case "交手":
+                Bout(p, effect.Target, result);
+                break;
+            case "打探":
+                Arm(p);
+                if (!p.WeaknessKnown)
+                {
+                    p.WeaknessKnown = true;
+                    result.Add($"你打聽到{LifeText.Mark("人物", p.Name)}的弱點：{p.Weakness}（和{Him(p)}較量時，{LifeText.Mark("技能", Nemesis.SkillOf(p.Weakness))}比較容易）。");
+                }
+                break;
+            case "收服":
+                Arm(p);
+                p.Relation = "效忠";
+                p.Opinion = Relations.BaseOpinion("效忠");
+                p.Reason = _current is { } sworn ? $"〈{sworn.Title}〉被你收服" : "被你收服";
+                Remember(p, $"{Age} 歲：被你收服");
+                result.Add($"{LifeText.Mark("人物", p.Name)}向你低頭效忠（{Him(p)}的強項「{p.Strength}」成了你的助力：{LifeText.Mark("技能", Nemesis.SkillOf(p.Strength))}+{Nemesis.TempSwornBonus}）。");
                 break;
             case "人物死亡":
                 PersonDies(p, effect.Target, result);
@@ -371,9 +453,193 @@ public sealed partial class LifeSession
 
     /// <summary>人-6：事件文字裡的 {人物}、{他}（他／她）。</summary>
     private string FormatPerson(string text)
-        => _bound is { } p
-            ? text.Replace("{人物}", LifeText.Mark("人物", p.Name)).Replace("{他}", p.Sex == DemoTempSex.Female ? "她" : "他")
-            : text.Replace("{人物}", "那個人").Replace("{他}", "他");
+    {
+        if (!text.Contains('{'))
+            return text;
+        if (_bound is not { } p)
+            return text.Replace("{人物}", "那個人").Replace("{他}", "他").Replace("{上次交手}", "你們還沒真正交過手").Replace("{傷疤}", "")
+                .Replace("{威勢}", "").Replace("{強項}", "").Replace("{弱點}", "");
+        var he = Him(p);
+        return text.Replace("{人物}", LifeText.Mark("人物", p.Name)).Replace("{他}", he)
+            .Replace("{上次交手}", Nemesis.LastBout(p, he)) // 人-10
+            .Replace("{傷疤}", p.Scars.LastOrDefault() ?? "")
+            .Replace("{威勢}", Nemesis.PowerName(p.Power))
+            .Replace("{強項}", p.Strength)
+            .Replace("{弱點}", p.WeaknessKnown ? p.Weakness : "不知道什麼");
+    }
+
+    private static string Him(Person p) => p.Sex == DemoTempSex.Female ? "她" : "他";
+
+    /// <summary>人-9：結仇（或效忠）的那一刻，定下威勢、強項、弱點。</summary>
+    private void Arm(Person p)
+    {
+        if (!Relations.Hostile(p.Relation) && p.Relation != "效忠" || p.Strength.Length > 0)
+            return;
+        var strength = Nemesis.Strengths[PNext(Nemesis.Strengths.Count)];
+        var weaknesses = Nemesis.Weaknesses.Where(w => w.Skill != strength.Skill).ToList();
+        p.Strength = strength.Name;
+        p.Weakness = weaknesses[PNext(weaknesses.Count)].Name;
+        p.Power = p.Rank == "統治者" || p.Rank == "王族" ? Nemesis.MaxPower
+            : SocialRank.Peerage.Contains(p.Rank) ? 2 : Math.Max(p.Power, 1);
+    }
+
+    /// <summary>人-10：交手一次。</summary>
+    private void Bout(Person p, string outcome, List<string> result)
+    {
+        Arm(p);
+        p.Bouts.Add(outcome);
+        var name = LifeText.Mark("人物", p.Name);
+        switch (outcome)
+        {
+            case "勝":
+                p.Power = Math.Max(0, p.Power - 1);
+                p.Opinion = Math.Clamp(p.Opinion - 10, -100, 100);
+                if (PNext(100) < TempScarOnWinPercent)
+                    Scar(p, result);
+                break;
+            case "敗" or "逃":
+                // 他贏了就變強。
+                if (p.Power < Nemesis.MaxPower)
+                {
+                    p.Power++;
+                    result.Add($"{name}的名聲更響了——如今是{Nemesis.PowerName(p.Power)}。");
+                }
+                break;
+            case "饒":
+                p.Opinion = Math.Clamp(p.Opinion + TempSpareOpinion, -100, 100);
+                Settle(p, result);
+                break;
+            case "辱":
+                p.Power = Math.Max(0, p.Power - 1);
+                p.Opinion = Math.Clamp(p.Opinion - TempShameOpinion, -100, 100);
+                break;
+            case "殺":
+                // 人-11：對手、宿敵可能死裡逃生（歷史引擎裡的真實人物不會）；你看到的都一樣。
+                if (Relations.Hostile(p.Relation) && p.EngineId == 0 && PNext(100) < TempCheatDeathPercent)
+                {
+                    p.Hidden = true;
+                    p.ReturnDay = WorldDay + (TempReturnMinPeriods + PNext(TempReturnMaxPeriods - TempReturnMinPeriods + 1)) * PeriodLength;
+                }
+                PersonDies(p, "死在你手裡", result, quiet: true);
+                result.Add($"{name}倒下了，再也沒有動靜。");
+                Character.Biography.Add($"{Age} 歲：{p.Name}死在你手裡。");
+                break;
+        }
+    }
+
+    private void Scar(Person p, List<string> result)
+    {
+        var fresh = Nemesis.Scars.Where(x => !p.Scars.Contains(x)).ToList();
+        if (fresh.Count == 0)
+            return;
+        var scar = fresh[PNext(fresh.Count)];
+        p.Scars.Add(scar);
+        result.Add($"這一仗讓{LifeText.Mark("人物", p.Name)}{scar}。");
+    }
+
+    /// <summary>人-11：你以為已經死了的人回來了——帶著傷疤，威勢升一級，成為宿敵。</summary>
+    private void Return(Person p, List<string> result)
+    {
+        p.Hidden = false;
+        p.Alive = true;
+        p.Death = "";
+        p.Returned = true;
+        var fresh = Nemesis.Scars.Where(x => !p.Scars.Contains(x)).ToList();
+        if (fresh.Count > 0)
+            p.Scars.Add(fresh[PNext(fresh.Count)]);
+        p.Relation = "宿敵";
+        Arm(p);
+        p.Power = Math.Min(Nemesis.MaxPower, p.Power + 1);
+        p.Opinion = -100;
+        Remember(p, $"{Age} 歲：從死裡爬了回來");
+        result.Add($"你聽到一個傳言：{LifeText.Mark("人物", p.Name)}沒有死。");
+        Character.Biography.Add($"{Age} 歲：聽說{p.Name}沒有死。");
+    }
+
+    /// <summary>人-13：效忠的人、朋友、學生，好感不高時可能背叛你。</summary>
+    private void MaybeBetray(Person p, List<string> result)
+    {
+        var chance = p.Relation switch
+        {
+            "效忠" when p.Opinion <= TempSwornLoyalOpinion => TempSwornBetrayPermille,
+            "朋友" or "學生" when p.Opinion < TempFriendBetrayOpinion => TempFriendBetrayPermille,
+            _ => 0,
+        };
+        if (chance == 0 || PNext(1000) >= chance)
+            return;
+        var was = Relations.Label(p.Relation);
+        p.Relation = "宿敵";
+        p.Opinion = Relations.BaseOpinion("宿敵");
+        p.Reason = "背叛了你";
+        p.Betrayed = true;
+        Arm(p);
+        Remember(p, $"{Age} 歲：背叛了你");
+        result.Add($"你聽說{was}{LifeText.Mark("人物", p.Name)}背叛了你。");
+        Character.Biography.Add($"{Age} 歲：{was}{p.Name}背叛了你。");
+    }
+
+    /// <summary>人-14：宿敵在世上活動——壯大、壞你的事、害死你身邊的人。</summary>
+    private void NemesisActs(Person p, List<string> result)
+    {
+        if (PNext(1000) >= TempNemesisActPermille)
+            return;
+        var roll = PNext(TempNemesisGrowWeight + TempNemesisRuinWeight + TempNemesisKillWeight);
+        if (roll >= TempNemesisGrowWeight + TempNemesisRuinWeight)
+        {
+            var victims = LivingPeople.Where(x => x != p && x.EngineId == 0 && (x.Kin is "手足" or "配偶" || x.Relation is "朋友" or "摯友" or "戀人" or "導師" or "學生" or "效忠"))
+                .OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
+            if (victims.Count > 0)
+            {
+                var victim = victims[PNext(victims.Count)];
+                Remember(p, $"{Age} 歲：害死了你的{WhoIs(victim)}{victim.Name}");
+                PersonDies(victim, $"死在{p.Name}手裡", result);
+                return;
+            }
+        }
+        else if (roll >= TempNemesisGrowWeight && Character.Gold >= 50)
+        {
+            var lost = Character.Gold / 10;
+            Character.Gold -= lost;
+            News(p, $"在背後搞鬼，你損失了 {lost} 枚金幣", result, always: true);
+            return;
+        }
+        if (p.Power >= Nemesis.MaxPower)
+            return;
+        p.Power++;
+        News(p, $"的勢力越來越大，如今是{Nemesis.PowerName(p.Power)}", result, always: true);
+    }
+
+    /// <summary>人-12：和找上門的對手、宿敵較量（選項效果裡有 交手 或 收服）時的難度與註明。</summary>
+    private (int Dc, string Note) Versus(LifeEventOption option)
+    {
+        if (_bound is not { } p || !Relations.Hostile(p.Relation)
+            || !option.Success.Concat(option.Failure).Any(x => x.Key is "交手" or "收服"))
+            return (option.Dc, "");
+        var dc = option.Dc + p.Power * Nemesis.TempDcPerPower;
+        var note = p.Power > 0 ? $"（{Nemesis.PowerName(p.Power)}）" : "";
+        if (option.Check is { } check && Nemesis.SkillOf(p.Strength) == check)
+        {
+            dc += Nemesis.TempStrengthDc;
+            note += $"（強項：{p.Strength}）";
+        }
+        if (option.Check is { } skill && p.WeaknessKnown && Nemesis.SkillOf(p.Weakness) == skill)
+        {
+            dc -= Nemesis.TempWeaknessDc;
+            note += $"（弱點：{p.Weakness}）";
+        }
+        return (Math.Clamp(dc, 1, 30), note);
+    }
+
+    /// <summary>人-15：你死在對手、宿敵找上門的事件裡＝他殺了你。</summary>
+    private void SlainBy()
+    {
+        if (!_resolving || _bound is not { Alive: true } p || !Relations.Hostile(p.Relation))
+            return;
+        p.Bouts.Add("弒");
+        p.Power = Math.Min(Nemesis.MaxPower, p.Power + 1);
+        Remember(p, $"{Age} 歲：殺了你");
+        Character.Biography.Add($"{Age} 歲：死在{p.Name}手裡。");
+    }
 
     /// <summary>人-7：人物分頁——兄弟姊妹與結識的人（活著的在前）。</summary>
     private IEnumerable<string> PeopleLines()
@@ -389,6 +655,17 @@ public sealed partial class LifeSession
             notes.Add(p.Alive ? $"{p.AgeAt(day)} 歲" : $"已故：{p.Death}");
             if (p.Rank.Length > 0)
                 notes.Add(p.Rank);
+            // 人-12：對手、宿敵的威勢、強項、弱點、傷疤。
+            if (p.Alive && Relations.Hostile(p.Relation) && p.Strength.Length > 0)
+            {
+                notes.Add(Nemesis.PowerName(p.Power));
+                notes.Add($"強項：{p.Strength}");
+                notes.Add($"弱點：{(p.WeaknessKnown ? p.Weakness : "？")}");
+            }
+            if (p.Alive && p.Relation == "效忠")
+                notes.Add($"強項：{p.Strength}");
+            if (p.Alive && p.Scars.Count > 0)
+                notes.Add($"傷疤：{string.Join("、", p.Scars)}");
             var line = $"{LifeText.Mark("人物", p.Name)}（{string.Join("，", notes)}）";
             if (p.Alive)
                 line += $"：{Relations.Attitude(p.Opinion)}";

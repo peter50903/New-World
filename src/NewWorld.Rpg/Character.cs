@@ -169,7 +169,9 @@ public sealed class Character
             return 0;
         int Sum(string category, IEnumerable<string> names)
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
-        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities);
+        // 人-13：效忠的人，強項成了你的助力。
+        var sworn = People.Count(p => p.Alive && p.Relation == "效忠" && Nemesis.SkillOf(p.Strength) == key) * Nemesis.TempSwornBonus;
+        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + sworn;
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>
