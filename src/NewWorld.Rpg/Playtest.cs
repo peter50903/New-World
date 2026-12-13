@@ -97,6 +97,7 @@ public static class Playtest
                 var presented = new HashSet<string>(StringComparer.Ordinal);
                 session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
                 session.OnResolve = report.Resolved;
+                session.OnWorldFlags = report.WorldFlagsSeen;
                 ChildInfo? next = null;
                 try
                 {
@@ -350,6 +351,17 @@ public sealed class PlaytestReport
     private int _hardWins, _disabled;
     private readonly Dictionary<string, int> _dragonEvents = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _deeds = new(StringComparer.Ordinal);
+    /// <summary>參-11：成年後每一段出現的世界記號（會動的世界裡量真實的頻率，給凍結世界參考）。</summary>
+    private readonly Dictionary<string, int> _worldFlagPeriods = new(StringComparer.Ordinal);
+    private int _adultPeriods;
+
+    internal void WorldFlagsSeen(IReadOnlyCollection<string> flags)
+    {
+        _adultPeriods++;
+        foreach (var flag in flags)
+            Add(_worldFlagPeriods, flag);
+    }
+
     /// <summary>參-11：各項統計的分布（偉業門檻用）。</summary>
     private readonly SortedDictionary<string, List<int>> _spread = new(StringComparer.Ordinal);
 
@@ -419,6 +431,10 @@ public sealed class PlaytestReport
             L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", _warOutcomes.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
             L("- 世界裡的龍（怪-15～怪-18，各世界加總）：" + (_dragonEvents.Count == 0 ? "沒有" : string.Join("、", _dragonEvents.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
         }
+        if (_adultPeriods > 0)
+            L($"- 世界記號每段出現率（成年後 {_adultPeriods} 段）：" + (_worldFlagPeriods.Count == 0 ? "沒有"
+                : string.Join("、", _worldFlagPeriods.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal)
+                    .Select(x => $"{x.Key} {x.Value * 1000.0 / _adultPeriods:0.#}‰"))));
         L();
         L("## 戰鬥（戰-3～戰-10）");
         L("- 戰鬥結果：" + (_fightOutcomes.Count == 0 ? "（沒有戰鬥）" : string.Join("、", FightOutcomes.Where(_fightOutcomes.ContainsKey).Select(o => $"{o} {_fightOutcomes[o]}"))));

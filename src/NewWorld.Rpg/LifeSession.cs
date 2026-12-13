@@ -535,6 +535,8 @@ public sealed partial class LifeSession
 
     private void QueueEvents(string stage, int count)
     {
+        if (stage == "成年")
+            OnWorldFlags?.Invoke(_worldFlags); // 參-11：會動的世界裡，每段實際出現的世界記號
         var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
@@ -580,6 +582,9 @@ public sealed partial class LifeSession
     public bool FrozenWorld { get; internal set; }
 
     internal Func<IEnumerable<string>>? ExtraWorldFlags { get; set; }
+
+    /// <summary>參-11：成年後每一段排事件前，這一段累積的世界記號（試玩統計用）。</summary>
+    internal Action<IReadOnlyCollection<string>>? OnWorldFlags { get; set; }
 
     internal Action<LifeEvent, IReadOnlyList<LifeEventOption>>? OnPresent { get; set; }
 
