@@ -542,11 +542,12 @@ public sealed partial class LifeSession
     {
         if (stage == "成年")
             OnWorldFlags?.Invoke(_worldFlags); // 參-11：會動的世界裡，每段實際出現的世界記號
-        var candidates = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
+        var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
+        var candidates = possible.Where(Fated).ToList(); // 時-20：人生的機緣
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
         var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界") && PoolOf(e.Id) == e.Id).ToList();
@@ -557,6 +558,9 @@ public sealed partial class LifeSession
             _pending.Enqueue(pick);
         }
         var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id).ToList();
+        // 時-20：排不滿就讓這輩子遇不到的事件補上（節奏不變）。
+        if (rest.Count < count)
+            rest.AddRange(possible.Where(e => !Fated(e) && (e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id)));
         // 時-18：路線事件（權重 50 以上）條件一成立，就高機率先排進這一段。
         var routes = rest.Where(e => e.Weight >= RouteWeight).ToList();
         if (count > 0 && routes.Count > 0 && Next(100) < TempRoutePercent)
@@ -573,6 +577,20 @@ public sealed partial class LifeSession
             _pending.Enqueue(pick);
         }
         _worldFlags.Clear();
+    }
+
+    /// <summary>【TEMP】時-20：每個人生裡，一個事件「這輩子遇不到」的機率（百分比）。</summary>
+    public const int TempFateClosedPercent = 40;
+
+    /// <summary>時-20：人生的機緣——這個事件這輩子有沒有機會遇到（照名字與出生日算，存檔讀檔不變）。故事鏈的後續、具名人物、宿敵的後續、路線事件不受影響。</summary>
+    internal bool Fated(LifeEvent e)
+    {
+        if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界") || e.Conditions.Any(c => c.Key is "標記" or "人物" or "宿敵"))
+            return true; // 世界事件權重高是為了優先，不是路線
+        var hash = 2166136261u; // FNV-1a（不用 string.GetHashCode：每次執行都不一樣）
+        foreach (var ch in $"{Character.Name}|{Character.Birth.BirthYear}-{Character.Birth.BirthMonth}-{Character.Birth.BirthDayOfMonth}|{Character.Birth.SettlementId}|{e.Id}")
+            hash = (hash ^ (uint)ch) * 16777619u;
+        return hash % 100 >= TempFateClosedPercent;
     }
 
     /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>
