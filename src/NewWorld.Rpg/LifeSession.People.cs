@@ -26,7 +26,7 @@ public sealed partial class LifeSession
 
     /// <summary>【TEMP】人-13、人-14：效忠的人（好感 50 以下）、朋友與學生（好感不到 20）每段背叛的機率（千分比）；宿敵每段做一件事的機率與權重（壯大、壞你的事、害死你身邊的人）。</summary>
     public const int TempSwornBetrayPermille = 20, TempSwornLoyalOpinion = 50, TempFriendBetrayPermille = 5, TempFriendBetrayOpinion = 20,
-        TempNemesisActPermille = 60, TempNemesisGrowWeight = 5, TempNemesisRuinWeight = 3, TempNemesisKillWeight = 2;
+        TempNemesisActPermille = 40, TempNemesisGrowWeight = 5, TempNemesisRuinWeight = 3, TempNemesisKillWeight = 1;
 
     // 人物用自己的亂數，不影響原本的事件、檢定（舊的試玩與測試結果不變）。
     private EntityLocalRandom? _peopleRandom;
@@ -47,7 +47,7 @@ public sealed partial class LifeSession
     private Person? _bound;
 
     /// <summary>【TEMP】人-16：和人的戰鬥結束時，對手成為宿敵的機率（你落敗或脫身、你打贏、你戰死）；活著的宿敵到幾個就不再生出新的。</summary>
-    public const int TempGrudgeLostPercent = 25, TempGrudgeWonPercent = 10, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3;
+    public const int TempGrudgeLostPercent = 12, TempGrudgeWonPercent = 4, TempGrudgeSlainPercent = 50, TempGrudgeMaxNemeses = 3;
 
     /// <summary>人-15：正在套用選項的效果（這時死去＝死在找上門的那個人手裡）。</summary>
     private bool _resolving;
@@ -588,7 +588,7 @@ public sealed partial class LifeSession
         if (PNext(1000) >= TempNemesisActPermille)
             return;
         var roll = PNext(TempNemesisGrowWeight + TempNemesisRuinWeight + TempNemesisKillWeight);
-        if (roll >= TempNemesisGrowWeight + TempNemesisRuinWeight)
+        if (roll >= TempNemesisGrowWeight + TempNemesisRuinWeight && p.Power >= 2) // 一方之霸以上才有手下害人
         {
             var victims = LivingPeople.Where(x => x != p && x.EngineId == 0 && (x.Kin is "手足" or "配偶" || x.Relation is "朋友" or "摯友" or "戀人" or "導師" or "學生" or "效忠"))
                 .OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
