@@ -612,6 +612,9 @@ public sealed partial class LifeSession
     internal bool HoldsForTest(string condition) => Holds(LifeCondition.Parse(condition, "測試"));
 
     /// <summary>目前畫面上的事件選項（和 <see cref="Prompt"/> 的選擇同順序）；選人生重心時是空的。</summary>
+    /// <summary>參-16：現在畫面上的事件（試玩追蹤偉業、道具的來源用；人生重心、結算＝null）。</summary>
+    internal LifeEvent? PresentedEvent => _current;
+
     internal IReadOnlyList<LifeEventOption> PresentedOptions => _current is null ? Array.Empty<LifeEventOption>() : _currentOptions;
 
     private void Present(LifeEvent e)
