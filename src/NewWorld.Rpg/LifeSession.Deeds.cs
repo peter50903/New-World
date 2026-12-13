@@ -10,10 +10,11 @@ public sealed partial class LifeSession
     public const int TempFamousDeed = 170, TempInfamousDeed = 120, TempFamilyChildren = 3, TempGoodEndAge = 75;
 
     /// <summary>【TEMP】業-10：多子多孫、長命百歲、富可敵國、白手起家、殺人如麻、魔物剋星、百戰之身、地城征服者、浪跡天涯、一代宗師、博學多聞、馴獸大師、傷痕累累的門檻。</summary>
-    /// 2026-12-13 平衡（凍結試玩 1000 生的分布）：精通中位 6／前 5% 10；熟練中位 10／前 5% 14；遷居前 5% 12；交手前 5% 29；
+    /// 2026-12-13 平衡（凍結試玩、世界記號照實測頻率 1500 生的分布）：精通中位 7／前 5% 10／前 1% 12；遷居前 5% 8／前 1% 11；最多金幣前 1% 4199；
+    /// 之前（一律 40‰）：精通中位 6／前 5% 10；熟練中位 10／前 5% 14；遷居前 5% 12；交手前 5% 29；
     /// 斬殺魔物最多 6；馴服最多 1；最多金幣前 1% 3451、前 5% 2172；殘疾前 1% 2；施法前 20% 10、前 5% 14。
-    public const int TempManyChildren = 6, TempCentenarian = 90, TempRichGold = 3000, TempSelfMadeGold = 2000, TempManyKills = 20,
-        TempMonsterBane = 4, TempManyFights = 30, TempDungeonMaster = 5, TempWanderer = 12, TempGrandMaster = 10, TempPolymath = 14,
+    public const int TempManyChildren = 6, TempCentenarian = 90, TempRichGold = 4000, TempSelfMadeGold = 2000, TempManyKills = 20,
+        TempMonsterBane = 4, TempManyFights = 30, TempDungeonMaster = 3, TempWanderer = 9, TempGrandMaster = 11, TempPolymath = 14,
         TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 12;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>

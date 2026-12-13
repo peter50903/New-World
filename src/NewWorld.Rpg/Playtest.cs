@@ -25,6 +25,28 @@ public sealed record PlaytestOptions
 
     public int RareWorldFlagPermille { get; init; } = 3;
 
+    /// <summary>
+    /// 參-11（2026-12-13）：凍結世界時改用會動的世界實測的頻率（成年後每段、千分比）；表上沒有的才用 <see cref="WorldFlagPermille"/>、<see cref="RareWorldFlagPermille"/>。
+    /// 關掉（false）就回到一律的頻率。
+    /// </summary>
+    public bool MeasuredWorldFlags { get; init; } = true;
+
+    /// <summary>【TEMP】參-11：會動的世界實測的世界記號頻率（‰，成年後每段）。來源見 <see cref="MeasuredSource"/>。</summary>
+    public static readonly IReadOnlyDictionary<string, double> MeasuredPermille = new Dictionary<string, double>(StringComparer.Ordinal)
+    {
+        ["國度開戰"] = 273.9, ["屠龍"] = 149.5, ["篡位"] = 120.7, ["統治者更替"] = 95.5, ["附近出現地城"] = 86.5, ["魔物來襲"] = 84.7,
+        ["信仰變動"] = 46.8, ["天災"] = 45, ["新知識"] = 45, ["內戰"] = 28.8, ["龍患"] = 25.2, ["家鄉被征服"] = 18, ["附近有龍巢"] = 16.2,
+        ["新建築"] = 14.4, ["戰爭結束"] = 9, ["家鄉饑荒"] = 7.2,
+    };
+
+    /// <summary>實測的來源。18 個人生在同一個世界的同一段歷史裡，政治類（開戰、篡位）反映的是這個世界的局勢；小地圖太擠（龍患 167‰、天災 137‰）不採用。</summary>
+    public const string MeasuredSource = "會動的世界、種子 7、中地圖、前史 100 年、18 生、成年後 555 段（2026-12-13）";
+
+    /// <summary>參-11：凍結世界時這個世界記號每段出現的機率（‰）。實測表上沒有（會動的世界裡沒遇到）的，用罕見大事的頻率，讓它的事件也測得到。</summary>
+    public double PermilleOf(string flag) => MeasuredWorldFlags
+        ? Math.Max(RareWorldFlagPermille, MeasuredPermille.GetValueOrDefault(flag))
+        : RareWorldFlags.Contains(flag) ? RareWorldFlagPermille : WorldFlagPermille;
+
     /// <summary>參-11：會動的世界——每個人生從同一個世界的存檔讀出自己的一份，世界照常往前跑（戰爭、開拓、詔令都會真的發生；慢，人生數要少）。</summary>
     public bool Live { get; init; }
 
@@ -93,7 +115,7 @@ public static class Playtest
                 session.FrozenWorld = !options.Live;
                 if (!options.Live)
                     session.ExtraWorldFlags = () => LifeSession.WorldFlags
-                        .Where(f => random.Next(1000) < (PlaytestOptions.RareWorldFlags.Contains(f) ? options.RareWorldFlagPermille : options.WorldFlagPermille)).ToArray();
+                        .Where(f => random.Next(100000) < options.PermilleOf(f) * 100).ToArray();
                 var presented = new HashSet<string>(StringComparer.Ordinal);
                 session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
                 session.OnResolve = report.Resolved;
@@ -409,7 +431,7 @@ public sealed class PlaytestReport
         L();
         L(_options.Live
             ? $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（**會動的世界**：每個人生一份副本，成年後最多跑 {_options.LivePeriods} 段{(_options.Rulers ? "；君主開局：成年就建國即位" : "")}）。"
-            : $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰）。");
+            : $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；" + (_options.MeasuredWorldFlags ? $"世界記號照實測的頻率出現——{PlaytestOptions.MeasuredSource}" : $"每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰") + "）。");
         L($"六族輪流（這個世界住得到的：{string.Join("、", _races)}；其他種族照常出生後改寫種族）。玩法輪流：隨便選、偏好善行、偏好惡行。");
         L();
         L($"**{Summary}**");
