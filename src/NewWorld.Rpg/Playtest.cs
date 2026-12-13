@@ -152,7 +152,7 @@ public static class Playtest
                     }
                     next = session.Ended && generation < options.Generations ? session.LawHeir ?? session.LivingChildren.FirstOrDefault() : null;
                     report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices,
-                        generation: generation, lastOfLine: next is null);
+                        generation: generation, lastOfLine: next is null, seen: presented);
                 }
                 catch (Exception e)
                 {
@@ -299,9 +299,12 @@ public sealed class PlaytestReport
         Add(_heirRanks, c.Rank);
     }
 
-    internal void Finished(LifeSession s, Playtest.Policy policy, bool capped = false, int generation = 1, bool lastOfLine = true)
+    internal void Finished(LifeSession s, Playtest.Policy policy, bool capped = false, int generation = 1, bool lastOfLine = true,
+        IReadOnlyCollection<string>? seen = null)
     {
         Lives++;
+        if (seen is not null)
+            _lifeEvents.Add(seen.ToHashSet(StringComparer.Ordinal)); // 參-18
         var c = s.Character;
         _childCounts.Add(c.Children.Count);
         foreach (var d in c.Deeds) // 業-4
@@ -381,6 +384,33 @@ public sealed class PlaytestReport
         _featCounts.Add(c.Feats.Distinct().Count());
         NotePeople(c);
         _ = policy;
+    }
+
+    /// <summary>參-18：每個人生出現過的事件（量人生有多像）。</summary>
+    private readonly List<HashSet<string>> _lifeEvents = new();
+
+    /// <summary>參-18：隨機兩個人生的相似度（共同事件÷兩者出現過的事件，Jaccard），只看某些事件。</summary>
+    private (double Median, double P90) Likeness(Func<string, bool> counts)
+    {
+        var n = _lifeEvents.Count;
+        if (n < 2)
+            return (0, 0);
+        var values = new List<double>();
+        for (var k = 0; k < Math.Min(4000, n * 4); k++)
+        {
+            var a = _lifeEvents[(int)((k * 7919L + 13) % n)];
+            var b = _lifeEvents[(int)((k * 104729L + 7 + k / n) % n)];
+            if (ReferenceEquals(a, b))
+                continue;
+            var union = a.Where(counts).Union(b.Where(counts)).Count();
+            if (union == 0)
+                continue;
+            values.Add((double)a.Where(counts).Count(b.Contains) / union);
+        }
+        if (values.Count == 0)
+            return (0, 0);
+        values.Sort();
+        return (values[values.Count / 2], values[Math.Min(values.Count - 1, values.Count * 9 / 10)]);
     }
 
     /// <summary>參-17：人物與宿敵的統計。</summary>
@@ -539,6 +569,22 @@ public sealed class PlaytestReport
             var sorted = values.OrderBy(x => x).ToList();
             L($"- 分布・{key}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
         }
+        L();
+        L("## 人生有多像（參-18）");
+        string Ratio(double x) => (100 * x).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+        var stageOf = _catalog.Events.ToDictionary(e => e.Id, e => e.Stage, StringComparer.Ordinal);
+        foreach (var (name, filter) in new (string, Func<string, bool>)[]
+        {
+            ("全部事件", _ => true),
+            ("成年以後的事件", id => stageOf.GetValueOrDefault(id) == "成年"),
+        })
+        {
+            var (median, p90) = Likeness(filter);
+            L($"- 隨機兩個人生的{name}有多少相同（共同÷合計）：中位 {Ratio(median)}、最像的一成在 {Ratio(p90)} 以上");
+        }
+        var common = _eventLives.Where(x => x.Value * 2 >= Lives).OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToList();
+        L($"- 一半以上的人生都會遇到的事件（{common.Count}）：" + (common.Count == 0 ? "（沒有）"
+            : string.Join("、", common.Select(x => $"{x.Key}〈{_catalog.Events.First(e => e.Id == x.Key).Title}〉{Pct(x.Value)}"))));
         L();
         L("## 人物與宿敵（人-1～人-16，參-17）");
         L("- 死時身邊（含已故）有這種關係的人生：" + string.Join("、", Relations.All.Select(r => $"{Relations.Label(r)} {Pct(_relationLives.GetValueOrDefault(r))}")));
