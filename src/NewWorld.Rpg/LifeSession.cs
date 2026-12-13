@@ -588,7 +588,7 @@ public sealed partial class LifeSession
         if (e.Weight >= RouteWeight || e.Conditions.Any(c => c.Key is "標記" or "人物" or "宿敵"))
             return true;
         var hash = 2166136261u; // FNV-1a（不用 string.GetHashCode：每次執行都不一樣）
-        foreach (var ch in $"{Character.Name}|{Character.BirthWorldDay}|{e.Id}")
+        foreach (var ch in $"{Character.Name}|{Character.Birth.BirthYear}-{Character.Birth.BirthMonth}-{Character.Birth.BirthDayOfMonth}|{Character.Birth.SettlementId}|{e.Id}")
             hash = (hash ^ (uint)ch) * 16777619u;
         return hash % 100 >= TempFateClosedPercent;
     }
