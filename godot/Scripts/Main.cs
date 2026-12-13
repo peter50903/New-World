@@ -520,7 +520,7 @@ public partial class Main : Control
         _deeds = Page("偉業");
         _history = Page("史書");
         _timeline = Page("年表"); // 介-19
-        _family = Page("家族"); // 介-20
+        _family = Page("人物"); // 介-20、人-7
         _tabs.TabChanged += tab =>
         {
             if (tab == 3)

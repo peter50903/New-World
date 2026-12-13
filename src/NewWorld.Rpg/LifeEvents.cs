@@ -15,6 +15,15 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 
     public static LifeCondition Parse(string text, string where)
     {
+        // 人-6：關係:宿敵|對手＝有一個活著的人和你是這種關係；無關係:X＝沒有。
+        foreach (var prefix in new[] { "無關係:", "關係:" })
+        {
+            if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
+                continue;
+            if (text[prefix.Length..].Split('|').FirstOrDefault(v => !Relations.All.Contains(v)) is { } badRelation)
+                throw new InvalidDataException($"{where}：條件「{text}」的關係「{badRelation}」不存在，可用：{string.Join("、", Relations.All)}。");
+            return new LifeCondition(prefix.TrimEnd(':'), "", text[prefix.Length..]);
+        }
         foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
@@ -91,7 +100,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 /// <summary>事件效果（企劃書 時-3、態-）。</summary>
 public sealed record LifeEffect(string Key, string Target, int Amount)
 {
-    private static readonly string[] AmountKeys = { "金幣", "健康", "健康上限", "善惡", "善名", "惡名", "暗中惡行", "晉爵", "秩序", "勇敢", "謙遜", "清廉" };
+    private static readonly string[] AmountKeys = { "金幣", "健康", "健康上限", "善惡", "善名", "惡名", "暗中惡行", "晉爵", "秩序", "勇敢", "謙遜", "清廉", "好感" };
 
     public static IReadOnlyList<LifeEffect> ParseList(string text, string where)
         => LifeCondition.Split(text).Select(t => Parse(t, where)).ToArray();
@@ -115,8 +124,26 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍")
+        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚")
             return new LifeEffect(text, "", 0);
+        // 人-1、人-2：結識:關係[:名字[:男|女]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
+        if (text.StartsWith("結識:", StringComparison.Ordinal) && text.Length > 3)
+        {
+            var parts = text[3..].Split(':');
+            if (!Relations.All.Contains(parts[0]))
+                throw new InvalidDataException($"{where}：「{text}」的關係「{parts[0]}」不存在，可用：{string.Join("、", Relations.All)}。");
+            if (parts.Length > 3 || parts.Length == 3 && parts[2] is not ("男" or "女"))
+                throw new InvalidDataException($"{where}：「{text}」要寫成 結識:關係、結識:關係:名字 或 結識:關係:名字:男|女。");
+            return new LifeEffect("結識", text[3..], 0);
+        }
+        if (text.StartsWith("關係:", StringComparison.Ordinal))
+        {
+            if (text[3..] != "無" && !Relations.All.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：「{text}」的關係不存在，可用：{string.Join("、", Relations.All)}、無。");
+            return new LifeEffect("關係", text[3..], 0);
+        }
+        if (text.StartsWith("人物死亡:", StringComparison.Ordinal) && text.Length > 5)
+            return new LifeEffect("人物死亡", text[5..], 0);
         // 承-9：配偶:名字（成婚的對象）。
         if (text.StartsWith("配偶:", StringComparison.Ordinal) && text.Length > 3)
             return new LifeEffect("配偶", text[3..], 0);

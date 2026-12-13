@@ -1,0 +1,133 @@
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 人-1～人-7：具名人物與關係（參照 CK3）。</summary>
+public sealed class PeopleTests
+{
+    private static LifeSession Born(ulong start = 3)
+    {
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
+        return LifeSession.Start(NewLifeStarter.Start(options), options);
+    }
+
+    [Fact]
+    public void ParentsAndSiblingsAreNamedPeople()
+    {
+        var siblings = 0;
+        for (var start = 1UL; start <= 8; start++)
+        {
+            var s = Born(start);
+            var c = s.Character;
+            Assert.Contains(c.People, p => p.Kin == "父親" && p.Name == c.Birth.Father.Name);
+            Assert.Contains(c.People, p => p.Kin == "母親" && p.Name == c.Birth.Mother.Name);
+            var kids = c.People.Where(p => p.Kin == "手足").ToList();
+            Assert.InRange(kids.Count, 0, 4);
+            Assert.All(kids, k => Assert.EndsWith("·" + DemoNames.FamilyOf(c.Name), k.Name, StringComparison.Ordinal));
+            Assert.Equal(kids.Count, kids.Select(k => k.Name).Distinct().Count());
+            siblings += kids.Count;
+        }
+        Assert.True(siblings > 0);
+    }
+
+    [Fact]
+    public void MeetingSomeoneMakesARelationThatGrowsWithOpinion()
+    {
+        var s = Born();
+        s.ApplyForTest("結識:朋友:莉恩:女");
+        var lien = Assert.Single(s.Character.People, p => p.Name == "莉恩");
+        Assert.Equal("朋友", lien.Relation);
+        Assert.Equal(DemoTempSex.Female, lien.Sex);
+        Assert.Equal(Relations.BaseOpinion("朋友"), lien.Opinion);
+        Assert.True(s.HoldsForTest("關係:朋友"));
+        Assert.True(s.HoldsForTest("無關係:宿敵"));
+
+        s.ApplyForTest("好感+50");
+        Assert.Equal("摯友", lien.Relation); // 人-3：好感夠高，朋友變摯友
+        Assert.True(s.HoldsForTest("關係:摯友"));
+        Assert.Contains(lien.Memories, m => m.Contains("最好的朋友", StringComparison.Ordinal));
+
+        // 同名的人再結識一次＝改關係，不會多一個人。
+        s.ApplyForTest("結識:對手:莉恩");
+        Assert.Single(s.Character.People, p => p.Name == "莉恩");
+        Assert.Equal("對手", lien.Relation);
+        s.ApplyForTest("好感-60");
+        Assert.Equal("宿敵", lien.Relation);
+        s.ApplyForTest("人物死亡:決鬥");
+        Assert.False(lien.Alive);
+        Assert.False(s.HoldsForTest("關係:宿敵"));
+    }
+
+    [Fact]
+    public void MarryingSomeoneYouKnowMakesThemYourSpouse()
+    {
+        var s = Born();
+        s.ApplyForTest("結識:朋友:莉恩:女");
+        s.ApplyForTest("配偶:莉恩");
+        var lien = Assert.Single(s.Character.People, p => p.Name == "莉恩");
+        Assert.Equal("配偶", lien.Kin);
+        Assert.Equal("", lien.Relation);
+        Assert.Contains(s.FamilyTree(), l => l.Contains("莉恩", StringComparison.Ordinal));
+
+        var u = Born(5);
+        u.ApplyForTest("結識:戀人:艾拉:女;成婚");
+        Assert.Equal("艾拉", u.Character.Spouse);
+        Assert.Contains(u.Character.People, p => p.Name == "艾拉" && p.Kin == "配偶");
+
+        var t = Born(4);
+        t.ApplyForTest("標記:已婚");
+        Assert.Contains(t.Character.People, p => p.Kin == "配偶" && p.Name == t.Character.Spouse);
+    }
+
+    [Fact]
+    public void PeopleGrowOldAndDie()
+    {
+        var s = Born();
+        var elder = new Person { Name = "老人·測", Sex = DemoTempSex.Male, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(95) * 365, Relation = "朋友", Opinion = 40 };
+        s.Character.People.Add(elder);
+        for (var i = 0; i < 600 && elder.Alive && !s.Ended; i++)
+            s.Choose(0);
+        Assert.False(elder.Alive);
+        Assert.Contains(s.Character.Biography, l => l.Contains("老人·測", StringComparison.Ordinal) && l.Contains("去世", StringComparison.Ordinal));
+        Assert.Contains(s.FamilyTree(), l => l.Contains("老人·測", StringComparison.Ordinal) && l.Contains("已故", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PeopleSurviveASave()
+    {
+        var s = Born();
+        for (var i = 0; i < 400 && !s.CanSave && !s.Ended; i++)
+            s.Choose(0);
+        Assert.True(s.CanSave);
+        s.ApplyForTest("結識:導師:布蘭:男");
+        var folder = Path.Combine(Path.GetTempPath(), "nw-people-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            LifeSave.Save(s, folder);
+            var back = LifeSave.Load(folder);
+            Assert.Equal(s.Character.People.Count, back.Character.People.Count);
+            var brann = Assert.Single(back.Character.People, p => p.Name == "布蘭");
+            Assert.Equal("導師", brann.Relation);
+            Assert.Equal(DemoTempSex.Male, brann.Sex);
+            Assert.Contains(back.FamilyTree(), l => l.Contains("布蘭", StringComparison.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void BadPeopleSyntaxIsRejected()
+    {
+        Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("結識:師父", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("結識:朋友:某人:狗", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("關係:路人", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("關係:路人", "測試"));
+        Assert.Equal("好感", LifeEffect.Parse("好感+10", "測試").Key);
+        Assert.Equal("關係", LifeCondition.Parse("關係:宿敵|對手", "測試").Key);
+    }
+}

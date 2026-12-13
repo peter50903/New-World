@@ -109,6 +109,9 @@ public sealed class Character
     /// <summary>承-9：配偶的名字（還沒成婚＝null）。</summary>
     public string? Spouse { get; set; }
 
+    /// <summary>人-1：具名人物——家人（父母、手足、配偶）與結識的人。子女另記在 <see cref="Children"/>。</summary>
+    public List<Person> People { get; } = new();
+
     /// <summary>承-10：家族的先祖（最早的在前）。</summary>
     public List<AncestorInfo> Ancestors { get; } = new();
 

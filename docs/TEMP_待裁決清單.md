@@ -680,6 +680,8 @@
 | `src/NewWorld.Rpg/NewLifeStarter.cs` | 5 | New-World 生-5：當父母的年齡（父 18～55、母 18～45，其他種族照 族-4 換算）；一般人父母的年齡（父 18～40、母 18～37）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
 | `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
 | `src/NewWorld.Rpg/Playtest.cs` | 2 | New-World 參-11：自動試玩凍結世界時的世界記號頻率——實測表（會動的世界）、表上沒有的用罕見大事 3‰；關掉實測時一律 40‰ |
+| `src/NewWorld.Rpg/LifeSession.People.cs` | 2 | New-World 人-1、人-3～人-5：兄弟姊妹人數權重；好感淡去速度、共同記憶筆數、人物每段死於世界大事／成婚／升遷／落魄的機率 |
+| `src/NewWorld.Rpg/People.cs` | 1 | New-World 人-3：各種關係剛建立時的好感 |
 | `src/NewWorld.Rpg/Encounters.cs` | 1 | New-World 怪-12：怪物稀有度＝100÷(1＋挑戰等級) |
 | `src/NewWorld.Rpg/LifeSession.Combat.cs` | 6 | New-World 戰-5～戰-10：重要戰鬥的戰力門檻、擊中次數與輪數、穩紮穩打加成、傷害、撤退與談判難度、殘疾機率 |
 | `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 4 | New-World 業-4～業-7、業-10：偉業門檻；名聲換成功率；惡名震懾機率 |

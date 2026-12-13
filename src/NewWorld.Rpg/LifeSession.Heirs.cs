@@ -62,6 +62,24 @@ public sealed partial class LifeSession
             return;
         c.Spouse = name;
         c.Biography.Add($"{Age} 歲：與{name}成婚。");
+        // 人-1：配偶是具名人物；原本就認識的人（例：旅伴莉恩）直接成為配偶。
+        if (c.People.FirstOrDefault(p => p.Name == name && p.Alive) is { } known)
+        {
+            known.Kin = "配偶";
+            if (known.Relation is "戀人" or "朋友" or "摯友")
+                known.Relation = "";
+            known.Opinion = Math.Max(known.Opinion, 70);
+        }
+        else
+        {
+            var sex = c.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male;
+            var age = Math.Max(Race.Years(16), Age + Race.Years(PNext(11) - 5));
+            c.People.Add(new Person
+            {
+                Name = name, Sex = sex, Race = c.Birth.Race, Kin = "配偶", Opinion = 70, Rank = c.Rank,
+                BirthWorldDay = WorldDay - age * DemoSettlementHistory.DaysPerYear - PNext(DemoSettlementHistory.DaysPerYear),
+            });
+        }
     }
 
     /// <summary>承-9：隨機一個異性的名字（姓氏隨機）。</summary>
@@ -147,6 +165,7 @@ public sealed partial class LifeSession
                 s.Crown(id);
         }
         c.Biography.Add($"{s.Age} 歲：{p.Name}去世，你{(heir ? "繼承了家業" : "分到了一份家產")}。");
+        s.InheritFamily(parent, child); // 人-1
         s.AgeAbilities(); // 判-7：已經上了年紀的子女，補上這些年的衰老
         return s;
     }

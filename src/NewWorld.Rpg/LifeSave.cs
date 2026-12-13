@@ -49,6 +49,13 @@ public sealed record LifeSaveData
     public string? Spouse { get; init; }
 
     public AncestorInfo[] Ancestors { get; init; } = Array.Empty<AncestorInfo>();
+
+    /// <summary>人-1：具名人物與人物用的亂數抽到第幾次（舊存檔沒有＝沒有人物）。</summary>
+    public PersonSave[] People { get; init; } = Array.Empty<PersonSave>();
+
+    public ulong PeopleDraws { get; init; }
+
+    public int PeopleLastDay { get; init; }
     public Dictionary<string, int> Counters { get; init; } = new();
     public string Rank { get; init; } = "";
     public int Residence { get; init; }
@@ -213,6 +220,9 @@ public sealed partial class LifeSession
             Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive)).ToArray(),
             Spouse = c.Spouse,
             Ancestors = c.Ancestors.ToArray(),
+            People = c.People.Select(p => p.ToSave()).ToArray(),
+            PeopleDraws = _peopleDraws,
+            PeopleLastDay = _peopleLastDay,
             Counters = new Dictionary<string, int>(c.Counters, StringComparer.Ordinal),
             Rank = c.Rank,
             Residence = c.Residence,
@@ -286,6 +296,9 @@ public sealed partial class LifeSession
         c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive }));
         c.Spouse = data.Spouse;
         c.Ancestors.AddRange(data.Ancestors);
+        c.People.AddRange(data.People.Select(Person.FromSave));
+        _peopleDraws = data.PeopleDraws;
+        _peopleLastDay = data.People.Length == 0 ? data.Days : data.PeopleLastDay;
         foreach (var (k, v) in data.Counters)
             c.Counters[k] = v;
         c.Biography.AddRange(data.Biography);
