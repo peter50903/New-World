@@ -121,6 +121,26 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void StoryChainsFindANamedPersonUntilHeDies()
+    {
+        // 人-8：人物:名字。
+        var s = Born();
+        Assert.False(s.HoldsForTest("人物:艾德溫"));
+        s.ApplyForTest("結識:朋友:路人:男;結識:朋友:艾德溫:男");
+        Assert.True(s.HoldsForTest("人物:艾德溫"));
+        s.PresentForTest(new LifeEvent("測試鏈", "成年", null, 1, false, LifeCondition.ParseList("人物:艾德溫", "測試"), "兄弟", "{人物}來了。",
+            new[] { new LifeEventOption(1, "好", Array.Empty<LifeCondition>(), null, 0, LifeEffect.ParseList("好感+30", "測試"), "", Array.Empty<LifeEffect>(), "") }));
+        Assert.Contains(s.Prompt.Lines, l => l.Contains("艾德溫來了", StringComparison.Ordinal) || l.Contains("[[人物:艾德溫]]來了", StringComparison.Ordinal));
+        var edwin = Assert.Single(s.Character.People, p => p.Name == "艾德溫");
+        s.Choose(0);
+        Assert.Contains(edwin.Memories, m => m.Contains("〈兄弟〉", StringComparison.Ordinal)); // 選出的是他，不是路人
+        Assert.DoesNotContain(s.Character.People.Single(p => p.Name == "路人").Memories, m => m.Contains("〈兄弟〉", StringComparison.Ordinal));
+        s.ApplyForTest("結識:朋友:艾德溫:男;人物死亡:測試");
+        Assert.False(s.HoldsForTest("人物:艾德溫"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("人物:", "測試"));
+    }
+
+    [Fact]
     public void BadPeopleSyntaxIsRejected()
     {
         Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("結識:師父", "測試"));

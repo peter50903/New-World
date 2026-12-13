@@ -24,6 +24,13 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 throw new InvalidDataException($"{where}：條件「{text}」的關係「{badRelation}」不存在，可用：{string.Join("、", Relations.All)}。");
             return new LifeCondition(prefix.TrimEnd(':'), "", text[prefix.Length..]);
         }
+        // 人-8：人物:名字＝那個具名人物還活著（事件會選出他）。
+        if (text.StartsWith("人物:", StringComparison.Ordinal))
+        {
+            if (text.Length <= 3 || text[3..].Contains('|'))
+                throw new InvalidDataException($"{where}：條件「{text}」要寫一個名字。");
+            return new LifeCondition("人物", "", text[3..]);
+        }
         // 人-11～人-14：宿敵:歸來|背叛|得勢|弱點不明|弱點已知。
         if (text.StartsWith("宿敵:", StringComparison.Ordinal))
         {
