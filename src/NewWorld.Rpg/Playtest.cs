@@ -97,6 +97,7 @@ public static class Playtest
                 var presented = new HashSet<string>(StringComparer.Ordinal);
                 session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
                 session.OnResolve = report.Resolved;
+                session.OnWorldFlags = report.WorldFlagsSeen;
                 ChildInfo? next = null;
                 try
                 {
@@ -264,6 +265,17 @@ public sealed class PlaytestReport
         _spells.Add(c.Counters.GetValueOrDefault("施法"));
         _goodFame.Add(c.GoodFame);
         _badFame.Add(c.BadFame);
+        // 參-11：偉業門檻用的分布。
+        foreach (var key in new[] { "交手", "殺人", "斬殺魔物", "施法", "遷居", "最多金幣", "地城通關", "死裡逃生", "治癒" })
+            Spread(key, c.Counters.GetValueOrDefault(key));
+        Spread("精通技能", c.Expertise.Count);
+        Spread("熟練技能", c.Proficiencies.Count);
+        Spread("馴服的部屬", c.Followers.Count(f => Encounters.Beings.Values.Any(b => b.Tame == f)));
+        Spread("殘疾", c.Disabilities.Count);
+        Spread("子女", c.Children.Count);
+        Spread("相當人類的歲數", s.HumanAge);
+        Spread("善名", c.GoodFame);
+        Spread("惡名", c.BadFame);
         // 戰-3～戰-10：戰鬥結果（傳記裡的「（打贏）」之類）、苦戰得勝、死時的殘疾。
         foreach (var line in c.Biography)
             foreach (var outcome in FightOutcomes)
@@ -339,6 +351,27 @@ public sealed class PlaytestReport
     private int _hardWins, _disabled;
     private readonly Dictionary<string, int> _dragonEvents = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _deeds = new(StringComparer.Ordinal);
+    /// <summary>參-11：成年後每一段出現的世界記號（會動的世界裡量真實的頻率，給凍結世界參考）。</summary>
+    private readonly Dictionary<string, int> _worldFlagPeriods = new(StringComparer.Ordinal);
+    private int _adultPeriods;
+
+    internal void WorldFlagsSeen(IReadOnlyCollection<string> flags)
+    {
+        _adultPeriods++;
+        foreach (var flag in flags)
+            Add(_worldFlagPeriods, flag);
+    }
+
+    /// <summary>參-11：各項統計的分布（偉業門檻用）。</summary>
+    private readonly SortedDictionary<string, List<int>> _spread = new(StringComparer.Ordinal);
+
+    private void Spread(string key, int value)
+    {
+        if (!_spread.TryGetValue(key, out var list))
+            _spread[key] = list = new List<int>();
+        list.Add(value);
+    }
+
     private readonly List<int> _kills = new(), _slain = new(), _spells = new(), _goodFame = new(), _badFame = new();
     private int _noDeeds;
     private readonly List<int> _lineLengths = new();
@@ -398,6 +431,10 @@ public sealed class PlaytestReport
             L($"- 玩家的國度真的宣戰開打：{_wars} 個人生；" + string.Join("、", _warOutcomes.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
             L("- 世界裡的龍（怪-15～怪-18，各世界加總）：" + (_dragonEvents.Count == 0 ? "沒有" : string.Join("、", _dragonEvents.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
         }
+        if (_adultPeriods > 0)
+            L($"- 世界記號每段出現率（成年後 {_adultPeriods} 段）：" + (_worldFlagPeriods.Count == 0 ? "沒有"
+                : string.Join("、", _worldFlagPeriods.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal)
+                    .Select(x => $"{x.Key} {x.Value * 1000.0 / _adultPeriods:0.#}‰"))));
         L();
         L("## 戰鬥（戰-3～戰-10）");
         L("- 戰鬥結果：" + (_fightOutcomes.Count == 0 ? "（沒有戰鬥）" : string.Join("、", FightOutcomes.Where(_fightOutcomes.ContainsKey).Select(o => $"{o} {_fightOutcomes[o]}"))));
@@ -408,6 +445,13 @@ public sealed class PlaytestReport
         static int P80(List<int> xs) => xs.Count == 0 ? 0 : xs.OrderBy(x => x).ElementAt(xs.Count * 4 / 5);
         L($"- 死時的善名：中位 {Median(_goodFame):0}、前 20% 在 {P80(_goodFame)} 以上、最高 {(_goodFame.Count == 0 ? 0 : _goodFame.Max())}；惡名：中位 {Median(_badFame):0}、前 20% 在 {P80(_badFame)} 以上、最高 {(_badFame.Count == 0 ? 0 : _badFame.Max())}");
         L($"- 殺人：中位 {Median(_kills):0}、最多 {(_kills.Count == 0 ? 0 : _kills.Max())}；斬殺魔物：中位 {Median(_slain):0}、最多 {(_slain.Count == 0 ? 0 : _slain.Max())}；施法：中位 {Median(_spells):0}、最多 {(_spells.Count == 0 ? 0 : _spells.Max())}");
+        // 參-11：分布（中位／前 20%／前 5%／前 1%／最多）。
+        static int At(List<int> sorted, double q) => sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * q))];
+        foreach (var (key, values) in _spread)
+        {
+            var sorted = values.OrderBy(x => x).ToList();
+            L($"- 分布・{key}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
+        }
         L();
         L("## 家族（承-3～承-6）");
         L($"- 每一生的子女數：中位 {Median(_childCounts):0}、最多 {(_childCounts.Count == 0 ? 0 : _childCounts.Max())}；沒有子女的 {Pct(_childCounts.Count(n => n == 0))}");

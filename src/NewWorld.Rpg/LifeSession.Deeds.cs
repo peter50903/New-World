@@ -5,13 +5,16 @@ namespace NewWorld.Rpg;
 /// <summary>New-World 業-4～業-9：偉業、生平統計、名聲影響行為與惡名震懾、寫進史書。</summary>
 public sealed partial class LifeSession
 {
-    /// <summary>【TEMP】業-4：名揚天下、惡名昭彰的門檻；開創家族的子女數；壽終正寢的人類年齡。</summary>
-    public const int TempFamousDeed = 110, TempFamilyChildren = 3, TempGoodEndAge = 70;
+    /// <summary>【TEMP】業-4：名揚天下、惡名昭彰的門檻；開創家族的子女數；壽終正寢的人類年齡。
+    /// 2026-12-13 平衡（凍結試玩 1000 生）：善名中位 110、前 20% 169；惡名前 20% 116；相當人類歲數前 20% 74。</summary>
+    public const int TempFamousDeed = 170, TempInfamousDeed = 120, TempFamilyChildren = 3, TempGoodEndAge = 75;
 
     /// <summary>【TEMP】業-10：多子多孫、長命百歲、富可敵國、白手起家、殺人如麻、魔物剋星、百戰之身、地城征服者、浪跡天涯、一代宗師、博學多聞、馴獸大師、傷痕累累的門檻。</summary>
-    public const int TempManyChildren = 6, TempCentenarian = 100, TempRichGold = 5000, TempSelfMadeGold = 1000, TempManyKills = 20,
-        TempMonsterBane = 10, TempManyFights = 40, TempDungeonMaster = 5, TempWanderer = 6, TempGrandMaster = 5, TempPolymath = 10,
-        TempBeastMaster = 3, TempScarred = 3;
+    /// 2026-12-13 平衡（凍結試玩 1000 生的分布）：精通中位 6／前 5% 10；熟練中位 10／前 5% 14；遷居前 5% 12；交手前 5% 29；
+    /// 斬殺魔物最多 6；馴服最多 1；最多金幣前 1% 3451、前 5% 2172；殘疾前 1% 2；施法前 20% 10、前 5% 14。
+    public const int TempManyChildren = 6, TempCentenarian = 90, TempRichGold = 3000, TempSelfMadeGold = 2000, TempManyKills = 20,
+        TempMonsterBane = 4, TempManyFights = 30, TempDungeonMaster = 5, TempWanderer = 12, TempGrandMaster = 10, TempPolymath = 14,
+        TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 12;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
     private static readonly Lazy<IReadOnlySet<string>> TamedFollowers = new(() => Encounters.Beings.Values.Where(b => b.Tame.Length > 0).Select(b => b.Tame).ToHashSet(StringComparer.Ordinal));
@@ -36,14 +39,14 @@ public sealed partial class LifeSession
         new("攻破地城", false, "", s => s.Character.Counters.GetValueOrDefault("地城通關") > 0),
         new("開拓新城", false, "", s => s.Character.Counters.GetValueOrDefault("建城") > 0),
         new("傳奇之器", true, "得到了傳奇之器", s => s.Character.Items.Any(i => s._catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Rarity is "傳說" or "神器")),
-        new("大法師", false, "", s => s.Character.Expertise.Contains("奧秘")),
+        new("大法師", false, "", s => s.Character.Expertise.Contains("奧秘") && s.Character.Counters.GetValueOrDefault("施法") >= TempArchmageSpells),
         new("聖者", false, "", s => s.Character.Feats.Contains("聖者") || s.Character.Feats.Contains("大祭司")),
         new("化身為龍", true, "浴火化身為龍", s => s.Character.Feats.Contains("龍身")),
         new("成為真神", true, "登上神座，成為真神", s => s.Character.Feats.Contains("真神")),
         new("超凡入聖", false, "", s => s.Character.GearMax("超凡", s._catalog) >= 2),
         new("開創家族", false, "", s => s.Character.Children.Count >= TempFamilyChildren),
         new("名揚天下", false, "", s => s.Character.GoodFame >= TempFamousDeed),
-        new("惡名昭彰", false, "", s => s.Character.BadFame >= TempFamousDeed),
+        new("惡名昭彰", false, "", s => s.Character.BadFame >= TempInfamousDeed),
         new("壽終正寢", false, "", s => !s.Character.Alive && s.Character.CauseOfDeath == "年老" && s.HumanAge >= TempGoodEndAge),
         // 業-10（使用者 2026-12-12：再增加一點偉業）
         new("長命百歲", false, "", s => s.HumanAge >= TempCentenarian),
