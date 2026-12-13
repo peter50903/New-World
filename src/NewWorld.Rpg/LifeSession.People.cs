@@ -435,6 +435,7 @@ public sealed partial class LifeSession
                 p.Opinion = Relations.BaseOpinion("效忠");
                 p.Reason = _current is { } sworn ? $"〈{sworn.Title}〉被你收服" : "被你收服";
                 Remember(p, $"{Age} 歲：被你收服");
+                Character.Biography.Add($"{Age} 歲：收服了{p.Name}。");
                 result.Add($"{LifeText.Mark("人物", p.Name)}向你低頭效忠（{Him(p)}的強項「{p.Strength}」成了你的助力：{LifeText.Mark("技能", Nemesis.SkillOf(p.Strength))}+{Nemesis.TempSwornBonus}）。");
                 break;
             case "人物死亡":

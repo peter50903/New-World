@@ -379,7 +379,46 @@ public sealed class PlaytestReport
         _gold.Add(c.Gold);
         _bestScore.Add(Enum.GetValues<Ability>().Max(a => c.EffectiveScore(a, _catalog)));
         _featCounts.Add(c.Feats.Distinct().Count());
+        NotePeople(c);
         _ = policy;
+    }
+
+    /// <summary>參-17：人物與宿敵的統計。</summary>
+    private readonly Dictionary<string, int> _relationLives = new(StringComparer.Ordinal), _nemesisSources = new(StringComparer.Ordinal);
+    private readonly List<int> _met = new(), _bouts = new(), _nemesisPower = new();
+    private int _nemesisLives, _returns, _returnLives, _betrayals, _betrayalLives, _sworn, _victims, _slainByNemesis, _grudges;
+
+    private void NotePeople(Character c)
+    {
+        var known = c.People.Where(p => p.Kin.Length == 0).ToList();
+        _met.Add(known.Count);
+        foreach (var relation in Relations.All.Where(r => known.Any(p => p.Relation == r)))
+            Add(_relationLives, relation);
+        var nemeses = known.Where(p => p.Relation == "宿敵").ToList();
+        if (nemeses.Count > 0)
+        {
+            _nemesisLives++;
+            _nemesisPower.Add(nemeses.Max(p => p.Power));
+        }
+        foreach (var p in nemeses)
+            Add(_nemesisSources, p.Reason.Contains("〉那個", StringComparison.Ordinal) ? "打鬥（人-16）"
+                : p.Reason == "背叛了你" ? "背叛（人-13）"
+                : p.Bouts.FirstOrDefault() is "弒父" or "弒母" or "仇父" or "仇母" ? "繼承（人-15）"
+                : "事件或好感");
+        _bouts.Add(known.Sum(p => p.Bouts.Count(b => Nemesis.Bouts.Contains(b))));
+        var back = c.Biography.Count(l => l.Contains("：聽說", StringComparison.Ordinal) && l.EndsWith("沒有死。", StringComparison.Ordinal));
+        _returns += back;
+        if (back > 0)
+            _returnLives++;
+        var betrayed = c.Biography.Count(l => l.EndsWith("背叛了你。", StringComparison.Ordinal));
+        _betrayals += betrayed;
+        if (betrayed > 0)
+            _betrayalLives++;
+        _sworn += c.Biography.Count(l => l.Contains("：收服了", StringComparison.Ordinal));
+        _grudges += c.Biography.Count(l => l.EndsWith("結下了仇。", StringComparison.Ordinal));
+        _victims += c.People.Count(p => !p.Alive && p.Death.StartsWith("死在", StringComparison.Ordinal) && p.Death != "死在你手裡");
+        if (known.Any(p => p.Bouts.Contains("弒")))
+            _slainByNemesis++;
     }
 
     internal void Crash(int life, string where, Exception e)
@@ -499,6 +538,20 @@ public sealed class PlaytestReport
         {
             var sorted = values.OrderBy(x => x).ToList();
             L($"- 分布・{key}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 人物與宿敵（人-1～人-16，參-17）");
+        L("- 死時身邊（含已故）有這種關係的人生：" + string.Join("、", Relations.All.Select(r => $"{Relations.Label(r)} {Pct(_relationLives.GetValueOrDefault(r))}")));
+        L($"- 死時有宿敵的人生 {Pct(_nemesisLives)}；宿敵的來源：" + (_nemesisSources.Count == 0 ? "（沒有）"
+            : string.Join("、", _nemesisSources.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+        L($"- 打鬥生出宿敵 {_grudges} 次；死而復生 {_returns} 次（{Pct(_returnLives)} 的人生）；背叛 {_betrayals} 次（{Pct(_betrayalLives)} 的人生）；收服 {_sworn} 次");
+        L($"- 身邊的人死在宿敵手裡 {_victims} 人；死在宿敵手裡的人生 {Pct(_slainByNemesis)}");
+        foreach (var (name, values) in new[] { ("結識的人", _met), ("交手次數", _bouts), ("宿敵最高威勢（有宿敵的人生）", _nemesisPower) })
+        {
+            if (values.Count == 0)
+                continue;
+            var sorted = values.OrderBy(x => x).ToList();
+            L($"- 分布・{name}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
         }
         L();
         L("## 家族（承-3～承-6）");

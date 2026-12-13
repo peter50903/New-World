@@ -15,7 +15,7 @@ public sealed class PlaytestTests
         Assert.Equal(24, report.Lives);
         Assert.Empty(report.Crashes);
         var md = report.ToMarkdown();
-        foreach (var section in new[] { "## 崩潰與卡住", "## 一生", "## 結局", "## 從沒出現的事件", "## 事件出現過、選項卻從沒出現", "## 記號" })
+        foreach (var section in new[] { "## 崩潰與卡住", "## 一生", "## 結局", "## 從沒出現的事件", "## 事件出現過、選項卻從沒出現", "## 記號", "## 人物與宿敵" })
             Assert.Contains(section, md, StringComparison.Ordinal);
         Assert.True(report.NeverSeen.Count < LifeCatalog.Default.Events.Count); // 至少有事件出現過
         Assert.Equal(md, Playtest.Run(options).ToMarkdown()); // 同樣的設定＝同樣的報告
