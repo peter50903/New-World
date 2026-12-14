@@ -48,6 +48,70 @@ public sealed class PacingTests
     }
 
     [Fact]
+    public void TheFocusIsKeptUntilYouWantToChangeIt()
+    {
+        // 時-5：人生重心選了就沿用，每 5 年提醒一次；介-22：按了「換人生重心」，下一段開始時重選。
+        var s = Born();
+        for (var i = 0; i < 200 && s.Prompt.Title != "人生重心" && !s.Ended; i++)
+            s.Choose(0);
+        Assert.Equal("人生重心", s.Prompt.Title);
+        s.Choose(1);
+        var startAge = s.Age;
+        var focusPrompts = 0;
+        var log = new List<string>();
+        for (var i = 0; i < 150 && !s.Ended && s.Age < startAge + 12; i++)
+        {
+            if (s.Prompt.Title == "人生重心")
+            {
+                focusPrompts++;
+                Assert.StartsWith("照舊・", s.Prompt.Choices[0].Text, StringComparison.Ordinal);
+            }
+            log.AddRange(s.Choose(0));
+        }
+        Assert.InRange(focusPrompts, 1, 3); // 12 年裡大約提醒兩次，不是每半年一次
+        // 時-21：收支合成一句，平靜的時光不會每半年一句（12 年 24 段，句子少於段數）。
+        var summaries = log.Count(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^這.{1,8}你.*收入")); // 這半年／這一年半／這 2 年……（看種族）
+        Assert.InRange(summaries, 1, 23);
+
+        for (var i = 0; i < 100 && (s.Prompt.Title == "人生重心" || s.CanSave == false) && !s.Ended; i++)
+            s.Choose(0);
+        if (s.Ended)
+            return;
+        s.RequestFocusChange();
+        Assert.True(s.FocusChangeRequested);
+        for (var i = 0; i < 20 && s.Prompt.Title != "人生重心" && !s.Ended; i++)
+            s.Choose(0);
+        Assert.True(s.Ended || s.Prompt.Title == "人生重心");
+        Assert.False(s.FocusChangeRequested);
+    }
+
+    [Fact]
+    public void ALifeSavedOnAnEventScreenContinuesExactlyTheSame()
+    {
+        // 介-10：事件畫面也能存，讀回一字不差、之後的發展一樣。
+        var a = Born(7);
+        for (var i = 0; i < 400 && !(a.CanSave && a.Prompt.Title != "人生重心") && !a.Ended; i++)
+            a.Choose(0);
+        Assert.True(a.CanSave);
+        Assert.NotEqual("人生重心", a.Prompt.Title);
+        var (life, world) = LifeSave.Export(a);
+        var b = LifeSave.Import(life, world);
+        Assert.Equal(a.Prompt.Title, b.Prompt.Title);
+        Assert.Equal(a.Prompt.Lines, b.Prompt.Lines);
+        Assert.Equal(a.Prompt.Choices, b.Prompt.Choices);
+        var logA = new List<string>();
+        var logB = new List<string>();
+        for (var i = 0; i < 60 && !a.Ended; i++)
+        {
+            logA.AddRange(a.Choose(i % a.Prompt.Choices.Count));
+            logB.AddRange(b.Choose(i % b.Prompt.Choices.Count));
+            Assert.Equal(a.Prompt.Lines, b.Prompt.Lines);
+        }
+        Assert.Equal(logA, logB);
+        Assert.Equal(a.Character.Biography, b.Character.Biography);
+    }
+
+    [Fact]
     public void CountsSurviveASave()
     {
         var s = Born();

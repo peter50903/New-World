@@ -104,6 +104,13 @@ public partial class Main : Control
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key)
             return;
+        // 介-22：F 換人生重心。
+        if (_session is not null && key.Keycode == Key.F && !MapOpen)
+        {
+            GetViewport().SetInputAsHandled();
+            RequestFocusChange();
+            return;
+        }
         // 介-18：M 開關地圖、Esc 關地圖；地圖開著時不選選項。
         if (_session is not null && key.Keycode == Key.M)
         {
@@ -487,6 +494,10 @@ public partial class Main : Control
         var mapButton = new Button { Text = "地圖（M）", FocusMode = FocusModeEnum.None };
         mapButton.Pressed += () => _ = ToggleMap();
         top.AddChild(mapButton);
+        // 介-22：人生重心選了就沿用，想換隨時按這裡（下一段開始時重選）。
+        _focusButton = new Button { Text = "換人生重心（F）", FocusMode = FocusModeEnum.None, Visible = false };
+        _focusButton.Pressed += RequestFocusChange;
+        top.AddChild(_focusButton);
         _log = new RichTextLabel
         {
             ScrollFollowing = true,
@@ -539,10 +550,33 @@ public partial class Main : Control
         ShowPrompt();
     }
 
+    /// <summary>介-22：按了「換人生重心」——這一段照常，下一段開始時重選。</summary>
+    private void RequestFocusChange()
+    {
+        if (_session is not { Ended: false } session || _busy || session.FocusChangeRequested || session.Prompt.Title == "人生重心" || session.Age < session.AdultYears)
+            return;
+        session.RequestFocusChange();
+        _log.PushColor(new Color(0.6f, 0.8f, 1f));
+        _log.AddText("（下一段開始時重選人生重心。）\n");
+        _log.Pop();
+        UpdateFocusButton();
+    }
+
+    private void UpdateFocusButton()
+    {
+        if (_focusButton is null || _session is null)
+            return;
+        _focusButton.Visible = !_session.Ended && _session.Age >= _session.AdultYears;
+        _focusButton.Disabled = _session.FocusChangeRequested || _session.Prompt.Title == "人生重心";
+    }
+
+    private Button? _focusButton;
+
     private void ShowPrompt()
     {
         var session = _session!;
         var c = session.Character;
+        UpdateFocusButton();
         // 介-4、態-9：善惡與名聲是隱藏的道德指標，不顯示。
         _status.Text = $"{c.Name}｜{c.Birth.Race}｜{session.Age} 歲｜{c.Rank}｜在{session.HereName}{(session.WantedHere ? "（被通緝）" : "")}｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
             + (c.Items.Count == 0 ? "" : $"｜道具 {c.Items.Distinct().Count()} 件");
@@ -862,6 +896,17 @@ public partial class Main : Control
                 throw new InvalidOperationException("沒有出現提示");
             ShowHowToPlay();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // 介-22：換人生重心按得下去，下一段開始時真的請你重選。
+            if (!_session.Ended && _session.Age >= _session.AdultYears && _session.Prompt.Title != "人生重心")
+            {
+                RequestFocusChange();
+                if (!_session.FocusChangeRequested)
+                    throw new InvalidOperationException("換人生重心沒有作用");
+                for (var i = 0; i < 20 && !_session.Ended && _session.Prompt.Title != "人生重心"; i++)
+                    await Choose(0);
+                if (!_session.Ended && _session.Prompt.Title != "人生重心")
+                    throw new InvalidOperationException("按了換人生重心，下一段沒有請你重選");
+            }
             // 介-18：地圖畫得出來、關得掉。
             await ToggleMap();
             if (!MapOpen || _mapLayer!.FindChildren("*", "TextureRect", true, false).Count == 0)

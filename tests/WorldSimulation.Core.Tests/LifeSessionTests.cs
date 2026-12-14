@@ -128,7 +128,7 @@ public sealed class LifeSessionTests
                 continue;
             Assert.Equal(session.AdultYears, session.Age);
             Assert.True(session.HumanAge >= LifeSession.AdultAge);
-            Assert.Contains(session.Prompt.Lines, l => l.Contains($"接下來的{race.PeriodName}", StringComparison.Ordinal));
+            Assert.Contains(session.Prompt.Lines, l => l.Contains($"每{race.PeriodName}", StringComparison.Ordinal));
             Assert.Equal(LifeSession.PeriodDays * race.HalfYearsPerPeriod, session.PeriodLength);
             break; // 世界只推進一次就好（同一個世界物件會被 Born 共用）
         }

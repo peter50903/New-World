@@ -59,7 +59,6 @@ public sealed partial class LifeSession
     /// <summary>時-14：每個事件這一生出現了幾次；時-15：每種世界局勢上一次帶出事件是哪一天。</summary>
     private readonly Dictionary<string, int> _eventTimes = new(StringComparer.Ordinal), _flagLastDay = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DemoSettlementEvent> _worldNews = new(StringComparer.Ordinal);
-    private DemoSettlementEvent? _currentNews;
     private int _lastNewsWeek;
     private ulong _draws;
     private int _days;
@@ -67,6 +66,16 @@ public sealed partial class LifeSession
     private IReadOnlyList<LifeEventOption> _currentOptions = Array.Empty<LifeEventOption>();
     private IReadOnlyList<string?> _currentUses = Array.Empty<string?>(); // 物-5：和 _currentOptions 同順序，這個選擇要用掉的消耗品
     private string? _focus;
+
+    /// <summary>時-5：人生重心選了就沿用——上次選（或確認）的日子、玩家按了「換人生重心」。</summary>
+    private int _focusSinceDay;
+    private bool _wantFocusChange;
+
+    /// <summary>時-21：自動帶過的平靜時光（段數、收入、開銷、要插在結果的哪一行）。</summary>
+    private int _quietPeriods, _quietIncome, _quietCost, _quietAt;
+
+    /// <summary>事件畫面上的世界消息（存檔用文字存，讀回一字不差）。</summary>
+    private string? _currentNewsText, _currentNewsPlace;
     private bool _choosingFocus;
     private long _ruler;
     private int _worldAheadDays;
@@ -189,7 +198,9 @@ public sealed partial class LifeSession
         if (_choosingFocus)
         {
             _choosingFocus = false;
-            _focus = AvailableFocuses()[index].Name;
+            _focus = FocusChoices()[index].Name;
+            _focusSinceDay = _days; // 時-5
+            _wantFocusChange = false;
             RunPeriod(result);
         }
         else if (_fight is not null)
@@ -213,21 +224,24 @@ public sealed partial class LifeSession
             return result;
         }
         _fight = null;
-        Proceed();
+        Proceed(result);
         return result;
     }
 
-    private void Proceed()
+    private void Proceed(List<string>? result = null)
     {
+        result ??= new List<string>();
         while (true)
         {
             if (!Character.Alive)
             {
+                FlushQuiet(result);
                 Prompt = DeathPrompt();
                 return;
             }
             if (_pending.Count > 0)
             {
+                FlushQuiet(result);
                 Present(_pending.Dequeue());
                 return;
             }
@@ -245,10 +259,47 @@ public sealed partial class LifeSession
                 Character.Biography.Add($"{Age} 歲：成年。");
                 continue;
             }
-            _choosingFocus = true;
-            Prompt = FocusPrompt();
-            return;
+            // 時-5：人生重心選了就沿用；第一次、想換、不能選了、或每 5 年提醒一次，才請玩家選。
+            if (NeedFocus())
+            {
+                FlushQuiet(result);
+                _choosingFocus = true;
+                Prompt = FocusPrompt();
+                return;
+            }
+            RunPeriod(result); // 時-21：沿用的人生重心，這一段自動帶過
         }
+    }
+
+    /// <summary>時-5：要不要請玩家選人生重心。</summary>
+    private bool NeedFocus()
+        => _focus is null || _wantFocusChange || AvailableFocuses().All(f => f.Name != _focus)
+            || _days - _focusSinceDay >= TempFocusReminderYears * DemoSettlementHistory.DaysPerYear;
+
+    /// <summary>【TEMP】時-5：每幾年提醒一次要不要換人生重心；時-21：每段一般事件 0、1、2 個的機率（百分比）。</summary>
+    public const int TempFocusReminderYears = 5, TempNoEventPercent = 30, TempOneEventPercent = 45;
+
+    /// <summary>介-22：玩家按了「換人生重心」——這一段照常，下一段開始時重選。</summary>
+    public void RequestFocusChange()
+    {
+        if (!Ended && Age >= AdultYears)
+            _wantFocusChange = true;
+    }
+
+    /// <summary>介-22：已經按了「換人生重心」，還沒到重選的時候。</summary>
+    public bool FocusChangeRequested => _wantFocusChange && !_choosingFocus;
+
+    /// <summary>時-21：把自動帶過的平靜時光合成一句（例：「這 2 年你專心營生。收入……」）。</summary>
+    private void FlushQuiet(List<string> result)
+    {
+        if (_quietPeriods == 0)
+            return;
+        var focus = _catalog.Focuses.FirstOrDefault(f => f.Name == _focus);
+        var days = _quietPeriods * PeriodLength;
+        var span = _quietPeriods == 1 ? $"這{Race.PeriodName}"
+            : $"這 {((double)days / DemoSettlementHistory.DaysPerYear).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} 年";
+        result.Insert(Math.Min(_quietAt, result.Count), $"{span}你{focus?.Description ?? "過日子"}。收入 {_quietIncome} 金幣，開銷 {_quietCost} 金幣。");
+        _quietPeriods = _quietIncome = _quietCost = 0;
     }
 
     // ── 時間 ──
@@ -508,7 +559,12 @@ public sealed partial class LifeSession
         cost *= Race.HalfYearsPerPeriod;
         Character.Gold += income;
         Tally("收入", income); // 業-5
-        result.Add($"這{Race.PeriodName}你{focus.Description}。收入 {income} 金幣，開銷 {cost} 金幣。");
+        // 時-21：收支先記著，到事件或下一個畫面時合成一句。
+        if (_quietPeriods == 0)
+            _quietAt = result.Count;
+        _quietPeriods++;
+        _quietIncome += income;
+        _quietCost += cost;
         if (Character.Gold < cost)
         {
             Character.Gold = 0;
@@ -533,7 +589,8 @@ public sealed partial class LifeSession
             }
         }
         LivePeople(result); // 人-5
-        QueueEvents("成年", EventsPerPeriod);
+        var roll = Next(100); // 時-21：有平靜的時候
+        QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
 
     // ── 事件 ──
@@ -570,12 +627,13 @@ public sealed partial class LifeSession
             rest.AddRange(possible.Where(e => !Fated(e) && (e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id)));
         // 時-18：路線事件（權重 50 以上）條件一成立，就高機率先排進這一段。
         var routes = rest.Where(e => e.Weight >= RouteWeight).ToList();
-        if (count > 0 && routes.Count > 0 && Next(100) < TempRoutePercent)
+        // 時-21：平靜的一段（0 個一般事件）路線事件照樣排得進來。
+        if ((count > 0 || stage == "成年") && routes.Count > 0 && Next(100) < TempRoutePercent)
         {
             var pick = Weighted(routes);
             rest.Remove(pick);
             _pending.Enqueue(pick);
-            count--;
+            count = Math.Max(0, count - 1);
         }
         for (var i = 0; i < count && rest.Count > 0; i++)
         {
@@ -673,7 +731,9 @@ public sealed partial class LifeSession
         _lastSeenDay[PoolOf(e.Id)] = _days; // 怪-12
         _current = e;
         Bind(e); // 人-6
-        _currentNews = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
+        var news = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
+        _currentNewsText = news is null ? null : NewsText(news);
+        _currentNewsPlace = news?.SettlementName;
         var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         OnPresent?.Invoke(e, available);
         // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
@@ -1168,13 +1228,24 @@ public sealed partial class LifeSession
     private LifePrompt FocusPrompt()
     {
         var c = Character;
+        var keep = _focus is not null && AvailableFocuses().Any(f => f.Name == _focus);
         var lines = new[]
         {
             $"第 {Year} 年，你 {Age} 歲。",
             $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}｜在{HereName}{(WantedHere ? "（被通緝）" : "")}",
-            $"接下來的{Race.PeriodName}，你要把心力放在哪裡？",
+            keep && !_wantFocusChange
+                ? $"這幾年你都在{_focus}。接下來要繼續，還是換個方向？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）"
+                : $"從現在起，你要把心力放在哪裡？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）",
         };
-        return new LifePrompt("人生重心", lines, AvailableFocuses().Select(f => new LifeChoice($"{f.Name}：{f.Description}", null, null)).ToArray());
+        return new LifePrompt("人生重心", lines, FocusChoices().Select(f => new LifeChoice(
+            (f.Name == _focus && keep ? "照舊・" : "") + $"{f.Name}：{f.Description}", null, null)).ToArray());
+    }
+
+    /// <summary>時-5：人生重心的選項（現在的重心還能選，就排第一個＝照舊）。</summary>
+    private IReadOnlyList<LifeFocus> FocusChoices()
+    {
+        var all = AvailableFocuses();
+        return all.Where(f => f.Name == _focus).Concat(all.Where(f => f.Name != _focus)).ToList();
     }
 
     /// <summary>態-15：可選的人生重心——沒寫適用身分的給自由人；奴隸只能選寫了「奴隸」的。</summary>
@@ -1247,8 +1318,8 @@ public sealed partial class LifeSession
             .Replace("{所在地}", LifeText.Mark("地點", HereName))
             .Replace("{君主}", RulerName())
             .Replace("{統治者}", World.RulerLine(Here) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
-            .Replace("{世界事件}", _currentNews is { } news ? NewsText(news) : "")
-            .Replace("{事件地點}", _currentNews is { } n ? LifeText.Mark("地點", n.SettlementName) : LifeText.Mark("地點", c.Birth.SettlementName))
+            .Replace("{世界事件}", _currentNewsText ?? "")
+            .Replace("{事件地點}", LifeText.Mark("地點", _currentNewsPlace ?? c.Birth.SettlementName))
             .Replace("{身分}", c.Rank).Replace("{種族}", c.Birth.Race);
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
