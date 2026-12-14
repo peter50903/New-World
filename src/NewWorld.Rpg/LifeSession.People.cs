@@ -486,7 +486,8 @@ public sealed partial class LifeSession
     {
         if (relation != "宿敵")
             return relation;
-        if (Character.People.FirstOrDefault(x => x.IsNemesis) is { } one && one != p)
+        var one = Character.People.FirstOrDefault(x => x.IsNemesis);
+        if (one is not null && one != p)
             return "對手";
         if (one is null && !inherited && !NemesisFated)
             return "對手"; // 命中沒有宿敵
