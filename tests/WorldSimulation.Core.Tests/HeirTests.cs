@@ -59,7 +59,9 @@ public sealed class HeirTests
         Assert.Contains(h.World.Decrees, d => d.Kind == DemoDecreeKind.Crown && d.Person == heir.Name && d.SettlementId == here);
         Assert.Contains(here, h.RuledSettlements);
         Assert.Equal("接續", h.Prompt.Title);
-        h.Choose(0);
+        Assert.True(h.DraftingTraits); // 生-12：接續的子女也重新挑特質
+        while (h.DraftingTraits)
+            h.Choose(0);
         Assert.True(h.CanSave); // 已經成年：直接選人生重心
         Assert.Equal(heir.AgeAt(day), h.Age);
 
@@ -88,7 +90,8 @@ public sealed class HeirTests
         Assert.Equal("騎士", y.Character.Rank);
         Assert.False(y.HoldsForTest("標記:家族仇敵"));
         Assert.DoesNotContain(y.World.Decrees, d => d.Kind == DemoDecreeKind.Crown && d.Person == other.Name);
-        y.Choose(0);
+        while (y.DraftingTraits) // 生-12
+            y.Choose(0);
         Assert.True(y.Age > 5); // 從 5 歲接著過童年
         Assert.Throws<ArgumentException>(() => LifeSession.ContinueAs(s, new ChildInfo { Name = "陌生人·測", Sex = DemoTempSex.Male, BirthWorldDay = day }));
     }

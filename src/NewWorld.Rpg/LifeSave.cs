@@ -33,6 +33,9 @@ public sealed record LifeSaveData
     public string[] Items { get; init; } = Array.Empty<string>();
     public string[] Followers { get; init; } = Array.Empty<string>();
     public string[] Feats { get; init; } = Array.Empty<string>();
+
+    /// <summary>生-12：出生時挑的特質（舊存檔沒有＝空）。</summary>
+    public string[] Traits { get; init; } = Array.Empty<string>();
     public string[] Titles { get; init; } = Array.Empty<string>();
 
     /// <summary>戰-10：殘疾（舊存檔沒有＝沒有殘疾）。</summary>
@@ -228,6 +231,7 @@ public sealed partial class LifeSession
             Items = c.Items.ToArray(),
             Followers = c.Followers.ToArray(),
             Feats = c.Feats.ToArray(),
+            Traits = c.Traits.ToArray(),
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -315,6 +319,7 @@ public sealed partial class LifeSession
         c.Items.AddRange(data.Items);
         c.Followers.AddRange(data.Followers);
         c.Feats.AddRange(data.Feats);
+        c.Traits.AddRange(data.Traits ?? Array.Empty<string>());
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);

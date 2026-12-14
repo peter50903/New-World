@@ -120,13 +120,17 @@ public sealed partial class LifeSession
         Character.Biography.Add($"0 歲：出生於{life.Player.SettlementName}，{life.Player.Race}，{BirthStatuses.Name(life.Player.Status)}出身。");
         _ruler = RulerId();
         _lastNewsWeek = World.CommittedWeeks;
-        Prompt = new LifePrompt(heritage is null ? "新的一生" : "接續", life.Opening.Concat(new[]
+        _openingTitle = heritage is null ? "新的一生" : "接續";
+        _opening = life.Opening.Concat(new[]
         {
             "",
             "── 天賦 ──",
             string.Join("　", Enum.GetValues<Ability>().Select(a => $"{LifeText.Mark("屬性", Rules.Name(a))} {Character.Score(a)}")),
             $"{Race.Name}的種族特長：{LifeText.Mark("專長", Race.Feat)}；{AdultYears} 歲成年，一般能活到 {Race.Lifespan} 歲。",
-        }).ToArray(), new[] { new LifeChoice("開始這一生", null, null) });
+        }).ToArray();
+        // 生-12：開場接著挑特質（特質表是空的才直接開始）。
+        DrawTraits(life.Player.SettlementId, options);
+        Prompt = _traitDraft is not null ? TraitPrompt() : new LifePrompt(_openingTitle, _opening, new[] { new LifeChoice("開始這一生", null, null) });
     }
 
     public DemoObserverWorld World { get; }
@@ -195,6 +199,16 @@ public sealed partial class LifeSession
             throw new ArgumentOutOfRangeException(nameof(index), $"請選 1～{Prompt.Choices.Count}。");
         ChoicesMade++;
         var result = new List<string>();
+        // 生-12：挑特質；還沒挑滿就再挑一個。
+        if (_traitDraft is not null)
+        {
+            PickTrait(index, result);
+            if (_traitDraft is not null)
+            {
+                Prompt = TraitPrompt();
+                return result;
+            }
+        }
         if (_choosingFocus)
         {
             _choosingFocus = false;
@@ -708,6 +722,7 @@ public sealed partial class LifeSession
     /// <summary>測試用：直接把一個事件放上畫面。</summary>
     internal void PresentForTest(LifeEvent e)
     {
+        _traitDraft = null; // 生-12：測試直接放事件，跳過挑特質
         _choosingFocus = false;
         Present(e);
     }
@@ -1210,6 +1225,8 @@ public sealed partial class LifeSession
             "道具" => c.Items.Contains(condition.Value),
             "專長" => c.Feats.Contains(condition.Value),
             "無專長" => !c.Feats.Contains(condition.Value),
+            "特質" => c.Traits.Contains(condition.Value), // 生-12
+            "無特質" => !c.Traits.Contains(condition.Value),
             "有殘疾" => c.Disabilities.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
             "部屬" => c.Followers.Contains(condition.Value),
@@ -1275,6 +1292,7 @@ public sealed partial class LifeSession
             $"世人記得你是{Remembered(c)}。",
             $"遺產 {c.Gold} 金幣",
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
+            $"特質：{(c.Traits.Count == 0 ? "無" : string.Join("、", c.Traits.Select(x => LifeText.Mark("特質", x))))}",
             $"專長：{(c.Feats.Count == 0 ? "無" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))))}",
             $"遺物：{(c.Items.Count == 0 ? "無" : string.Join("、", c.Items.Distinct().Select(x => LifeText.Mark("道具", x))))}",
             $"稱號：{(c.Titles.Count == 0 ? "無" : string.Join("、", c.Titles.Select(x => LifeText.Mark("稱號", x))))}",

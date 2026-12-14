@@ -686,7 +686,7 @@
 | `src/NewWorld.Rpg/LifeChanges.cs` | 1 | New-World 介-27：結果變化標籤一次最多幾個（10） |
 | `src/NewWorld.Rpg/LifeSession.Combat.cs` | 6 | New-World 戰-5～戰-10：重要戰鬥的戰力門檻、擊中次數與輪數、穩紮穩打加成、傷害、撤退與談判難度、殘疾機率 |
 | `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 4 | New-World 業-4～業-7、業-10：偉業門檻；名聲換成功率；惡名震懾機率 |
-| `godot/Scripts/Main.cs` | 2 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度 |
+| `godot/Scripts/Main.cs` | 3 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度；介-24：指令窗最高佔右邊一欄的 55%（多的捲動） |
 | `godot/Scripts/Pixel.cs` | 1 | New-World 介-24、介-26：像素介面配色、道具窗格數（16 格、每列 8 格）、場景圖放大倍數（3）、視窗間距 |
 | `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍 |
 | `src/NewWorld.Rpg/LifeSession.Pages.cs` | 1 | New-World 介-11：史書分頁列幾個國度、幾條大事、看幾年 |
@@ -696,5 +696,6 @@
 | `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |
 | `src/NewWorld.Rpg/WorldLibrary.cs` | 1 | New-World 世-8：世界庫 30 個世界、大地圖、前史 150 年 |
 | `src/NewWorld.Rpg/LifeSession.cs` | 21 | New-World 時-5：每幾年提醒換人生重心；時-21：每段一般事件 0／1／2 個的機率；時-14、時-15：同一個事件一生最多幾次、同一種世界局勢隔幾年才再帶出事件；時-20：每個事件這輩子遇不到的機率；時-12：老死機率的除數；時-18：路線事件 75% 機率優先；時-17：自然恢復每半年 +10、休養生息 +20；態-17：被通緝時營生收入減半；態-16：奴隸商人每 5 個存貨每半年 +1 金幣；判-7：人類 50 歲起力敏體每年 −1、60 歲起智感魅每三年 −1；時-15：附近 6 格、每段最多 2 個世界事件、世界事件冷卻 2 年；時-11～時-14、態-3、態-5、態-9：結算時世人評語、可重複事件冷卻 4 年、成年 16 歲與童年事件年齡、半年一段 2 事件、暗中惡行曝光 30%、起始金幣；態-20 天生性格的亂數範圍；態-20 安分過日子秩序上限 30；權-11 賦稅國策的收入倍率 |
+| `src/NewWorld.Rpg/LifeSession.Traits.cs` | 1 | New-World 生-12：特質抽幾個、挑幾個（10 選 3）；稀有度權重（普通 10、稀有 5、傳說 2） |
 | `src/NewWorld.Rpg/SocialRank.cs` | 4 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位；行-5 地位換算 |
 | `src/NewWorld.Rpg/Rules.cs` | 4 | New-World 判-3：天賦 4d6 去最低換算 20～80；判-5：難度修正 5×(11－難度)；判-6：熟練 +10；態-7：本心區間名稱 |
