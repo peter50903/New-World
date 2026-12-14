@@ -715,7 +715,8 @@ public partial class Main : Control
 
     private static Control Ribbon(string deed, bool fresh)
     {
-        var ribbon = new PanelContainer { TooltipText = deed };
+        // 格子會縮到最小寬度，緞帶要給固定寬度，名字才不會被裁掉。
+        var ribbon = new PanelContainer { TooltipText = deed, CustomMinimumSize = new Vector2(270, 0) };
         ribbon.AddThemeStyleboxOverride("panel", Pixel.Box(Pixel.Back, fresh ? Pixel.Gold : Pixel.Inner, padX: 8, padY: 4));
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         line.AddThemeConstantOverride("separation", 8);
