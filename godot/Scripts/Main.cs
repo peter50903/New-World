@@ -1084,6 +1084,7 @@ public partial class Main : Control
                 await _digest; // 介-11
             var session = _session;
             var chosen = session.Prompt.Choices[index].Text;
+            var before = LifeSnapshot.Of(session); // 介-27
             var result = await Task.Run(() => session.Choose(index));
             _typeFrom = _log.GetTotalCharacterCount();
             _log.PushColor(Pixel.Chosen);
@@ -1091,6 +1092,7 @@ public partial class Main : Control
             _log.Pop();
             foreach (var line in result)
                 _log.AppendText(Rich(line) + "\n");
+            AppendTags(before.Changes(session));
             ShowPrompt();
         }
         finally
@@ -1098,6 +1100,24 @@ public partial class Main : Control
             _busy = false;
         }
     }
+
+    /// <summary>介-27：結果下面一行變化標籤（變好綠、變壞紅、大事金、其他淡色）。</summary>
+    private void AppendTags(IReadOnlyList<ChangeTag> tags)
+    {
+        if (tags.Count == 0)
+            return;
+        var shown = tags.Take(LifeSnapshot.TempMaxTags).Select(t => $"[color=#{ToneColor(t.Tone).ToHtml(false)}]〔{Escape(t.Text)}〕[/color]");
+        var more = tags.Count > LifeSnapshot.TempMaxTags ? $" [color=#{Pixel.Dim.ToHtml(false)}]等 {tags.Count - LifeSnapshot.TempMaxTags} 項[/color]" : "";
+        _log.AppendText(string.Join(" ", shown) + more + "\n");
+    }
+
+    private static Color ToneColor(ChangeTone tone) => tone switch
+    {
+        ChangeTone.Good => Color.FromHtml("#7fd07f"),
+        ChangeTone.Bad => Pixel.Red,
+        ChangeTone.Notable => Pixel.Gold,
+        _ => Pixel.Dim,
+    };
 
     // ── 介-8：重要詞上色與說明 ──
 
@@ -1334,6 +1354,9 @@ public partial class Main : Control
             // 介-23：像素字型載入了。
             if (!Fonts.Pixel)
                 throw new InvalidOperationException("像素字型沒有載入");
+            // 介-27：選過之後有變化標籤。
+            if (!_log.GetParsedText().Contains("〕", StringComparison.Ordinal))
+                throw new InvalidOperationException("沒有出現結果變化標籤");
             // 介-11、介-12、介-25：每一頁選單都畫得出來、史書讀得完、字級能調；選單開著時數字鍵不選選項。
             for (var page = 0; page < Pages.Length; page++)
                 OpenPage(page);
