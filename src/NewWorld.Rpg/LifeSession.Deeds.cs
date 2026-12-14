@@ -6,16 +6,17 @@ namespace NewWorld.Rpg;
 public sealed partial class LifeSession
 {
     /// <summary>【TEMP】業-4：名揚天下、惡名昭彰的門檻；開創家族的子女數；壽終正寢的人類年齡。
-    /// 2026-12-13 平衡（凍結試玩 1000 生）：善名中位 110、前 20% 169；惡名前 20% 116；相當人類歲數前 20% 74。</summary>
-    public const int TempFamousDeed = 170, TempInfamousDeed = 120, TempFamilyChildren = 3, TempGoodEndAge = 75;
+    /// 2026-12-14 平衡（時-21 有平靜的時候之後，一生約 160 個選擇；凍結試玩 1700 生）：善名中位 47、前 20% 71；惡名前 20% 48；子女前 20% 2。</summary>
+    public const int TempFamousDeed = 65, TempInfamousDeed = 45, TempFamilyChildren = 2, TempGoodEndAge = 75;
 
     /// <summary>【TEMP】業-10：多子多孫、長命百歲、富可敵國、白手起家、殺人如麻、魔物剋星、百戰之身、地城征服者、浪跡天涯、一代宗師、博學多聞、馴獸大師、傷痕累累的門檻。</summary>
     /// 2026-12-13 平衡（凍結試玩、世界記號照實測頻率 1500 生的分布）：精通中位 7／前 5% 10／前 1% 12；遷居前 5% 8／前 1% 11；最多金幣前 1% 4199；
     /// 之前（一律 40‰）：精通中位 6／前 5% 10；熟練中位 10／前 5% 14；遷居前 5% 12；交手前 5% 29；
     /// 斬殺魔物最多 6；馴服最多 1；最多金幣前 1% 3451、前 5% 2172；殘疾前 1% 2；施法前 20% 10、前 5% 14。
-    public const int TempManyChildren = 6, TempCentenarian = 90, TempRichGold = 4000, TempSelfMadeGold = 2000, TempManyKills = 20,
-        TempMonsterBane = 4, TempManyFights = 30, TempDungeonMaster = 3, TempWanderer = 9, TempGrandMaster = 11, TempPolymath = 14,
-        TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 12;
+    /// 2026-12-14 平衡（一生約 160 個選擇）：精通前 5% 5；熟練前 5% 10；遷居前 5% 3；交手前 5% 14；殺人前 5% 7；最多金幣前 20% 518、前 1% 2950；子女前 1% 4；施法前 5% 8。
+    public const int TempManyChildren = 5, TempCentenarian = 90, TempRichGold = 3000, TempSelfMadeGold = 600, TempManyKills = 7,
+        TempMonsterBane = 4, TempManyFights = 14, TempDungeonMaster = 3, TempWanderer = 4, TempGrandMaster = 6, TempPolymath = 11,
+        TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 8;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
     private static readonly Lazy<IReadOnlySet<string>> TamedFollowers = new(() => Encounters.Beings.Values.Where(b => b.Tame.Length > 0).Select(b => b.Tame).ToHashSet(StringComparer.Ordinal));
