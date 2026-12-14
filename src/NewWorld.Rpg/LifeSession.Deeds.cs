@@ -15,7 +15,7 @@ public sealed partial class LifeSession
     /// 斬殺魔物最多 6；馴服最多 1；最多金幣前 1% 3451、前 5% 2172；殘疾前 1% 2；施法前 20% 10、前 5% 14。
     /// 2026-12-14 平衡（一生約 160 個選擇）：精通前 5% 5；熟練前 5% 10；遷居前 5% 3；交手前 5% 14；殺人前 5% 7；最多金幣前 20% 518、前 1% 2950；子女前 1% 4；施法前 5% 8。
     public const int TempManyChildren = 5, TempCentenarian = 90, TempRichGold = 3000, TempSelfMadeGold = 600, TempManyKills = 7,
-        TempMonsterBane = 4, TempManyFights = 14, TempDungeonMaster = 3, TempWanderer = 3, TempGrandMaster = 5, TempPolymath = 10,
+        TempMonsterBane = 4, TempManyFights = 14, TempDungeonMaster = 3, TempWanderer = 4, TempGrandMaster = 6, TempPolymath = 11,
         TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 8;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
