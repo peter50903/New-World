@@ -64,6 +64,9 @@ public sealed class Person
 
     public bool Betrayed { get; set; }
 
+    /// <summary>人-17：他就是你這一生唯一的宿敵（之後死了、和好、被收服都還是他）。</summary>
+    public bool IsNemesis { get; set; }
+
     public int AgeAt(int worldDay) => (worldDay - BirthWorldDay) / DemoSettlementHistory.DaysPerYear;
 
     public bool BornBy(int worldDay) => BirthWorldDay <= worldDay;
@@ -71,7 +74,7 @@ public sealed class Person
     internal PersonSave ToSave() => new(Name, Sex, Race, BirthWorldDay, Kin, Relation, Reason, Opinion, Rank, Alive, Death, Spouse, EngineId, EngineSettlement, Memories.ToArray())
     {
         Power = Power, Strength = Strength, Weakness = Weakness, WeaknessKnown = WeaknessKnown, Scars = Scars.ToArray(), Bouts = Bouts.ToArray(),
-        Hidden = Hidden, ReturnDay = ReturnDay, Returned = Returned, Betrayed = Betrayed,
+        Hidden = Hidden, ReturnDay = ReturnDay, Returned = Returned, Betrayed = Betrayed, IsNemesis = IsNemesis,
     };
 
     internal static Person FromSave(PersonSave s)
@@ -92,6 +95,7 @@ public sealed class Person
         p.ReturnDay = s.ReturnDay;
         p.Returned = s.Returned;
         p.Betrayed = s.Betrayed;
+        p.IsNemesis = s.IsNemesis || s.Relation == "宿敵"; // 舊存檔：當時的宿敵就是那一個
         return p;
     }
 }
@@ -111,6 +115,7 @@ public sealed record PersonSave(string Name, DemoTempSex Sex, string Race, int B
     public int ReturnDay { get; init; }
     public bool Returned { get; init; }
     public bool Betrayed { get; init; }
+    public bool IsNemesis { get; init; }
 }
 
 /// <summary>人-2、人-3：關係類型與態度的文字。</summary>

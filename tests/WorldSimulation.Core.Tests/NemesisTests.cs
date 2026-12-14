@@ -89,7 +89,8 @@ public sealed class NemesisTests
             s.Choose(0);
         var back = foes.Where(f => f.Alive || f.Death != "死在你手裡").ToList();
         Assert.NotEmpty(back);
-        Assert.All(back, f => Assert.Equal("宿敵", f.Relation));
+        Assert.All(back, f => Assert.True(Relations.Hostile(f.Relation))); // 人-17：只有一個能是宿敵，其他回來的是對手
+        Assert.True(back.Count(f => f.Relation == "宿敵") <= 1);
         Assert.All(back, f => Assert.NotEmpty(f.Scars));
         Assert.All(back, f => Assert.True(f.Power >= 2));
         Assert.Contains(s.Character.Biography, l => l.Contains("沒有死", StringComparison.Ordinal));
@@ -135,7 +136,7 @@ public sealed class NemesisTests
 
         for (var i = 0; i < 600 && sworn.All(p => p.Relation == "效忠") && !s.Ended; i++)
             s.Choose(0);
-        var traitor = Assert.Single(sworn.Where(p => p.Relation == "宿敵").Take(1));
+        var traitor = Assert.Single(sworn.Where(p => Relations.Hostile(p.Relation)).Take(1));
         Assert.Contains(traitor.Memories, m => m.Contains("背叛了你", StringComparison.Ordinal));
         Assert.Contains(s.Character.Biography, l => l.Contains("背叛了你", StringComparison.Ordinal));
     }
@@ -185,11 +186,11 @@ public sealed class NemesisTests
                 s.Choose(s.Prompt.Choices.Select((c, n) => (c, n)).First(x => x.c.Text is "撤退" or "猛攻" or "爬起來再拚一次" or "拚死一搏").n);
         }
         var foe = Assert.Single(s.Character.People.Where(p => p.Reason.Contains("那個盜匪", StringComparison.Ordinal)).Take(1));
-        Assert.Equal("宿敵", foe.Relation);
+        Assert.Equal(foe.Bouts.Single() == "弒" ? "宿敵" : "對手", foe.Relation); // 人-17：打鬥生出的先是對手
         Assert.Contains(foe.Bouts.Single(), new[] { "敗", "逃", "勝", "弒" });
         Assert.NotEmpty(foe.Strength);
         Assert.Contains(s.Character.Biography, l => l.Contains("結下了仇", StringComparison.Ordinal));
-        Assert.True(s.Character.People.Count(p => p.Alive && p.Relation == "宿敵") <= LifeSession.TempGrudgeMaxNemeses);
+        Assert.True(s.Character.People.Count(p => p.Alive && Relations.Hostile(p.Relation)) <= LifeSession.TempGrudgeMaxNemeses);
     }
 
     [Fact]
@@ -213,12 +214,56 @@ public sealed class NemesisTests
             Assert.True(back.WeaknessKnown);
             Assert.Equal(g.Scars, back.Scars);
             Assert.Equal(g.Bouts, back.Bouts);
+            Assert.True(back.IsNemesis);
         }
         finally
         {
             if (Directory.Exists(folder))
                 Directory.Delete(folder, recursive: true);
         }
+    }
+
+    [Fact]
+    public void ALifeHasOnlyOneNemesis()
+    {
+        // 人-17：一生只有一個宿敵；其他結仇的人只會是對手，就算宿敵死了也一樣。
+        var s = Born();
+        s.ApplyForTest("結識:宿敵:甲:男");
+        s.ApplyForTest("結識:宿敵:乙:男");
+        Assert.Equal("宿敵", s.Character.People.Single(p => p.Name == "甲").Relation);
+        Assert.Equal("對手", s.Character.People.Single(p => p.Name == "乙").Relation);
+        s.ApplyForTest("好感-100"); // 乙恨你入骨也升不上去
+        Assert.Equal("對手", s.Character.People.Single(p => p.Name == "乙").Relation);
+        s.ApplyForTest("關係:宿敵");
+        Assert.Equal("對手", s.Character.People.Single(p => p.Name == "乙").Relation);
+
+        s.ApplyForTest("結識:宿敵:甲:男;人物死亡:測試");
+        s.ApplyForTest("結識:宿敵:丙:男");
+        Assert.Equal("對手", s.Character.People.Single(p => p.Name == "丙").Relation);
+        Assert.Single(s.Character.People, p => p.IsNemesis);
+
+        // 對手一樣適用宿敵的條件（回來的、背叛的可能只是對手）。
+        var c = s.Character.People.Single(p => p.Name == "丙");
+        c.Returned = true;
+        Assert.True(s.HoldsForTest("宿敵:歸來"));
+    }
+
+    [Fact]
+    public void WithoutANemesisTheRivalWhoKilledYouBecomesYourChildsNemesis()
+    {
+        var s = Born();
+        for (var i = 0; i < 400 && s.Age < s.AdultYears + 2 && !s.Ended; i++)
+            s.Choose(0);
+        var day = s.WorldDay;
+        s.Character.Children.Add(new ChildInfo { Name = "遺孤·乙", Sex = DemoTempSex.Male, BirthWorldDay = day - 3 * 365 });
+        s.ApplyForTest("結識:對手:葛雷:男");
+        s.PresentForTest(Duel("關係:對手", new LifeEventOption(1, "迎戰", Array.Empty<LifeCondition>(), null, 0, LifeEffect.ParseList("死亡:死在對手劍下", "測試"), "", Array.Empty<LifeEffect>(), "")));
+        s.Choose(0);
+        Assert.Equal("弒", s.Character.People.Single(p => p.Name == "葛雷").Bouts.Last());
+        var child = LifeSession.ContinueAs(s, s.Character.Children.Single(k => k.Name == "遺孤·乙"));
+        var foe = Assert.Single(child.Character.People, p => p.Name == "葛雷");
+        Assert.Equal("宿敵", foe.Relation);
+        Assert.True(foe.IsNemesis);
     }
 
     [Fact]
