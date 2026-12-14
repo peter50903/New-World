@@ -665,8 +665,8 @@ public sealed partial class LifeSession
     internal bool Fated(LifeEvent e)
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
-            || e.Conditions.Any(c => c.Key is "標記" or "人物" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
-            return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續
+            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+            return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
 
