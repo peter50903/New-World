@@ -1292,6 +1292,12 @@ public partial class Main : Control
             }
             MoveCursor(1);
             await Shot("2-event");
+            // 只在截圖時塞幾件道具，看道具窗的圖示（金框＝穿戴中、紫框＝世界道具）。
+            var c = _session!.Character;
+            c.Items.AddRange(new[] { "精鋼長劍", "皮甲", "治療藥水", "治療藥水", "古地圖", "雄辯者之戒", "精靈斗篷", "獵弓", "全視之眼", "初王之冠", "盜賊工具" });
+            c.Equipped.AddRange(new[] { "精鋼長劍", "皮甲", "雄辯者之戒" });
+            RefreshItems();
+            await Shot("2-items");
             for (var page = 0; page < Pages.Length; page++)
             {
                 OpenPage(page);
