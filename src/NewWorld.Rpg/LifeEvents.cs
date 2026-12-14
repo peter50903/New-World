@@ -295,7 +295,18 @@ public sealed class LifeCatalog
         Events = events;
         Focuses = focuses;
         Glossary = glossary;
+        // 時-14：一步一步推進路線的事件——效果加的計數，是別的事件或選項要累積到 2 以上的條件（例：地盤>=3）。
+        var gates = events.SelectMany(e => e.Conditions.Concat(e.Options.SelectMany(o => o.Conditions)))
+            .Where(c => c.Key.StartsWith("計數:", StringComparison.Ordinal) && int.TryParse(c.Value, out var v)
+                && (c.Op == ">=" && v >= 2 || c.Op == ">" && v >= 1))
+            .Select(c => c.Key[3..]).ToHashSet(StringComparer.Ordinal);
+        ProgressEvents = events.Where(e => !e.Once && e.Conditions.All(c => c.Key != "世界")
+                && e.Options.Any(o => o.Success.Concat(o.Failure).Any(x => x.Key == "計數" && x.Amount > 0 && gates.Contains(x.Target))))
+            .Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
     }
+
+    /// <summary>時-14：推進路線的事件（不受「一生最多兩次」限制，冷卻照舊）。</summary>
+    public IReadOnlySet<string> ProgressEvents { get; }
 
     private static readonly Lazy<LifeCatalog> Loaded = new(() => Load(
         Csv.ReadEmbedded("events.csv").Concat(Csv.ReadEmbedded("encounters.csv")).ToList(), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv")));
