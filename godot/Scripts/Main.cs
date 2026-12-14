@@ -544,7 +544,8 @@ public partial class Main : Control
         var left = new VBoxContainer();
         left.AddThemeConstantOverride("separation", Pixel.Gap);
         columns.AddChild(left);
-        left.AddChild(Pixel.NewWindow(new TextureRect { Texture = Art.Scene, StretchMode = TextureRect.StretchModeEnum.KeepCentered }));
+        _scene = new TextureRect { Texture = Art.Scene(SceneKind.Default), StretchMode = TextureRect.StretchModeEnum.KeepCentered };
+        left.AddChild(Pixel.NewWindow(_scene));
         left.AddChild(ItemWindow());
 
         var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -763,6 +764,9 @@ public partial class Main : Control
     }
 
     // ── 介-24 狀態窗 ──
+
+    /// <summary>介-30：場景窗的小圖（依事件換）。</summary>
+    private TextureRect _scene = null!;
 
     private Label _nameLabel = null!, _infoLabel = null!, _healthText = null!, _goldText = null!, _placeLabel = null!, _wantedLabel = null!;
     private ProgressBar _health = null!;
@@ -1181,6 +1185,7 @@ public partial class Main : Control
         UpdateFocusButton();
         RefreshStatus();
         RefreshItems();
+        _scene.Texture = Art.Scene(SceneKind.Of(session)); // 介-30
         RefreshSheet();
         var prompt = session.Prompt;
         // 介-24：事件標題用金色大字。
@@ -1530,6 +1535,12 @@ public partial class Main : Control
             // 介-23：像素字型載入了。
             if (!Fonts.Pixel)
                 throw new InvalidOperationException("像素字型沒有載入");
+            // 介-30：每一種場景都有圖。
+            foreach (var kind in SceneKind.All)
+            {
+                if (!Art.HasScene(kind))
+                    throw new InvalidOperationException($"沒有「{kind}」的場景圖");
+            }
             // 介-27：選過之後有變化標籤。
             if (!_log.GetParsedText().Contains("〕", StringComparison.Ordinal))
                 throw new InvalidOperationException("沒有出現結果變化標籤");
