@@ -139,6 +139,7 @@ public static class Playtest
                             if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
                                 break;
                         }
+                        report.Chose(session); // 參-19：這個選擇是什麼
                         var pick = Pick(session, policy, random);
                         // 參-16：這個選擇帶來的偉業與道具記在哪個事件、哪個選項上。
                         var source = session.PresentedEvent is { } shown
@@ -383,8 +384,60 @@ public sealed class PlaytestReport
         _bestScore.Add(Enum.GetValues<Ability>().Max(a => c.EffectiveScore(a, _catalog)));
         _featCounts.Add(c.Feats.Distinct().Count());
         NotePeople(c);
+        FinishFeel(s);
         _ = policy;
     }
+
+    /// <summary>參-19：一生的體感——這一生的選擇各是什麼、同一個事件出現幾次、同一種世界局勢帶出幾個事件。</summary>
+    private readonly Dictionary<string, int> _lifeKinds = new(StringComparer.Ordinal), _lifeTimes = new(StringComparer.Ordinal),
+        _lifeFlags = new(StringComparer.Ordinal), _eventTimes = new(StringComparer.Ordinal), _flagMax = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<int>> _kindPerLife = new(StringComparer.Ordinal);
+    private readonly List<int> _repeats = new(), _maxRepeat = new(), _adultYears = new();
+    private LifeEvent? _lastCounted;
+
+    internal void Chose(LifeSession s)
+    {
+        var e = s.PresentedEvent;
+        var kind = s.InFight ? "戰鬥回合" : s.Prompt.Title == "人生重心" ? "人生重心"
+            : e is null ? "其他" : e.Conditions.Any(c => c.Key == "世界") ? "世界事件" : "一般事件";
+        Add(_lifeKinds, kind);
+        if (kind is "世界事件" or "一般事件" && e is not null && !ReferenceEquals(e, _lastCounted))
+        {
+            _lastCounted = e;
+            Add(_lifeTimes, e.Id);
+            foreach (var flag in e.Conditions.Where(c => c.Key == "世界").Select(c => c.Value))
+                Add(_lifeFlags, flag);
+        }
+        if (kind is not ("世界事件" or "一般事件"))
+            _lastCounted = null;
+    }
+
+    private void FinishFeel(LifeSession s)
+    {
+        foreach (var kind in new[] { "人生重心", "一般事件", "世界事件", "戰鬥回合", "其他" })
+        {
+            if (!_kindPerLife.TryGetValue(kind, out var list))
+                _kindPerLife[kind] = list = new List<int>();
+            list.Add(_lifeKinds.GetValueOrDefault(kind));
+        }
+        _repeats.Add(_lifeTimes.Values.Sum(n => n - 1));
+        _maxRepeat.Add(_lifeTimes.Count == 0 ? 0 : _lifeTimes.Values.Max());
+        foreach (var (id, n) in _lifeTimes)
+            _eventTimes[id] = _eventTimes.GetValueOrDefault(id) + n;
+        foreach (var (flag, n) in _lifeFlags)
+            _flagMax[flag] = Math.Max(_flagMax.GetValueOrDefault(flag), n);
+        foreach (var (flag, n) in _lifeFlags)
+            Add(_flagLives, flag);
+        foreach (var (flag, n) in _lifeFlags)
+            _flagTotal[flag] = _flagTotal.GetValueOrDefault(flag) + n;
+        _adultYears.Add(Math.Max(0, s.Age - s.AdultYears));
+        _lifeKinds.Clear();
+        _lifeTimes.Clear();
+        _lifeFlags.Clear();
+        _lastCounted = null;
+    }
+
+    private readonly Dictionary<string, int> _flagLives = new(StringComparer.Ordinal), _flagTotal = new(StringComparer.Ordinal);
 
     /// <summary>參-18：每個人生出現過的事件（量人生有多像）。</summary>
     private readonly List<HashSet<string>> _lifeEvents = new();
@@ -575,6 +628,24 @@ public sealed class PlaytestReport
             var sorted = values.OrderBy(x => x).ToList();
             L($"- 分布・{key}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
         }
+        L();
+        L("## 一生的體感（參-19）");
+        string Dist(List<int> xs) { var o = xs.OrderBy(x => x).ToList(); return o.Count == 0 ? "（沒有）" : $"中位 {At(o, 0.5)}／前 20% {At(o, 0.8)}／最多 {o[^1]}"; }
+        foreach (var (kind, list) in _kindPerLife)
+            L($"- 每一生的選擇・{kind}：{Dist(list)}");
+        var adult = _adultYears.OrderBy(x => x).ToList();
+        if (adult.Count > 0 && _kindPerLife.TryGetValue("人生重心", out var focuses))
+        {
+            var events = _kindPerLife.GetValueOrDefault("一般事件") ?? new List<int>();
+            var worlds = _kindPerLife.GetValueOrDefault("世界事件") ?? new List<int>();
+            double PerYear(List<int> xs) => xs.Count == 0 ? 0 : xs.Zip(_adultYears, (n, y) => y == 0 ? 0.0 : (double)n / y).OrderBy(x => x).ElementAt(xs.Count / 2);
+            L($"- 成年後每年：人生重心 {PerYear(focuses):0.#} 次、一般事件 {PerYear(events):0.#} 個、世界事件 {PerYear(worlds):0.#} 個（中位）");
+        }
+        L($"- 同一個事件在一生裡又出現（重複的次數）：{Dist(_repeats)}；一生裡同一個事件最多出現：{Dist(_maxRepeat)}");
+        L("- 平均每一生出現最多次的事件：" + string.Join("、", _eventTimes.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(12)
+            .Select(x => $"{x.Key}〈{_catalog.Events.First(e => e.Id == x.Key).Title}〉{(double)x.Value / Math.Max(1, Lives):0.#}")));
+        L("- 同一種世界局勢一生裡帶出幾個事件（遇過的人生平均／最多）：" + string.Join("、", _flagTotal.OrderByDescending(x => (double)x.Value / _flagLives[x.Key])
+            .Select(x => $"{x.Key} {(double)x.Value / _flagLives[x.Key]:0.#}／{_flagMax[x.Key]}")));
         L();
         L("## 人生有多像（參-18）");
         string Ratio(double x) => (100 * x).ToString("0.#", CultureInfo.InvariantCulture) + "%";
