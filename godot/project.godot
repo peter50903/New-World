@@ -1,4 +1,4 @@
-; New-World：Godot 4.7.2 .NET 純文字介面（企劃書 介-、時-10）。
+; New-World：Godot 4.7.2 .NET 像素時代風格的文字介面（企劃書 介-、時-10；介-23 基準 1280×720、只照整數倍放大、貼圖不糊）。
 ; 規則與資料都在 src/NewWorld.Rpg 與 src/WorldSimulation.Core，這裡只負責呈現與送出選擇。
 
 config_version=5
@@ -11,8 +11,10 @@ config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
 [display]
 window/size/viewport_width=1280
-window/size/viewport_height=860
+window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/stretch/scale_mode="integer"
 
 [dotnet]
 project/assembly_name="NewWorld.Godot"
@@ -20,3 +22,4 @@ project/assembly_name="NewWorld.Godot"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
