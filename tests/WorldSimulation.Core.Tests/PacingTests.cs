@@ -20,7 +20,18 @@ public sealed class PacingTests
         for (var i = 0; i < 500 && !s.Ended; i++)
             s.Choose(0);
         Assert.NotEmpty(s.Character.SeenEvents);
-        Assert.All(s.Character.SeenEvents, id => Assert.InRange(s.TimesSeen(id), 1, LifeSession.TempTimesPerLife));
+        Assert.All(s.Character.SeenEvents.Where(id => !LifeCatalog.Default.ProgressEvents.Contains(id)),
+            id => Assert.InRange(s.TimesSeen(id), 1, LifeSession.TempTimesPerLife));
+    }
+
+    [Fact]
+    public void StepsOnARouteCanRepeat()
+    {
+        // 時-14：搶地盤直到地盤>=3 才能割據一方（開國之君）——推進路線的事件不受一生兩次的限制。
+        var progress = LifeCatalog.Default.ProgressEvents;
+        Assert.Contains("D1_B3", progress);
+        Assert.DoesNotContain(progress, id => LifeCatalog.Default.Events.First(e => e.Id == id).Once);
+        Assert.DoesNotContain(progress, id => LifeCatalog.Default.Events.First(e => e.Id == id).Conditions.Any(c => c.Key == "世界"));
     }
 
     [Fact]

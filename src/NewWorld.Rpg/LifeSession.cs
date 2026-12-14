@@ -547,7 +547,7 @@ public sealed partial class LifeSession
             OnWorldFlags?.Invoke(_worldFlags); // 參-11：會動的世界裡，每段實際出現的世界記號
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
-            && _eventTimes.GetValueOrDefault(e.Id) < TempTimesPerLife // 時-14：一生最多幾次
+            && (_eventTimes.GetValueOrDefault(e.Id) < TempTimesPerLife || _catalog.ProgressEvents.Contains(e.Id)) // 時-14：一生最多幾次（推進路線的不算）
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
