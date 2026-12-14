@@ -787,7 +787,7 @@ public partial class Main : Control
         {
             var percent = new Label
             {
-                Text = $"{odds:P0}",
+                Text = $"{odds * 100:0}%",
                 HorizontalAlignment = HorizontalAlignment.Right,
                 CustomMinimumSize = new Vector2(72, 0),
                 SizeFlagsVertical = SizeFlags.ShrinkBegin,

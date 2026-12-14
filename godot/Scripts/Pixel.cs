@@ -69,8 +69,8 @@ public static class Pixel
     {
         var t = new Theme { DefaultFont = Fonts.Regular };
         // 視窗、標題、淡字、金字。
-        t.SetTypeVariation("Window", "PanelContainer");
-        t.SetStylebox("panel", "Window", Window());
+        t.SetTypeVariation("PixelWindow", "PanelContainer"); // 不能叫 Window：那是 Godot 內建類別的名字，當不了變體
+        t.SetStylebox("panel", "PixelWindow", Window());
         t.SetStylebox("panel", "PanelContainer", Empty());
         t.SetColor("font_color", "Label", Text);
         t.SetTypeVariation("HeaderLarge", "Label");
@@ -161,7 +161,7 @@ public static class Pixel
     /// <summary>一個視窗（PanelContainer 套 介-24 的框）。</summary>
     public static PanelContainer NewWindow(Control content, bool fill = false)
     {
-        var window = new PanelContainer { ThemeTypeVariation = "Window" };
+        var window = new PanelContainer { ThemeTypeVariation = "PixelWindow" };
         if (fill)
             window.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         window.AddChild(content);
