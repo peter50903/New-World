@@ -5,7 +5,8 @@ using WorldSimulation.Core.World.Demo;
 namespace NewWorld.GodotClient;
 
 /// <summary>
-/// 企劃書 介-1、介-2、時-10：純文字介面。開局畫面（世界來源、出生方式）→ 遊玩畫面（狀態列、故事紀錄、選項按鈕）→ 一生結算。
+/// 企劃書 介-1、介-2、時-10、介-23～介-26：像素時代風格的文字介面。開局畫面（世界來源、出生方式）→ 遊玩畫面
+/// （狀態窗、場景窗、道具窗、訊息窗、指令窗、功能列與選單視窗）→ 一生結算。
 /// 規則全在 NewWorld.Rpg；這裡只呈現 <see cref="LifeSession.Prompt"/> 並送出選擇。世界推進在背景執行緒，
 /// 玩家閱讀與選擇時先算下一段世界（時-10「背景先算」）。
 /// </summary>
@@ -20,7 +21,6 @@ public partial class Main : Control
     };
 
     private VBoxContainer _root = null!;
-    private Label _status = null!;
     private RichTextLabel _log = null!;
     private RichTextLabel _sheet = null!;
     private RichTextLabel _bag = null!;
@@ -28,7 +28,6 @@ public partial class Main : Control
     private RichTextLabel _history = null!;
     private RichTextLabel _timeline = null!;
     private RichTextLabel _family = null!;
-    private TabContainer _tabs = null!;
 
     /// <summary>介-11：正在讀史書（讀的時候世界不能推進）。</summary>
     private Task? _digest;
@@ -36,11 +35,11 @@ public partial class Main : Control
     /// <summary>介-13：這一生存在第幾格。</summary>
     private int _slot = 1;
 
-    /// <summary>介-12：字級。</summary>
-    private int _fontSize = 18;
+    /// <summary>介-12：字級（像素字在 24 最清楚）。</summary>
+    private int _fontSize = TempFontDefault;
 
-    /// <summary>【TEMP】介-12、介-13：字級範圍與每次調整多少；存檔格數。</summary>
-    private const int TempFontMin = 14, TempFontMax = 28, TempFontStep = 2, TempSlots = 5;
+    /// <summary>【TEMP】介-12、介-13：字級範圍、預設與每次調整多少；存檔格數。</summary>
+    private const int TempFontMin = 18, TempFontMax = 30, TempFontStep = 6, TempFontDefault = 24, TempSlots = 5;
 
     /// <summary>【TEMP】介-17：逐字顯示每秒幾個字；介-15：成功率多高算綠、算黃。</summary>
     private const double TempTypeSpeed = 80, TempOddsGood = 0.7, TempOddsFair = 0.4;
@@ -63,20 +62,28 @@ public partial class Main : Control
         _fontSize = LoadFontSize();
         _typewriter = LoadSetting("typewriter", false);
         LoadTips(); // 介-21
-        Theme = new Theme { DefaultFont = Fonts.Regular, DefaultFontSize = _fontSize };
+        Theme = Pixel.Build(_fontSize); // 介-23～介-26
         MigrateLegacySave();
+        var back = new ColorRect { Color = Pixel.Back, MouseFilter = MouseFilterEnum.Ignore };
+        back.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(back);
         var margin = new MarginContainer();
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            margin.AddThemeConstantOverride(side, 24);
+            margin.AddThemeConstantOverride(side, 14);
         AddChild(margin);
         _root = new VBoxContainer();
-        _root.AddThemeConstantOverride("separation", 12);
+        _root.AddThemeConstantOverride("separation", Pixel.Gap);
         margin.AddChild(_root);
 
         if (System.Environment.GetEnvironmentVariable("NEW_WORLD_SMOKE") == "1")
         {
             _ = Smoke();
+            return;
+        }
+        if (System.Environment.GetEnvironmentVariable("NEW_WORLD_SHOT") is { Length: > 0 } shots)
+        {
+            _ = Shots(shots);
             return;
         }
         ShowStart();
@@ -99,28 +106,17 @@ public partial class Main : Control
         _waitLabel.Text = $"{_waitingText}（{_waited:0} 秒）";
     }
 
-    /// <summary>介-16：數字鍵選選項；逐字顯示時任何鍵先把文字顯示完。</summary>
+    /// <summary>
+    /// 介-16、介-24、介-25：數字鍵或 ↑↓＋Enter 選選項；功能列的快捷鍵打開選單；逐字顯示時任何鍵先把文字顯示完。
+    /// </summary>
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key || _session is null)
             return;
-        // 介-22：F 換人生重心。
-        if (_session is not null && key.Keycode == Key.F && !MapOpen)
-        {
-            GetViewport().SetInputAsHandled();
-            RequestFocusChange();
-            return;
-        }
-        // 介-18：M 開關地圖、Esc 關地圖；地圖開著時不選選項。
-        if (_session is not null && key.Keycode == Key.M)
-        {
-            GetViewport().SetInputAsHandled();
-            _ = ToggleMap();
-            return;
-        }
+        // 介-18：M 開關地圖、Esc 關地圖；地圖開著時不做別的事。
         if (MapOpen)
         {
-            if (key.Keycode == Key.Escape)
+            if (key.Keycode is Key.Escape or Key.M)
             {
                 CloseMap();
                 GetViewport().SetInputAsHandled();
@@ -133,19 +129,49 @@ public partial class Main : Control
             GetViewport().SetInputAsHandled();
             return;
         }
+        // 介-25：選單開著時只能切換或關掉選單。
+        var page = Array.FindIndex(Pages, x => x.Key == key.Keycode);
+        if (PageOpen)
+        {
+            if (key.Keycode == Key.Escape)
+                ClosePage();
+            else if (page >= 0)
+                OpenPage(page);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        GetViewport().SetInputAsHandled();
+        switch (key.Keycode)
+        {
+            case Key.F: // 介-22
+                RequestFocusChange();
+                return;
+            case Key.M:
+                _ = ToggleMap();
+                return;
+            case Key.Up:
+                MoveCursor(-1);
+                return;
+            case Key.Down:
+                MoveCursor(1);
+                return;
+            case Key.Enter or Key.KpEnter or Key.Space:
+                Activate(_cursor);
+                return;
+        }
+        if (page >= 0)
+        {
+            OpenPage(page);
+            return;
+        }
         var index = key.Keycode switch
         {
             >= Key.Key1 and <= Key.Key9 => (int)(key.Keycode - Key.Key1),
             >= Key.Kp1 and <= Key.Kp9 => (int)(key.Keycode - Key.Kp1),
             _ => -1,
         };
-        if (index < 0 || _choices is null || !IsInstanceValid(_choices) || !_choices.IsInsideTree() || !_choices.Visible)
-            return;
-        var buttons = _choices.GetChildren().OfType<Button>().Where(b => !b.IsQueuedForDeletion() && b.Visible && !b.Disabled).ToList();
-        if (index >= buttons.Count)
-            return;
-        GetViewport().SetInputAsHandled();
-        buttons[index].EmitSignal(BaseButton.SignalName.Pressed);
+        if (index >= 0)
+            Activate(index);
     }
 
     /// <summary>介-17：從第 from 個字開始逐字顯示（關著就直接顯示）。</summary>
@@ -176,9 +202,9 @@ public partial class Main : Control
     /// <summary>介-15：成功率的顏色。</summary>
     private static Color OddsColor(double chance) => chance switch
     {
-        >= TempOddsGood => new Color(0.66f, 0.9f, 0.63f),
-        >= TempOddsFair => new Color(0.95f, 0.84f, 0.46f),
-        _ => new Color(1f, 0.61f, 0.56f),
+        >= TempOddsGood => Color.FromHtml("#7fd07f"),
+        >= TempOddsFair => Pixel.Gold,
+        _ => Pixel.Red,
     };
 
     // ── 開局 ──
@@ -187,17 +213,24 @@ public partial class Main : Control
     {
         Clear();
         _session = null;
-        _root.AddChild(new Label { Text = "New-World｜冒險人生", ThemeTypeVariation = "HeaderLarge" });
-        _root.AddChild(new Label { Text = "在一個有數百年歷史的世界裡出生，一路活到死亡。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        _commands.Clear();
+        // 介-26：開局畫面也是一個視窗；內容多，可以捲動。
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _root.AddChild(Pixel.NewWindow(scroll, fill: true));
+        var page = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        page.AddThemeConstantOverride("separation", 10);
+        scroll.AddChild(page);
+        page.AddChild(new Label { Text = "New-World｜冒險人生", ThemeTypeVariation = "HeaderLarge" });
+        page.AddChild(new Label { Text = "在一個有數百年歷史的世界裡出生，一路活到死亡。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         // 介-21：怎麼玩。
         var help = new Button { Text = "怎麼玩", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         help.Pressed += ShowHowToPlay;
-        _root.AddChild(help);
+        page.AddChild(help);
 
-        _root.AddChild(FontButtons());
+        page.AddChild(FontButtons());
 
         // 介-10、介-13：存檔欄位——繼續或刪除。
-        _root.AddChild(new Label { Text = "── 存檔 ──" });
+        page.AddChild(new Label { Text = "── 存檔 ──", ThemeTypeVariation = "Gold" });
         for (var i = 1; i <= TempSlots; i++)
         {
             var slot = i;
@@ -218,26 +251,27 @@ public partial class Main : Control
                 });
                 row.AddChild(delete);
             }
-            _root.AddChild(row);
+            page.AddChild(row);
         }
 
-        _root.AddChild(new Label { Text = "── 世界 ──" });
+        page.AddChild(new Label { Text = "── 世界 ──", ThemeTypeVariation = "Gold" });
         var world = new OptionButton();
         foreach (var w in WorldChoices)
             world.AddItem(w);
         world.Selected = Directory.Exists(LibraryFolder) && File.Exists(Path.Combine(LibraryFolder, WorldLibrary.IndexFileName)) ? 0 : 1;
-        _root.AddChild(world);
-        _root.AddChild(new Label
+        page.AddChild(world);
+        page.AddChild(new Label
         {
+            ThemeTypeVariation = "Dim",
             Text = $"世界庫資料夾：{LibraryFolder}\n（從 GitHub Release「world-library-v123」下載 index.json 與 world-*.json.gz 放進這個資料夾）",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
 
-        _root.AddChild(new Label { Text = "── 出生 ──" });
+        page.AddChild(new Label { Text = "── 出生 ──", ThemeTypeVariation = "Gold" });
         var mode = new OptionButton();
         mode.AddItem("全部隨機");
         mode.AddItem("自選");
-        _root.AddChild(mode);
+        page.AddChild(mode);
         var custom = new HBoxContainer();
         var race = new OptionButton();
         race.AddItem("種族隨機");
@@ -258,7 +292,7 @@ public partial class Main : Control
         custom.AddChild(name);
         custom.Visible = false;
         mode.ItemSelected += i => custom.Visible = i == 1;
-        _root.AddChild(custom);
+        page.AddChild(custom);
 
         // 介-13：新的一生存到哪一格（預設第一個空格）。
         var slots = new OptionButton();
@@ -271,7 +305,7 @@ public partial class Main : Control
                 firstEmpty = i;
         }
         slots.Selected = Math.Max(0, firstEmpty - 1);
-        _root.AddChild(slots);
+        page.AddChild(slots);
 
         var start = new Button { Text = "開始這一生", CustomMinimumSize = new Vector2(0, 48) };
         start.Pressed += () =>
@@ -284,7 +318,7 @@ public partial class Main : Control
             }
             StartNew(slot);
         };
-        _root.AddChild(start);
+        page.AddChild(start);
 
         void StartNew(int slot)
         {
@@ -308,11 +342,16 @@ public partial class Main : Control
 
     private const string SettingsPath = "user://settings.cfg";
 
+    /// <summary>介-12：2026-12-14 換成像素字，舊的字級（font_size）不沿用，改記在 font_px。</summary>
     private static int LoadFontSize()
     {
         var config = new ConfigFile();
-        return config.Load(SettingsPath) == Error.Ok ? Math.Clamp((int)config.GetValue("ui", "font_size", 18), TempFontMin, TempFontMax) : 18;
+        var size = config.Load(SettingsPath) == Error.Ok ? (int)config.GetValue("ui", "font_px", TempFontDefault) : TempFontDefault;
+        return SnapFont(size);
     }
+
+    private static int SnapFont(int size)
+        => TempFontMin + (int)Math.Round((Math.Clamp(size, TempFontMin, TempFontMax) - TempFontMin) / (double)TempFontStep) * TempFontStep;
 
     private Control FontButtons()
     {
@@ -321,10 +360,12 @@ public partial class Main : Control
         row.AddChild(new Label { Text = "字級" });
         foreach (var (text, delta) in new[] { ("A－", -TempFontStep), ("A＋", TempFontStep) })
         {
-            var button = new Button { Text = text };
+            var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
             button.Pressed += () => SetFontSize(_fontSize + delta);
             row.AddChild(button);
         }
+        _fontLabel = new Label { Text = $"{_fontSize}", ThemeTypeVariation = "Dim" };
+        row.AddChild(_fontLabel);
         // 介-17：逐字顯示開關。
         var typing = new CheckButton { Text = "逐字", ButtonPressed = _typewriter, FocusMode = FocusModeEnum.None };
         typing.Toggled += on =>
@@ -355,13 +396,17 @@ public partial class Main : Control
 
     private void SetFontSize(int size)
     {
-        _fontSize = Math.Clamp(size, TempFontMin, TempFontMax);
-        Theme.DefaultFontSize = _fontSize;
+        _fontSize = SnapFont(size);
+        Pixel.Resize(Theme, _fontSize);
         var config = new ConfigFile();
         config.Load(SettingsPath);
-        config.SetValue("ui", "font_size", _fontSize);
+        config.SetValue("ui", "font_px", _fontSize);
         config.Save(SettingsPath);
+        if (_fontLabel is not null && IsInstanceValid(_fontLabel))
+            _fontLabel.Text = $"{_fontSize}";
     }
+
+    private Label? _fontLabel;
 
     private static string SlotFolder(int slot) => ProjectSettings.GlobalizePath($"user://life/slot{slot}");
 
@@ -478,65 +523,51 @@ public partial class Main : Control
     {
         Clear();
         _session = session;
-        // 介-4、介-9：左邊故事與選項，右邊常駐角色欄（能力值、熟練技能、道具）。
-        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        columns.AddThemeConstantOverride("separation", 16);
-        _root.AddChild(columns);
-        var main = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        main.AddThemeConstantOverride("separation", 10);
-        columns.AddChild(main);
-        // 介-18：狀態列旁的「地圖」按鈕。
-        var top = new HBoxContainer();
-        top.AddThemeConstantOverride("separation", 10);
-        main.AddChild(top);
-        _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        top.AddChild(_status);
-        var mapButton = new Button { Text = "地圖（M）", FocusMode = FocusModeEnum.None };
-        mapButton.Pressed += () => _ = ToggleMap();
-        top.AddChild(mapButton);
-        // 介-22：人生重心選了就沿用，想換隨時按這裡（下一段開始時重選）。
-        _focusButton = new Button { Text = "換人生重心（F）", FocusMode = FocusModeEnum.None, Visible = false };
-        _focusButton.Pressed += RequestFocusChange;
-        top.AddChild(_focusButton);
+        _commands.Clear();
+        _page = -1;
+        // 介-24：上面是狀態窗，中間左邊場景窗與道具窗、右邊訊息窗與指令窗，下面是功能列；選單視窗蓋在中間（介-25）。
+        _root.AddChild(StatusWindow());
+        var middle = new Control { SizeFlagsVertical = SizeFlags.ExpandFill };
+        _root.AddChild(middle);
+        var columns = new HBoxContainer();
+        columns.SetAnchorsPreset(LayoutPreset.FullRect);
+        columns.AddThemeConstantOverride("separation", Pixel.Gap);
+        middle.AddChild(columns);
+
+        var left = new VBoxContainer();
+        left.AddThemeConstantOverride("separation", Pixel.Gap);
+        columns.AddChild(left);
+        left.AddChild(Pixel.NewWindow(new TextureRect { Texture = Art.Scene, StretchMode = TextureRect.StretchModeEnum.KeepCentered }));
+        left.AddChild(ItemWindow());
+
+        var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        right.AddThemeConstantOverride("separation", Pixel.Gap);
+        columns.AddChild(right);
         _log = new RichTextLabel
         {
             ScrollFollowing = true,
             BbcodeEnabled = true,
             SelectionEnabled = true,
+            FocusMode = FocusModeEnum.None, // ↑↓ 留給指令窗的游標
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        main.AddChild(_log);
+        right.AddChild(Pixel.NewWindow(_log, fill: true));
         _log.GuiInput += e =>
         {
             if (_typing && e is InputEventMouseButton { Pressed: true })
                 FinishTyping();
         };
+        var command = new VBoxContainer();
+        command.AddThemeConstantOverride("separation", 4);
         _choices = new VBoxContainer();
-        _choices.AddThemeConstantOverride("separation", 6);
-        main.AddChild(_choices);
-        // 介-11：右側分頁——角色、背包、偉業、史書。
-        var side = new VBoxContainer { CustomMinimumSize = new Vector2(340, 0) };
-        columns.AddChild(side);
-        side.AddChild(FontButtons());
-        _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        side.AddChild(_tabs);
-        RichTextLabel Page(string title)
-        {
-            var page = new RichTextLabel { Name = title, BbcodeEnabled = true, SizeFlagsVertical = SizeFlags.ExpandFill, FitContent = false };
-            _tabs.AddChild(page);
-            return page;
-        }
-        _sheet = Page("角色");
-        _bag = Page("背包");
-        _deeds = Page("偉業");
-        _history = Page("史書");
-        _timeline = Page("年表"); // 介-19
-        _family = Page("人物"); // 介-20、人-7
-        _tabs.TabChanged += tab =>
-        {
-            if (tab == 3)
-                _ = RefreshHistory();
-        };
+        _choices.AddThemeConstantOverride("separation", 2);
+        command.AddChild(_choices);
+        command.AddChild(new Label { Text = "↑↓ 選擇　Enter 決定　數字鍵直接選", ThemeTypeVariation = "Dim" });
+        right.AddChild(Pixel.NewWindow(command));
+
+        middle.AddChild(MenuWindow());
+        _root.AddChild(FunctionBar());
+
         _typing = false;
         _typeFrom = 0;
         if (resumed)
@@ -548,6 +579,395 @@ public partial class Main : Control
         }
         Tip("開始"); // 介-21
         ShowPrompt();
+    }
+
+    // ── 介-24 狀態窗 ──
+
+    private Label _nameLabel = null!, _infoLabel = null!, _healthText = null!, _goldText = null!, _placeLabel = null!, _wantedLabel = null!;
+    private ProgressBar _health = null!;
+
+    private Control StatusWindow()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 20);
+        _nameLabel = new Label { ThemeTypeVariation = "Gold" };
+        _infoLabel = new Label();
+        row.AddChild(_nameLabel);
+        row.AddChild(_infoLabel);
+        var health = new HBoxContainer();
+        health.AddThemeConstantOverride("separation", 8);
+        health.AddChild(new Label { Text = "健康" });
+        _health = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(120, 18), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        health.AddChild(_health);
+        _healthText = new Label();
+        health.AddChild(_healthText);
+        row.AddChild(health);
+        var gold = new HBoxContainer();
+        gold.AddThemeConstantOverride("separation", 8);
+        gold.AddChild(new Label { Text = "金幣" });
+        _goldText = new Label { ThemeTypeVariation = "Gold" };
+        gold.AddChild(_goldText);
+        row.AddChild(gold);
+        _placeLabel = new Label
+        {
+            ThemeTypeVariation = "Dim",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        row.AddChild(_placeLabel);
+        _wantedLabel = new Label { Text = "被通緝", Visible = false };
+        _wantedLabel.AddThemeColorOverride("font_color", Pixel.Red);
+        row.AddChild(_wantedLabel);
+        return Pixel.NewWindow(row);
+    }
+
+    /// <summary>介-24、態-9：善惡與名聲是隱藏的道德指標，不顯示。</summary>
+    private void RefreshStatus()
+    {
+        var session = _session!;
+        var c = session.Character;
+        _nameLabel.Text = c.Name;
+        _infoLabel.Text = $"{c.Birth.Race}・{session.Age} 歲・{c.Rank}";
+        _health.MaxValue = Math.Max(1, session.MaxHealth);
+        _health.Value = Math.Clamp(c.Health, 0, session.MaxHealth);
+        _healthText.Text = $"{c.Health}/{session.MaxHealth}";
+        _goldText.Text = $"{c.Gold}";
+        _placeLabel.Text = $"第 {session.Year} 年・在{session.HereName}";
+        _wantedLabel.Visible = session.WantedHere;
+    }
+
+    // ── 介-24 道具窗 ──
+
+    private GridContainer _itemGrid = null!;
+    private Label _itemNote = null!;
+
+    private Control ItemWindow()
+    {
+        var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 6);
+        column.AddChild(new Label { Text = "道具", ThemeTypeVariation = "Gold" });
+        _itemGrid = new GridContainer { Columns = Pixel.ItemColumns };
+        _itemGrid.AddThemeConstantOverride("h_separation", 6);
+        _itemGrid.AddThemeConstantOverride("v_separation", 6);
+        column.AddChild(_itemGrid);
+        _itemNote = new Label
+        {
+            ThemeTypeVariation = "Dim",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            ClipText = true,
+            CustomMinimumSize = new Vector2(Pixel.ItemColumns * 58 - 6, 0),
+        };
+        column.AddChild(_itemNote);
+        return Pixel.NewWindow(column, fill: true);
+    }
+
+    /// <summary>介-24：同名道具疊一格、穿戴中的金框、世界道具紫框；放不下時最後一格寫「＋N」。</summary>
+    private void RefreshItems()
+    {
+        var c = _session!.Character;
+        foreach (var child in _itemGrid.GetChildren())
+            child.QueueFree();
+        var catalog = LifeCatalog.Default;
+        var items = c.Items.Distinct().ToList();
+        var ordered = items.Where(c.Equipped.Contains).Concat(items.Where(i => !c.Equipped.Contains(i))).ToList();
+        var shown = ordered.Count > Pixel.ItemSlots ? ordered.Take(Pixel.ItemSlots - 1).ToList() : ordered;
+        foreach (var item in shown)
+        {
+            var world = catalog.Glossary.GetValueOrDefault(("道具", item)) is { World.Length: > 0 };
+            var worn = c.Equipped.Contains(item);
+            var count = c.Items.Count(x => x == item);
+            var slot = ItemSlot(worn ? Pixel.Gold : world ? Pixel.Purple : Pixel.Inner, Art.Icon(item), count > 1 ? $"{count}" : null);
+            var note = $"{item}{(worn ? "（穿戴中）" : "")}{(count > 1 ? $"×{count}" : "")}：{Describe("道具", item).Replace("\n", "　")}";
+            slot.MouseEntered += () => _itemNote.Text = note;
+            slot.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { Pressed: true })
+                    _itemNote.Text = note;
+            };
+            _itemGrid.AddChild(slot);
+        }
+        if (ordered.Count > shown.Count)
+        {
+            var more = ItemSlot(Pixel.Inner, null, $"＋{ordered.Count - shown.Count}");
+            more.MouseEntered += () => _itemNote.Text = $"還有 {ordered.Count - shown.Count} 件道具，按 I 看完整清單。";
+            more.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    OpenPage(1);
+            };
+            _itemGrid.AddChild(more);
+        }
+        for (var i = shown.Count + (ordered.Count > shown.Count ? 1 : 0); i < Pixel.ItemSlots; i++)
+            _itemGrid.AddChild(ItemSlot(Pixel.Inner, null, null));
+        _itemNote.Text = items.Count == 0 ? "（身上沒有道具）" : "滑鼠移到格子上看說明；按 I 看完整清單。";
+    }
+
+    private static PanelContainer ItemSlot(Color border, Texture2D? icon, string? corner)
+    {
+        var slot = new PanelContainer { CustomMinimumSize = new Vector2(52, 52) };
+        slot.AddThemeStyleboxOverride("panel", Pixel.Box(Pixel.Back, border, padX: 0, padY: 0));
+        var box = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        slot.AddChild(box);
+        if (icon is not null)
+        {
+            var picture = new TextureRect { Texture = icon, StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Ignore };
+            picture.SetAnchorsPreset(LayoutPreset.FullRect);
+            box.AddChild(picture);
+        }
+        if (corner is not null)
+        {
+            var label = new Label
+            {
+                Text = corner,
+                HorizontalAlignment = icon is null ? HorizontalAlignment.Center : HorizontalAlignment.Right,
+                VerticalAlignment = icon is null ? VerticalAlignment.Center : VerticalAlignment.Bottom,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            label.SetAnchorsPreset(LayoutPreset.FullRect);
+            label.AddThemeConstantOverride("outline_size", 4);
+            label.AddThemeColorOverride("font_outline_color", Pixel.Back);
+            box.AddChild(label);
+        }
+        return slot;
+    }
+
+    // ── 介-24 指令窗 ──
+
+    /// <summary>指令窗的一行：▶ 游標、選項文字（後面接淡色的檢定）、成功率。</summary>
+    private sealed class Command
+    {
+        public required PanelContainer Row { get; init; }
+        public required TextureRect Cursor { get; init; }
+        public required Action Run { get; init; }
+        public bool Enabled { get; set; } = true;
+    }
+
+    private readonly List<Command> _commands = new();
+    private int _cursor;
+
+    private void ClearCommands()
+    {
+        foreach (var child in _choices.GetChildren())
+            child.QueueFree();
+        _commands.Clear();
+        _cursor = 0;
+    }
+
+    /// <summary>介-24：加一行選項（rich＝已轉好的 BBCode，重要詞照 介-8 上色）。</summary>
+    private void AddCommand(string rich, string? check, double? chance, string tooltip, Action run)
+    {
+        var index = _commands.Count;
+        var row = new PanelContainer { TooltipText = tooltip, MouseDefaultCursorShape = CursorShape.PointingHand };
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", 8);
+        row.AddChild(line);
+        var cursor = new TextureRect
+        {
+            Texture = Art.Cursor,
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(24, Fonts.Regular.GetHeight(_fontSize)),
+            SizeFlagsVertical = SizeFlags.ShrinkBegin,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        line.AddChild(cursor);
+        var label = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = true,
+            ScrollActive = false,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        label.AppendText($"{index + 1} {rich}" + (check is null ? "" : $"　[color=#{Pixel.Dim.ToHtml(false)}]{Escape(check)}[/color]"));
+        line.AddChild(label);
+        if (chance is { } odds)
+        {
+            var percent = new Label
+            {
+                Text = $"{odds:P0}",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                CustomMinimumSize = new Vector2(72, 0),
+                SizeFlagsVertical = SizeFlags.ShrinkBegin,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            percent.AddThemeColorOverride("font_color", OddsColor(odds));
+            line.AddChild(percent);
+        }
+        row.MouseEntered += () => Point(index);
+        row.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                Activate(index);
+        };
+        _commands.Add(new Command { Row = row, Cursor = cursor, Run = run });
+        _choices.AddChild(row);
+        Point(_cursor);
+    }
+
+    private static string Escape(string text) => text.Replace("[", "[lb]");
+
+    /// <summary>介-24：游標移到第 index 行（滑鼠移上去、或按 ↑↓）。</summary>
+    private void Point(int index)
+    {
+        if (index < 0 || index >= _commands.Count)
+            return;
+        _cursor = index;
+        for (var i = 0; i < _commands.Count; i++)
+            _commands[i].Cursor.SelfModulate = i == index ? Colors.White : Colors.Transparent;
+    }
+
+    private void MoveCursor(int step)
+    {
+        if (_commands.Count == 0)
+            return;
+        Point((_cursor + step + _commands.Count) % _commands.Count);
+    }
+
+    /// <summary>介-16、介-24：決定第 index 行（逐字顯示中、選單開著、正在算的時候不行）。</summary>
+    private void Activate(int index)
+    {
+        if (_typing || PageOpen || MapOpen || index < 0 || index >= _commands.Count || !_commands[index].Enabled)
+            return;
+        Point(index);
+        _commands[index].Run();
+    }
+
+    private void SetCommandsEnabled(bool enabled)
+    {
+        foreach (var command in _commands)
+        {
+            command.Enabled = enabled;
+            if (IsInstanceValid(command.Row))
+                command.Row.Modulate = enabled ? Colors.White : new Color(1, 1, 1, 0.5f);
+        }
+    }
+
+    // ── 介-24 功能列、介-25 選單視窗 ──
+
+    private static readonly (string Name, Key Key)[] Pages =
+    {
+        ("角色", Key.C), ("道具", Key.I), ("人物", Key.P), ("偉業", Key.D), ("史書", Key.H), ("年表", Key.T), ("設定", Key.O),
+    };
+
+    private const int HistoryPage = 4;
+    private PanelContainer _menu = null!;
+    private Label _menuTitle = null!;
+    private readonly List<Control> _pages = new();
+    private readonly List<Button> _pageButtons = new();
+    private int _page = -1;
+
+    private bool PageOpen => _page >= 0;
+
+    private Control MenuWindow()
+    {
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 8);
+        var header = new HBoxContainer();
+        _menuTitle = new Label { ThemeTypeVariation = "HeaderLarge", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        header.AddChild(_menuTitle);
+        header.AddChild(new Label { Text = "C I P D H T O 切換　Esc 關閉", ThemeTypeVariation = "Dim", SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        column.AddChild(header);
+        _pages.Clear();
+        RichTextLabel Page()
+        {
+            var page = new RichTextLabel { BbcodeEnabled = true, SelectionEnabled = true, FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
+            column.AddChild(page);
+            _pages.Add(page);
+            return page;
+        }
+        _sheet = Page();
+        _bag = Page();
+        _family = Page(); // 介-20、人-7
+        _deeds = Page();
+        _history = Page();
+        _timeline = Page(); // 介-19
+        // 設定：字級、逐字、提示、怎麼玩。
+        var settings = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
+        settings.AddThemeConstantOverride("separation", 12);
+        settings.AddChild(FontButtons());
+        var help = new Button { Text = "怎麼玩", SizeFlagsHorizontal = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
+        help.Pressed += ShowHowToPlay;
+        settings.AddChild(help);
+        column.AddChild(settings);
+        _pages.Add(settings);
+        _menu = Pixel.NewWindow(column);
+        _menu.SetAnchorsPreset(LayoutPreset.FullRect);
+        _menu.Visible = false;
+        return _menu;
+    }
+
+    private Control FunctionBar()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 10);
+        _pageButtons.Clear();
+        for (var i = 0; i < Pages.Length - 1; i++)
+            row.AddChild(PageButton(i));
+        var map = new Button { Text = "地圖 M", ThemeTypeVariation = "Command", FocusMode = FocusModeEnum.None };
+        map.Pressed += () => _ = ToggleMap();
+        row.AddChild(map);
+        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        // 介-22：人生重心選了就沿用，想換隨時按這裡（下一段開始時重選）。
+        _focusButton = new Button { Text = "換重心 F", ThemeTypeVariation = "Command", FocusMode = FocusModeEnum.None, Visible = false };
+        _focusButton.Pressed += RequestFocusChange;
+        row.AddChild(_focusButton);
+        row.AddChild(PageButton(Pages.Length - 1));
+        return Pixel.NewWindow(row);
+
+        Button PageButton(int page)
+        {
+            var button = new Button { Text = $"{Pages[page].Name} {Pages[page].Key}", ThemeTypeVariation = "Command", FocusMode = FocusModeEnum.None };
+            button.Pressed += () =>
+            {
+                if (!_typing)
+                    OpenPage(page);
+            };
+            while (_pageButtons.Count <= page)
+                _pageButtons.Add(null!);
+            _pageButtons[page] = button;
+            return button;
+        }
+    }
+
+    /// <summary>介-25：打開第 page 頁（已經開著同一頁＝關掉）。</summary>
+    private void OpenPage(int page)
+    {
+        if (_page == page)
+        {
+            ClosePage();
+            return;
+        }
+        _page = page;
+        _menu.Visible = true;
+        _menuTitle.Text = Pages[page].Name;
+        for (var i = 0; i < _pages.Count; i++)
+            _pages[i].Visible = i == page;
+        MarkPageButtons();
+        if (page == HistoryPage)
+            _ = RefreshHistory();
+    }
+
+    private void ClosePage()
+    {
+        _page = -1;
+        _menu.Visible = false;
+        MarkPageButtons();
+    }
+
+    private void MarkPageButtons()
+    {
+        for (var i = 0; i < _pageButtons.Count; i++)
+        {
+            if (_pageButtons[i] is not { } button || !IsInstanceValid(button))
+                continue;
+            if (i == _page)
+                button.AddThemeColorOverride("font_color", Pixel.Gold);
+            else
+                button.RemoveThemeColorOverride("font_color");
+        }
     }
 
     /// <summary>介-22：按了「換人生重心」——這一段照常，下一段開始時重選。</summary>
@@ -575,43 +995,37 @@ public partial class Main : Control
     private void ShowPrompt()
     {
         var session = _session!;
-        var c = session.Character;
         UpdateFocusButton();
-        // 介-4、態-9：善惡與名聲是隱藏的道德指標，不顯示。
-        _status.Text = $"{c.Name}｜{c.Birth.Race}｜{session.Age} 歲｜{c.Rank}｜在{session.HereName}{(session.WantedHere ? "（被通緝）" : "")}｜健康 {c.Health}/{session.MaxHealth}｜金幣 {c.Gold}"
-            + (c.Items.Count == 0 ? "" : $"｜道具 {c.Items.Distinct().Count()} 件");
+        RefreshStatus();
+        RefreshItems();
         RefreshSheet();
         var prompt = session.Prompt;
-        _log.PushColor(new Color(0.95f, 0.8f, 0.45f));
-        _log.AddText($"\n【{prompt.Title}】\n");
+        // 介-24：事件標題用金色大字。
+        _log.AddText("\n");
+        _log.PushFontSize(_fontSize * 3 / 2);
+        _log.PushColor(Pixel.Gold);
+        _log.AddText($"〈{prompt.Title}〉");
         _log.Pop();
+        _log.Pop();
+        _log.AddText("\n");
         foreach (var line in prompt.Lines)
             _log.AppendText(Rich(line) + "\n");
         TipsFor(session, prompt); // 介-21
 
-        foreach (var child in _choices.GetChildren())
-            child.QueueFree();
+        ClearCommands();
         if (prompt.Choices.Count == 0)
         {
             LifeSave.Delete(SaveFolder); // 介-10：這一生結束了，存檔也跟著刪掉
             // 承-4：從活著的子女中任選一位接續。
             foreach (var kid in session.LivingChildren)
             {
-                var heir = new Button
-                {
-                    Text = $"以{kid.Name}（{session.AgeOf(kid)} 歲{(kid == session.LawHeir ? "，繼承人" : "")}）接續",
-                    CustomMinimumSize = new Vector2(0, 44),
-                };
-                heir.Pressed += () => Begin(LifeSession.ContinueAs(session, kid));
-                _choices.AddChild(heir);
+                var heir = kid;
+                AddCommand(Rich($"以{LifeText.Mark("人物", heir.Name)}（{session.AgeOf(heir)} 歲{(heir == session.LawHeir ? "，繼承人" : "")}）接續"), null, null, "",
+                    () => Begin(LifeSession.ContinueAs(session, heir)));
             }
             // 承-7、世-2：在同一個世界開新局。
-            var same = new Button { Text = "在這個世界開新局", CustomMinimumSize = new Vector2(0, 44) };
-            same.Pressed += () => Begin(LifeSession.NewLifeInSameWorld(session, (ulong)DateTime.UtcNow.Ticks));
-            _choices.AddChild(same);
-            var again = new Button { Text = "再活一次", CustomMinimumSize = new Vector2(0, 44) };
-            again.Pressed += ShowStart;
-            _choices.AddChild(again);
+            AddCommand("在這個世界開新局", null, null, "", () => Begin(LifeSession.NewLifeInSameWorld(session, (ulong)DateTime.UtcNow.Ticks)));
+            AddCommand("再活一次", null, null, "", ShowStart);
             if (_typeFrom >= 0)
                 StartTyping(_typeFrom);
             return;
@@ -620,22 +1034,8 @@ public partial class Main : Control
         {
             var choice = prompt.Choices[i];
             var index = i;
-            var text = LifeText.Plain(choice.Text);
-            var button = new Button
-            {
-                Text = choice.Check is null ? $"{i + 1}. {text}" : $"{i + 1}. {text}　〔{LifeText.Plain(choice.Check)}，成功率 {choice.Chance:P0}〕",
-                Alignment = HorizontalAlignment.Left,
-                CustomMinimumSize = new Vector2(0, 40),
-                TooltipText = Tooltip(choice.Text + (choice.Check ?? "")),
-            };
-            if (choice.Check is not null && choice.Chance is { } chance)
-            {
-                var color = OddsColor(chance);
-                foreach (var name in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color" })
-                    button.AddThemeColorOverride(name, color);
-            }
-            button.Pressed += () => _ = Choose(index);
-            _choices.AddChild(button);
+            AddCommand(Rich(choice.Text), choice.Check is null ? null : LifeText.Plain(choice.Check), choice.Check is null ? null : choice.Chance,
+                Tooltip(choice.Text + (choice.Check ?? "")), () => _ = Choose(index));
         }
         if (_typeFrom >= 0)
             StartTyping(_typeFrom);
@@ -670,11 +1070,7 @@ public partial class Main : Control
         if (_busy || _session is null)
             return;
         _busy = true;
-        foreach (var child in _choices.GetChildren())
-        {
-            if (child is Button b)
-                b.Disabled = true;
-        }
+        SetCommandsEnabled(false);
         try
         {
             if (_prepare is not null)
@@ -688,7 +1084,7 @@ public partial class Main : Control
             var chosen = session.Prompt.Choices[index].Text;
             var result = await Task.Run(() => session.Choose(index));
             _typeFrom = _log.GetTotalCharacterCount();
-            _log.PushColor(new Color(0.6f, 0.8f, 1f));
+            _log.PushColor(Pixel.Chosen);
             _log.AddText($"→ {LifeText.Plain(chosen)}\n");
             _log.Pop();
             foreach (var line in result)
@@ -821,18 +1217,18 @@ public partial class Main : Control
         // 介-11：偉業像成就一樣條列，達成的標★亮色；下面接生平統計。
         _deeds.Clear();
         var board = session.DeedBoard;
-        _deeds.AppendText($"[b]偉業 {board.Count(d => d.Done)}／{board.Count}[/b]\n");
+        _deeds.AppendText($"[color=#f2c35b]偉業 {board.Count(d => d.Done)}／{board.Count}[/color]\n");
         foreach (var (name, done) in board)
             _deeds.AppendText(done ? $"[color=#ffd36e]★ {name}[/color]\n" : $"[color=#777777]☆ {name}[/color]\n");
         // 介-19、介-20：年表與家族。
         _timeline.Clear();
         _timeline.AppendText(string.Join("\n", session.Timeline().Select(Rich)));
         _family.Clear();
-        _family.AppendText(string.Join("\n", session.FamilyTree().Select(line => line.StartsWith("──", StringComparison.Ordinal) ? $"[b]{Rich(line)}[/b]" : Rich(line))));
-        _deeds.AppendText("\n[b]生平統計[/b]\n");
+        _family.AppendText(string.Join("\n", session.FamilyTree().Select(line => line.StartsWith("──", StringComparison.Ordinal) ? $"[color=#f2c35b]{Rich(line)}[/color]" : Rich(line))));
+        _deeds.AppendText("\n[color=#f2c35b]生平統計[/color]\n");
         foreach (var line in session.LifeStats())
             _deeds.AppendText(Rich(line) + "\n");
-        if (_tabs.CurrentTab == 3)
+        if (_page == HistoryPage)
             _ = RefreshHistory();
     }
 
@@ -868,6 +1264,53 @@ public partial class Main : Control
             child.QueueFree();
     }
 
+    // ── CI 截圖（介-23～介-26：在虛擬螢幕上真的畫出來，存成 PNG 給人看） ──
+
+    private async Task Shots(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            async Task Shot(string name)
+            {
+                for (var i = 0; i < 3; i++)
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(folder, name + ".png"));
+            }
+            await Shot("0-start");
+            var options = new NewLifeOptions { Seed = 3, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = 3 };
+            var life = await Task.Run(() => NewLifeStarter.Start(options));
+            Begin(LifeSession.Start(life, options));
+            await Shot("1-childhood");
+            // 玩到成年後第一個要檢定的事件。
+            for (var i = 0; i < 80 && !_session!.Ended; i++)
+            {
+                if (_session.Age >= _session.AdultYears && _session.Prompt.Choices.Count(c => c.Check is not null) >= 2)
+                    break;
+                await Choose(0);
+            }
+            MoveCursor(1);
+            await Shot("2-event");
+            for (var page = 0; page < Pages.Length; page++)
+            {
+                OpenPage(page);
+                if (page == HistoryPage && _digest is not null)
+                    await _digest;
+                await Shot($"3-page{page}");
+            }
+            ClosePage();
+            await ToggleMap();
+            await Shot("4-map");
+            CloseMap();
+            GD.Print("NEW_WORLD_SHOT_OK");
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"NEW_WORLD_SHOT_FAIL: {e}");
+        }
+        GetTree().Quit();
+    }
+
     // ── CI 冒煙測試 ──
 
     private async Task Smoke()
@@ -879,11 +1322,40 @@ public partial class Main : Control
             Begin(LifeSession.Start(life, options));
             for (var i = 0; i < 40 && !_session!.Ended; i++)
                 await Choose(0);
-            // 介-11、介-12：每個分頁都畫得出來、史書讀得完、字級能調。
-            for (var tab = 0; tab < _tabs.GetTabCount(); tab++)
-                _tabs.CurrentTab = tab;
+            // 介-23：像素字型載入了。
+            if (!Fonts.Pixel)
+                throw new InvalidOperationException("像素字型沒有載入");
+            // 介-11、介-12、介-25：每一頁選單都畫得出來、史書讀得完、字級能調；選單開著時數字鍵不選選項。
+            for (var page = 0; page < Pages.Length; page++)
+                OpenPage(page);
+            OpenPage(HistoryPage);
             if (_digest is not null)
                 await _digest;
+            if (!_session.Ended)
+            {
+                var made = _session.ChoicesMade;
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.Key1, Pressed = true });
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (_session.ChoicesMade != made || _busy)
+                    throw new InvalidOperationException("選單開著時數字鍵還是選了選項");
+            }
+            Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, Pressed = true });
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (PageOpen)
+                throw new InvalidOperationException("Esc 沒有關掉選單");
+            // 介-24：道具窗有格子、場景窗有圖、指令窗的游標跟著 ↑↓ 走。
+            if (_itemGrid.GetChildren().Count(x => !x.IsQueuedForDeletion()) != Pixel.ItemSlots)
+                throw new InvalidOperationException("道具窗的格子數不對");
+            if (!_session.Ended && _commands.Count > 1)
+            {
+                Point(0);
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.Down, Pressed = true });
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (_cursor != 1)
+                    throw new InvalidOperationException("↓ 沒有移動游標");
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.Up, Pressed = true });
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             SetFontSize(_fontSize + TempFontStep);
@@ -933,7 +1405,7 @@ public partial class Main : Control
                 if (_session.ChoicesMade == before)
                     throw new InvalidOperationException("數字鍵沒有選到選項");
             }
-            GD.Print($"NEW_WORLD_SMOKE_OK: Choices={_session!.ChoicesMade} Age={_session.Age} Font={Fonts.Regular.GetFontName()} Deeds={_session.DeedBoard.Count(d => d.Done)}/{_session.DeedBoard.Count}");
+            GD.Print($"NEW_WORLD_SMOKE_OK: Choices={_session!.ChoicesMade} Age={_session.Age} Font={Fonts.Regular.GetFontName()} Items={_session.Character.Items.Distinct().Count()} Deeds={_session.DeedBoard.Count(d => d.Done)}/{_session.DeedBoard.Count}");
         }
         catch (Exception e)
         {

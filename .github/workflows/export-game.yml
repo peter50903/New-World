@@ -90,7 +90,11 @@ jobs:
           執行 NewWorld.exe 開始遊戲。worlds 資料夾是世界庫（大地圖世界），要和 NewWorld.exe 放在一起。
           存檔在 %APPDATA%\Godot\app_userdata\New-World。
           本遊戲使用 D&D 5.2.1 SRD（CC-BY-4.0）的規則與怪物。
+          介面字型是俐方體11號（Cubic 11，SIL Open Font License 1.1），授權全文在 fonts 資料夾。
           TXT
+          # 介-23：字型授權要跟著遊戲一起發布。
+          mkdir -p build/windows/fonts
+          cp godot/Fonts/OFL.txt build/windows/fonts/Cubic_11_OFL.txt
           (cd build && zip -qr ../NewWorld-windows.zip windows)
           ls -la NewWorld-windows.zip
       - uses: actions/upload-artifact@v4

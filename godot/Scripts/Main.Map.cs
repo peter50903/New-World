@@ -81,17 +81,15 @@ public partial class Main
     {
         var layer = new PanelContainer();
         layer.SetAnchorsPreset(LayoutPreset.FullRect);
-        var style = new StyleBoxFlat { BgColor = new Color(0.08f, 0.09f, 0.11f, 0.97f) };
-        style.SetContentMarginAll(20);
-        layer.AddThemeStyleboxOverride("panel", style);
+        layer.AddThemeStyleboxOverride("panel", Pixel.Window(16, 12)); // 介-26
         AddChild(layer);
         _mapLayer = layer;
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 10);
         layer.AddChild(column);
         var header = new HBoxContainer();
-        header.AddChild(new Label { Text = "世界地圖　　↑ 北", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var close = new Button { Text = "關閉（M／Esc）" };
+        header.AddChild(new Label { Text = "世界地圖　　↑ 北", ThemeTypeVariation = "Gold", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var close = new Button { Text = "關閉（M／Esc）", FocusMode = FocusModeEnum.None };
         close.Pressed += CloseMap;
         header.AddChild(close);
         column.AddChild(header);
