@@ -715,8 +715,15 @@ public sealed class PlaytestReport
         L("- 死時的性格（偏 20 以上）：" + string.Join("、", _traits.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
         L($"- 世界道具：{Share(g => g.World.Length > 0)}；成為真神 {Pct(_feats.GetValueOrDefault("真神"))}");
         L();
+        // 參-20：稀有不是問題，只有結構上到不了的要修。
+        var unreachable = ContentReach.Problems(_catalog);
+        L($"## 結構上到不了的內容（要修，{unreachable.Count}）");
+        L(unreachable.Count == 0 ? "沒有。" : "條件要的東西沒有任何事件給、或只有自己給——不論怎麼玩都不會出現。");
+        foreach (var (where, problem) in unreachable)
+            L($"- {where}：{problem}");
+        L();
         var never = NeverSeen;
-        L($"## 從沒出現的事件（{never.Count}）");
+        L($"## 從沒出現的事件（{never.Count}；這次的世界與次數裡沒遇到，稀有的照樣保留，參-20）");
         foreach (var e in never.OrderBy(e => e.Id, StringComparer.Ordinal))
             L($"- {e.Id}〈{e.Title}〉{e.Stage}{(e.Focus is null ? "" : "／" + e.Focus)}｜條件 {Conds(e.Conditions)}");
         L();
@@ -726,7 +733,7 @@ public sealed class PlaytestReport
             L($"- {e.Id}〈{e.Title}〉{_eventLives[e.Id]} 次｜條件 {Conds(e.Conditions)}");
         L();
         var offered = NeverOffered;
-        L($"## 事件出現過、選項卻從沒出現（{offered.Count}）");
+        L($"## 事件出現過、選項卻從沒出現（{offered.Count}；同上，稀有的保留）");
         foreach (var (e, o) in offered)
             L($"- {e.Id}#{o.No}〈{e.Title}〉「{LifeText.Plain(o.Text)}」｜條件 {Conds(o.Conditions)}");
         L();
