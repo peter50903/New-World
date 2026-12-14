@@ -39,4 +39,29 @@ public sealed class WriteBackTests
         Assert.True(s.HoldsForTest("標記:開拓中"));
         Assert.Contains("建城成功", LifeSession.WorldFlags);
     }
+
+    [Fact]
+    public void FoundingActuallyBuildsANewSettlement()
+    {
+        // 參-20：開拓新城不能是結構上到不了——開拓之後，會動的世界真的長出新聚落，玩家搬過去、成為那裡的主人。
+        var built = 0;
+        var tried = new List<string>();
+        foreach (var start in new ulong[] { 3, 5, 8 })
+        {
+            var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
+            var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+            for (var i = 0; i < 300 && !s.Ended && (s.DraftingTraits || s.Age < s.AdultYears); i++)
+                s.Choose(0);
+            if (s.Ended)
+                continue;
+            var home = s.Here;
+            s.ApplyForTest("開拓");
+            for (var i = 0; i < 80 && !s.Ended && s.HoldsForTest("標記:開拓中"); i++)
+                s.Choose(0);
+            var n = s.Character.Counters.GetValueOrDefault("建城");
+            tried.Add($"人生 {start}：建城 {n}、還在開拓 {s.HoldsForTest("標記:開拓中")}、結束 {s.Ended}、從 {home} 到 {s.Here}、出發 {s.World.Decrees.Count(d => d.Kind == DemoDecreeKind.Found)} 次");
+            built += n;
+        }
+        Assert.True(built > 0, string.Join("；", tried));
+    }
 }
