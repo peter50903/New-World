@@ -144,7 +144,7 @@ public sealed partial class LifeSession
                 Alive = foe.Alive, Death = foe.Death, Spouse = foe.Spouse, EngineId = foe.EngineId, EngineSettlement = foe.EngineSettlement,
                 Power = foe.Power, Strength = foe.Strength, Weakness = foe.Weakness, Hidden = foe.Hidden, ReturnDay = foe.ReturnDay,
             };
-            heir.Relation = Enmity(heir, "宿敵");
+            heir.Relation = Enmity(heir, "宿敵", inherited: true); // 上一代傳下來的仇不受命中影響
             heir.Opinion = Relations.BaseOpinion(heir.Relation);
             heir.Scars.AddRange(foe.Scars);
             heir.Bouts.Add((slew ? "弒" : "仇") + (parentRole == "父親" ? "父" : "母"));
@@ -482,15 +482,26 @@ public sealed partial class LifeSession
     private static string Him(Person p) => p.Sex == DemoTempSex.Female ? "她" : "他";
 
     /// <summary>人-17：一生只有一個宿敵——位子已經有別人坐了（活著、死了、和好、收服都算），就只能是對手。</summary>
-    private string Enmity(Person p, string relation)
+    private string Enmity(Person p, string relation, bool inherited = false)
     {
         if (relation != "宿敵")
             return relation;
-        if (Character.People.FirstOrDefault(x => x.IsNemesis) is { } one && one != p)
+        var one = Character.People.FirstOrDefault(x => x.IsNemesis);
+        if (one is not null && one != p)
             return "對手";
+        if (one is null && !inherited && !NemesisFated)
+            return "對手"; // 命中沒有宿敵
         p.IsNemesis = true;
         return "宿敵";
     }
+
+    /// <summary>【TEMP】人-17：命中可能有宿敵的人生（百分比）。</summary>
+    public const int TempNemesisFatedPercent = 60;
+
+    /// <summary>人-17：這個人生命中有沒有宿敵（出生就定好，時-20）。測試可以指定。</summary>
+    internal bool NemesisFated => NemesisFateForTest ?? FateRoll("宿敵") < TempNemesisFatedPercent;
+
+    internal bool? NemesisFateForTest { get; set; }
 
     /// <summary>人-9：結仇（或效忠）的那一刻，定下威勢、強項、弱點。</summary>
     private void Arm(Person p)
