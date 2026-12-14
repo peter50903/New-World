@@ -10,7 +10,9 @@ public sealed class NemesisTests
     private static LifeSession Born(ulong start = 3)
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
-        return LifeSession.Start(NewLifeStarter.Start(options), options);
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        s.NemesisFateForTest = true; // 人-17：命中有宿敵
+        return s;
     }
 
     private static LifeEventOption Option(int no, string check, string success, string failure = "")
@@ -264,6 +266,22 @@ public sealed class NemesisTests
         var foe = Assert.Single(child.Character.People, p => p.Name == "葛雷");
         Assert.Equal("宿敵", foe.Relation);
         Assert.True(foe.IsNemesis);
+    }
+
+    [Fact]
+    public void ALifeWithoutANemesisInItsFateOnlyMakesRivals()
+    {
+        // 人-17：命中沒有宿敵的人生，結下的仇都只會是對手；大約 60% 的人生命中可能有宿敵。
+        var s = Born();
+        s.NemesisFateForTest = false;
+        s.ApplyForTest("結識:宿敵:甲:男");
+        Assert.Equal("對手", s.Character.People.Single(p => p.Name == "甲").Relation);
+        s.ApplyForTest("好感-100");
+        Assert.Equal("對手", s.Character.People.Single(p => p.Name == "甲").Relation);
+        Assert.DoesNotContain(s.Character.People, p => p.IsNemesis);
+
+        var rolls = Enumerable.Range(0, 1000).Count(n => s.FateRoll($"宿敵{n}") < LifeSession.TempNemesisFatedPercent);
+        Assert.InRange(rolls, 520, 680); // 機緣大致均勻：約六成
     }
 
     [Fact]

@@ -588,10 +588,16 @@ public sealed partial class LifeSession
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續
+        return FateRoll(e.Id) >= TempFateClosedPercent;
+    }
+
+    /// <summary>時-20：這個人生出生就定好的機緣（0～99；照名字、出生年月日與出生地算，存檔讀檔不變）。</summary>
+    internal int FateRoll(string what)
+    {
         var hash = 2166136261u; // FNV-1a（不用 string.GetHashCode：每次執行都不一樣）
-        foreach (var ch in $"{Character.Name}|{Character.Birth.BirthYear}-{Character.Birth.BirthMonth}-{Character.Birth.BirthDayOfMonth}|{Character.Birth.SettlementId}|{e.Id}")
+        foreach (var ch in $"{Character.Name}|{Character.Birth.BirthYear}-{Character.Birth.BirthMonth}-{Character.Birth.BirthDayOfMonth}|{Character.Birth.SettlementId}|{what}")
             hash = (hash ^ (uint)ch) * 16777619u;
-        return hash % 100 >= TempFateClosedPercent;
+        return (int)(hash % 100);
     }
 
     /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>

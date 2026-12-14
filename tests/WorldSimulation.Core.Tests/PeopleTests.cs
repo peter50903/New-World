@@ -10,7 +10,9 @@ public sealed class PeopleTests
     private static LifeSession Born(ulong start = 3)
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
-        return LifeSession.Start(NewLifeStarter.Start(options), options);
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        s.NemesisFateForTest = true; // 人-17：命中有宿敵
+        return s;
     }
 
     [Fact]
