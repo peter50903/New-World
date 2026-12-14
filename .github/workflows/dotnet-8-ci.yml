@@ -456,6 +456,8 @@ jobs:
           NEW_WORLD_SHOT=/tmp/godot-shots timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" "$engine" --path godot --rendering-driver opengl3 --resolution 1280x720 2>&1 | tail -30 > /tmp/godot-shot.log || true
           cat /tmp/godot-shot.log
           ls -la /tmp/godot-shots
+          # 工作階段讀不到成品檔，截圖也以 base64 印在日誌裡（每張前後有標記）。
+          for f in /tmp/godot-shots/*.png; do echo "===== SHOT $(basename "$f") ====="; base64 -w 100 "$f"; echo "===== SHOT END ====="; done
           echo "::notice title=Godot 截圖::$(ls /tmp/godot-shots | wc -l) 張；$(grep -o 'NEW_WORLD_SHOT_[A-Z]*' /tmp/godot-shot.log | head -1)"
 
       - name: 上傳介面截圖

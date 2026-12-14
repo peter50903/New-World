@@ -1277,6 +1277,7 @@ public partial class Main : Control
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng(Path.Combine(folder, name + ".png"));
             }
+            ShowStart();
             await Shot("0-start");
             var options = new NewLifeOptions { Seed = 3, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = 3 };
             var life = await Task.Run(() => NewLifeStarter.Start(options));
