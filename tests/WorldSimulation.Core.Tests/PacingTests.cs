@@ -70,7 +70,7 @@ public sealed class PacingTests
         }
         Assert.InRange(focusPrompts, 1, 3); // 12 年裡大約提醒兩次，不是每半年一次
         // 時-21：收支合成一句，平靜的時光不會每半年一句（12 年 24 段，句子少於段數）。
-        var summaries = log.Count(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^這(半年| [0-9.]+ 年)你.*收入"));
+        var summaries = log.Count(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^這.{1,8}你.*收入")); // 這半年／這一年半／這 2 年……（看種族）
         Assert.InRange(summaries, 1, 23);
 
         for (var i = 0; i < 100 && (s.Prompt.Title == "人生重心" || s.CanSave == false) && !s.Ended; i++)
