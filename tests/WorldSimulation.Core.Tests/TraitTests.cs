@@ -56,6 +56,18 @@ public sealed class TraitTests
     }
 
     [Fact]
+    public void TraitEventsAreNeverClosedByFate()
+    {
+        // 時-20、生-12：挑了的特質一定有機會用上（不受「這輩子遇不到」影響）。
+        var s = Born();
+        var events = LifeCatalog.Default.Events.Where(e => e.Conditions.Any(c => c.Key == "特質")).ToList();
+        Assert.True(events.Count >= 20);
+        Assert.All(events, e => Assert.True(s.Fated(e), e.Id));
+        Assert.All(events.SelectMany(e => e.Conditions).Where(c => c.Key == "特質"),
+            c => Assert.Contains(c.Value, Traits.Select(g => g.Name)));
+    }
+
+    [Fact]
     public void TraitBonusesWorkLikeFeats()
     {
         var s = Born();
