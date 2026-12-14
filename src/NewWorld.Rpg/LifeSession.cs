@@ -722,6 +722,7 @@ public sealed partial class LifeSession
     /// <summary>測試用：直接把一個事件放上畫面。</summary>
     internal void PresentForTest(LifeEvent e)
     {
+        _traitDraft = null; // 生-12：測試直接放事件，跳過挑特質
         _choosingFocus = false;
         Present(e);
     }

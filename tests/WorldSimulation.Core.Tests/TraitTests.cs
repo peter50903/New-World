@@ -66,18 +66,13 @@ public sealed class TraitTests
     }
 
     [Fact]
-    public void EveryNewLifeDraftsAgainAndSavesKeepTraits()
+    public void SavesKeepTraits()
     {
         var s = Born();
         for (var i = 0; i < 3; i++)
             s.Choose(i % s.Prompt.Choices.Count);
         var picked = s.Character.Traits.ToArray();
-        // 生-12：在同一個世界開新局也重新抽。
-        var next = LifeSession.NewLifeInSameWorld(s, 99);
-        Assert.True(next.DraftingTraits);
-        Assert.Equal("新的一生", next.Prompt.Title);
-
-        // 存檔讀回後特質還在。
+        // 存檔讀回後特質還在。（以子女接續也重新挑，見 HeirTests。）
         for (var i = 0; i < 300 && !s.CanSave && !s.Ended; i++)
             s.Choose(0);
         Assert.True(s.CanSave);
