@@ -38,7 +38,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", Nemesis.States)}。");
             return new LifeCondition("宿敵", "", text[3..]);
         }
-        foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
+        foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "無特質:", "特質:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
                 continue;
@@ -318,7 +318,7 @@ public sealed class LifeCatalog
             return null;
         var text = entry.Description;
         if (entry.Bonuses.Count > 0)
-            text += $"\n{(category == "專長" ? "效果" : category == "部屬" ? "跟著你時" : category == "稱號" ? "身為此稱號" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
+            text += $"\n{(category is "專長" or "特質" ? "效果" : category == "部屬" ? "跟著你時" : category == "稱號" ? "身為此稱號" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
                 ? $"位階提升到{Rules.TierName(b.Value)}（屬性上限 {(b.Value >= 3 ? "無" : Rules.ScoreCap(b.Value).ToString(CultureInfo.InvariantCulture))}）"
                 : b.Key == "不老不死" ? "不老不死" : $"{b.Key} {b.Value:+0;-0}"))}";
         if (category == "道具")
@@ -427,6 +427,14 @@ public sealed class LifeCatalog
                 if (world.Length > 0 && Rules.ParseAbility(world) is null)
                     throw new InvalidDataException($"{where}：世界道具要對應六屬性之一。");
             }
+            // 生-12：特質的稀有度。
+            if (g["類別"] == "特質")
+            {
+                if (rarity.Length == 0)
+                    rarity = "普通";
+                if (!LifeSession.TraitRarities.Contains(rarity))
+                    throw new InvalidDataException($"{where}：特質的稀有度須是 {string.Join("、", LifeSession.TraitRarities)}。");
+            }
             if (!terms.TryAdd((g["類別"], g["名稱"]), new GlossaryEntry(g["類別"], g["名稱"], g["說明"], bonuses)
                 { Consume = consume, Slot = slot, Rarity = rarity, Cursed = g.GetValueOrDefault("詛咒", "") == "是", World = world }))
                 throw new InvalidDataException($"{where}：重複。");
@@ -440,7 +448,7 @@ public sealed class LifeCatalog
         void CheckTerms(string text, string where)
         {
             foreach (var (category, name) in LifeText.Terms(text))
-                if (category is "道具" or "專長" or "技能" or "屬性" or "部屬" or "稱號" or "殘疾" && !terms.ContainsKey((category, name)))
+                if (category is "道具" or "專長" or "技能" or "屬性" or "部屬" or "稱號" or "殘疾" or "特質" && !terms.ContainsKey((category, name)))
                     throw new InvalidDataException($"{where}：標註的{category}「{name}」不在 glossary.csv。");
         }
         var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"),
@@ -474,6 +482,10 @@ public sealed class LifeCatalog
                 .Concat(option.Conditions.Where(c => c.Key is "專長" or "無專長").Select(c => c.Value)))
                 if (!terms.ContainsKey(("專長", feat)))
                     throw new InvalidDataException($"{where}：專長「{feat}」不在 glossary.csv。");
+            // 生-12：特質要在 glossary.csv（類別 特質）。
+            foreach (var trait in option.Conditions.Where(c => c.Key is "特質" or "無特質").Select(c => c.Value))
+                if (!terms.ContainsKey(("特質", trait)))
+                    throw new InvalidDataException($"{where}：特質「{trait}」不在 glossary.csv。");
             return option;
         }
         var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>

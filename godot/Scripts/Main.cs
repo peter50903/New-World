@@ -1307,6 +1307,7 @@ public partial class Main : Control
         ["部屬"] = "#c9b27a",
         ["稱號"] = "#ffd36e",
         ["殘疾"] = "#d98a8a",
+        ["特質"] = "#7fe0c8", // 生-12
     };
 
     /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
@@ -1354,6 +1355,10 @@ public partial class Main : Control
         // 態-19、態-20：陣營與性格只顯示文字。
         lines.Add("【為人】");
         lines.Add(Temperament.Describe(c));
+        lines.Add("");
+        // 生-12：出生時挑的特質。
+        lines.Add("【特質】");
+        lines.Add(c.Traits.Count == 0 ? "（尚無）" : string.Join("、", c.Traits.Select(x => $"{LifeText.Mark("特質", x)}（{LifeCatalog.Default.Glossary.GetValueOrDefault(("特質", x))?.Rarity}）")));
         lines.Add("");
         lines.Add("【熟練技能】");
         lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))));
@@ -1532,6 +1537,9 @@ public partial class Main : Control
             Begin(LifeSession.Start(life, options));
             for (var i = 0; i < 40 && !_session!.Ended; i++)
                 await Choose(0);
+            // 生-12：一開始挑了三個特質。
+            if (_session.Character.Traits.Count != LifeSession.TempTraitPicks)
+                throw new InvalidOperationException("開局沒有挑滿特質");
             // 介-23：像素字型載入了。
             if (!Fonts.Pixel)
                 throw new InvalidOperationException("像素字型沒有載入");

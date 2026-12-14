@@ -11,7 +11,7 @@ public sealed record LifeTextSegment(string Text, string? Category);
 /// </summary>
 public static partial class LifeText
 {
-    public static readonly string[] Categories = { "道具", "專長", "技能", "屬性", "人物", "地點", "部屬", "稱號", "殘疾" };
+    public static readonly string[] Categories = { "道具", "專長", "技能", "屬性", "人物", "地點", "部屬", "稱號", "殘疾", "特質" };
 
     [GeneratedRegex(@"\[\[(道具|專長|技能|屬性|人物|地點|部屬|稱號|殘疾):([^\[\]]+?)\]\]")]
     private static partial Regex Marked();

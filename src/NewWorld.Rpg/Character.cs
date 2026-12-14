@@ -96,6 +96,9 @@ public sealed class Character
     /// <summary>參-1：專長（常駐加成）。</summary>
     public List<string> Feats { get; } = new();
 
+    /// <summary>生-12：出生時挑的特質（加成和專長一樣常駐）。</summary>
+    public List<string> Traits { get; } = new();
+
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
     /// <summary>業-4：這一生達成的偉業（依達成順序）。</summary>
     public List<string> Deeds { get; } = new();
@@ -159,7 +162,7 @@ public sealed class Character
             return 0;
         int Max(string category, IEnumerable<string> names)
             => names.Select(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Max();
-        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("部屬", Followers), Max("稱號", Titles) }.Max();
+        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("特質", Traits), Max("部屬", Followers), Max("稱號", Titles) }.Max();
     }
 
     /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
@@ -171,7 +174,7 @@ public sealed class Character
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
         // 人-13：效忠的人，強項成了你的助力。
         var sworn = People.Count(p => p.Alive && p.Relation == "效忠" && Nemesis.SkillOf(p.Strength) == key) * Nemesis.TempSwornBonus;
-        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + sworn;
+        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + sworn;
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>
