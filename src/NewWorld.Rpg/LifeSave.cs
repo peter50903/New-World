@@ -76,6 +76,11 @@ public sealed record LifeSaveData
     public int Days { get; init; }
     public ulong Draws { get; init; }
     public Dictionary<string, int> LastSeenDay { get; init; } = new();
+
+    /// <summary>時-14、時-15：每個事件出現幾次、每種世界局勢上一次帶出事件的日子（舊存檔沒有＝空）。</summary>
+    public Dictionary<string, int>? EventTimes { get; init; }
+
+    public Dictionary<string, int>? FlagLastDay { get; init; }
     public string[] WorldFlags { get; init; } = Array.Empty<string>();
     public int LastNewsWeek { get; init; }
     public long Ruler { get; init; }
@@ -241,6 +246,8 @@ public sealed partial class LifeSession
             Days = _days,
             Draws = _draws,
             LastSeenDay = new Dictionary<string, int>(_lastSeenDay, StringComparer.Ordinal),
+            EventTimes = new Dictionary<string, int>(_eventTimes, StringComparer.Ordinal),
+            FlagLastDay = new Dictionary<string, int>(_flagLastDay, StringComparer.Ordinal),
             WorldFlags = _worldFlags.Order(StringComparer.Ordinal).ToArray(),
             LastNewsWeek = _lastNewsWeek,
             Ruler = _ruler,
@@ -307,6 +314,10 @@ public sealed partial class LifeSession
         _draws = data.Draws;
         foreach (var (k, v) in data.LastSeenDay)
             _lastSeenDay[k] = v;
+        foreach (var (k, v) in data.EventTimes ?? new Dictionary<string, int>())
+            _eventTimes[k] = v;
+        foreach (var (k, v) in data.FlagLastDay ?? new Dictionary<string, int>())
+            _flagLastDay[k] = v;
         _worldFlags.UnionWith(data.WorldFlags);
         _lastNewsWeek = data.LastNewsWeek;
         _ruler = data.Ruler;

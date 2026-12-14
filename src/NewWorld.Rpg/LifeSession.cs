@@ -55,6 +55,9 @@ public sealed partial class LifeSession
     private readonly Queue<LifeEvent> _pending = new();
     private readonly HashSet<string> _worldFlags = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastSeenDay = new(StringComparer.Ordinal);
+
+    /// <summary>時-14：每個事件這一生出現了幾次；時-15：每種世界局勢上一次帶出事件是哪一天。</summary>
+    private readonly Dictionary<string, int> _eventTimes = new(StringComparer.Ordinal), _flagLastDay = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DemoSettlementEvent> _worldNews = new(StringComparer.Ordinal);
     private DemoSettlementEvent? _currentNews;
     private int _lastNewsWeek;
@@ -544,18 +547,22 @@ public sealed partial class LifeSession
             OnWorldFlags?.Invoke(_worldFlags); // 參-11：會動的世界裡，每段實際出現的世界記號
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
+            && _eventTimes.GetValueOrDefault(e.Id) < TempTimesPerLife // 時-14：一生最多幾次
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
         var candidates = possible.Where(Fated).ToList(); // 時-20：人生的機緣
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
-        var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界") && PoolOf(e.Id) == e.Id).ToList();
+        var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界") && PoolOf(e.Id) == e.Id && !Resting(e)).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
             var pick = Weighted(worldEvents);
             worldEvents.Remove(pick);
             _pending.Enqueue(pick);
+            // 時-15：同一種世界局勢這一段只帶出一個事件。
+            var flags = pick.Conditions.Where(c => c.Key == "世界").Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
+            worldEvents.RemoveAll(e => e.Conditions.Any(c => c.Key == "世界" && flags.Contains(c.Value)));
         }
         var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id).ToList();
         // 時-20：排不滿就讓這輩子遇不到的事件補上（節奏不變）。
@@ -599,6 +606,16 @@ public sealed partial class LifeSession
             hash = (hash ^ (uint)ch) * 16777619u;
         return (int)(hash % 100);
     }
+
+    /// <summary>【TEMP】時-14：可重複的事件一生最多出現幾次；時-15：同一種世界局勢帶出事件後，隔幾天才會再帶出事件（5 年）。</summary>
+    public const int TempTimesPerLife = 2, TempFlagRestDays = 5 * 365;
+
+    /// <summary>時-15：這個世界事件的局勢還在「休息」（5 年內已經帶出過事件）。</summary>
+    internal bool Resting(LifeEvent e)
+        => e.Conditions.Where(c => c.Key == "世界").Any(c => _flagLastDay.TryGetValue(c.Value, out var day) && _days - day < TempFlagRestDays * Race.HalfYearsPerPeriod);
+
+    /// <summary>時-14：這個事件這一生出現了幾次。</summary>
+    internal int TimesSeen(string id) => _eventTimes.GetValueOrDefault(id);
 
     /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>
     public const int TempWorldCooldownDays = 2 * 365;
@@ -649,6 +666,9 @@ public sealed partial class LifeSession
     private void Present(LifeEvent e)
     {
         Character.SeenEvents.Add(e.Id);
+        _eventTimes[e.Id] = _eventTimes.GetValueOrDefault(e.Id) + 1; // 時-14
+        foreach (var flag in e.Conditions.Where(c => c.Key == "世界").Select(c => c.Value))
+            _flagLastDay[flag] = _days; // 時-15
         _lastSeenDay[e.Id] = _days;
         _lastSeenDay[PoolOf(e.Id)] = _days; // 怪-12
         _current = e;
