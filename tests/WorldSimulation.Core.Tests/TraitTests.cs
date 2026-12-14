@@ -47,6 +47,15 @@ public sealed class TraitTests
     }
 
     [Fact]
+    public void TraitNamesAreMarkedForColour()
+    {
+        // 介-8：每一種類別都認得（標記的類別清單和正規式要一致）。
+        foreach (var category in LifeText.Categories)
+            Assert.Equal("名字", LifeText.Plain(LifeText.Mark(category, "名字")));
+        Assert.Equal(new LifeTextSegment("天才", "特質"), LifeText.Parse(LifeText.Mark("特質", "天才")).Single());
+    }
+
+    [Fact]
     public void TraitBonusesWorkLikeFeats()
     {
         var s = Born();

@@ -686,7 +686,7 @@
 | `src/NewWorld.Rpg/LifeChanges.cs` | 1 | New-World 介-27：結果變化標籤一次最多幾個（10） |
 | `src/NewWorld.Rpg/LifeSession.Combat.cs` | 6 | New-World 戰-5～戰-10：重要戰鬥的戰力門檻、擊中次數與輪數、穩紮穩打加成、傷害、撤退與談判難度、殘疾機率 |
 | `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 4 | New-World 業-4～業-7、業-10：偉業門檻；名聲換成功率；惡名震懾機率 |
-| `godot/Scripts/Main.cs` | 2 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度 |
+| `godot/Scripts/Main.cs` | 3 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度；介-24：指令窗最高佔右邊一欄的 55%（多的捲動） |
 | `godot/Scripts/Pixel.cs` | 1 | New-World 介-24、介-26：像素介面配色、道具窗格數（16 格、每列 8 格）、場景圖放大倍數（3）、視窗間距 |
 | `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍 |
 | `src/NewWorld.Rpg/LifeSession.Pages.cs` | 1 | New-World 介-11：史書分頁列幾個國度、幾條大事、看幾年 |

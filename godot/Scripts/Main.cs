@@ -567,11 +567,17 @@ public partial class Main : Control
         };
         var command = new VBoxContainer();
         command.AddThemeConstantOverride("separation", 4);
-        _choices = new VBoxContainer();
+        _choices = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _choices.AddThemeConstantOverride("separation", 2);
-        command.AddChild(_choices);
+        // 介-24：選項多的時候（例：挑特質）指令窗最高佔右邊的一半多一點，其餘捲動，故事才看得到。
+        _choiceScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _choiceScroll.AddChild(_choices);
+        command.AddChild(_choiceScroll);
         command.AddChild(new Label { Text = "↑↓ 選擇　Enter 決定　數字鍵直接選", ThemeTypeVariation = "Dim" });
         right.AddChild(Pixel.NewWindow(command));
+        _rightColumn = right;
+        _choices.MinimumSizeChanged += FitCommands;
+        right.Resized += FitCommands;
 
         middle.AddChild(MenuWindow());
         _root.AddChild(FunctionBar());
@@ -694,6 +700,7 @@ public partial class Main : Control
         right.AddChild(Pixel.NewWindow(deeds));
 
         // 右下：指令窗。
+        _choiceScroll = null;
         var command = new VBoxContainer();
         command.AddThemeConstantOverride("separation", 4);
         _choices = new VBoxContainer();
@@ -933,6 +940,21 @@ public partial class Main : Control
 
     private readonly List<Command> _commands = new();
     private int _cursor;
+    private ScrollContainer? _choiceScroll;
+    private Control? _rightColumn;
+
+    /// <summary>【TEMP】介-24：指令窗最高佔右邊一欄的幾成（多的捲動）。</summary>
+    private const float TempCommandShare = 0.55f;
+
+    /// <summary>介-24：指令窗的高度跟著選項走，但不超過右邊一欄的一半多一點。</summary>
+    private void FitCommands()
+    {
+        if (_choiceScroll is null || !IsInstanceValid(_choiceScroll) || _rightColumn is null || !IsInstanceValid(_rightColumn))
+            return;
+        var want = _choices.GetCombinedMinimumSize().Y;
+        var max = Math.Max(120f, _rightColumn.Size.Y * TempCommandShare - 60);
+        _choiceScroll.CustomMinimumSize = new Vector2(0, Math.Min(want, max));
+    }
 
     private void ClearCommands()
     {
@@ -1004,6 +1026,8 @@ public partial class Main : Control
         _cursor = index;
         for (var i = 0; i < _commands.Count; i++)
             _commands[i].Cursor.SelfModulate = i == index ? Colors.White : Colors.Transparent;
+        if (_choiceScroll is not null && IsInstanceValid(_choiceScroll) && _choiceScroll.IsAncestorOf(_commands[index].Row))
+            _choiceScroll.EnsureControlVisible(_commands[index].Row);
     }
 
     private void MoveCursor(int step)
