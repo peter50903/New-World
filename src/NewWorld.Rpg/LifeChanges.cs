@@ -61,8 +61,8 @@ public sealed class LifeSnapshot
             _titles = c.Titles.ToHashSet(StringComparer.Ordinal),
             _disabilities = c.Disabilities.ToHashSet(StringComparer.Ordinal),
             _deeds = c.Deeds.ToHashSet(StringComparer.Ordinal),
-            _people = c.People.ToDictionary(p => p, p => new PersonState(p.Relation, p.Alive, p.Hidden, p.Opinion), ReferenceEqualityComparer.Instance),
-            _children = c.Children.ToDictionary(k => k, k => k.Alive, ReferenceEqualityComparer.Instance),
+            _people = c.People.ToDictionary<Person, Person, PersonState>(p => p, p => new PersonState(p.Relation, p.Alive, p.Hidden, p.Opinion), ReferenceEqualityComparer.Instance),
+            _children = c.Children.ToDictionary<ChildInfo, ChildInfo, bool>(k => k, k => k.Alive, ReferenceEqualityComparer.Instance),
         };
     }
 
