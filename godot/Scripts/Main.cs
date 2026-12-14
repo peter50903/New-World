@@ -679,7 +679,9 @@ public partial class Main : Control
             var worn = c.Equipped.Contains(item);
             var count = c.Items.Count(x => x == item);
             var slot = ItemSlot(worn ? Pixel.Gold : world ? Pixel.Purple : Pixel.Inner, Art.Icon(item), count > 1 ? $"{count}" : null);
-            var note = $"{item}{(worn ? "（穿戴中）" : "")}{(count > 1 ? $"×{count}" : "")}：{Describe("道具", item).Replace("\n", "　")}";
+            // 介-24：下方一行寫名字，完整說明在提示框（說明太長，一行放不下）。
+            var note = $"{item}{(worn ? "（穿戴中）" : "")}{(count > 1 ? $"×{count}" : "")}";
+            slot.TooltipText = $"{note}\n{Describe("道具", item)}";
             slot.MouseEntered += () => _itemNote.Text = note;
             slot.GuiInput += e =>
             {
@@ -691,7 +693,7 @@ public partial class Main : Control
         if (ordered.Count > shown.Count)
         {
             var more = ItemSlot(Pixel.Inner, null, $"＋{ordered.Count - shown.Count}");
-            more.MouseEntered += () => _itemNote.Text = $"還有 {ordered.Count - shown.Count} 件道具，按 I 看完整清單。";
+            more.MouseEntered += () => _itemNote.Text = $"還有 {ordered.Count - shown.Count} 件，按 I 看全部";
             more.GuiInput += e =>
             {
                 if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -701,7 +703,7 @@ public partial class Main : Control
         }
         for (var i = shown.Count + (ordered.Count > shown.Count ? 1 : 0); i < Pixel.ItemSlots; i++)
             _itemGrid.AddChild(ItemSlot(Pixel.Inner, null, null));
-        _itemNote.Text = items.Count == 0 ? "（身上沒有道具）" : "滑鼠移到格子上看說明；按 I 看完整清單。";
+        _itemNote.Text = items.Count == 0 ? "（身上沒有道具）" : "滑鼠移到格子上看說明";
     }
 
     private static PanelContainer ItemSlot(Color border, Texture2D? icon, string? corner)
