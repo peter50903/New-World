@@ -81,6 +81,15 @@ public sealed record LifeSaveData
     public Dictionary<string, int>? EventTimes { get; init; }
 
     public Dictionary<string, int>? FlagLastDay { get; init; }
+
+    /// <summary>時-5：沿用的人生重心、選的日子、玩家按了「換人生重心」（舊存檔沒有＝存檔時正在選）。</summary>
+    public string? Focus { get; init; }
+
+    public int FocusSinceDay { get; init; }
+    public bool WantFocusChange { get; init; }
+
+    /// <summary>介-10：存檔時畫面上的事件（null＝在選人生重心）。</summary>
+    public EventScreenSave? Screen { get; init; }
     public string[] WorldFlags { get; init; } = Array.Empty<string>();
     public int LastNewsWeek { get; init; }
     public long Ruler { get; init; }
@@ -195,13 +204,14 @@ public static class LifeSave
 
 public sealed partial class LifeSession
 {
-    /// <summary>介-10：現在可以存檔嗎（輪到選人生重心、沒有進行中的事件）。</summary>
-    public bool CanSave => !Ended && _choosingFocus && _current is null && _pending.Count == 0 && _childhood.Count == 0;
+    /// <summary>介-10：現在可以存檔嗎（成年後輪到選人生重心，或畫面上是一個還沒選的事件；童年與戰鬥中不存）。</summary>
+    public bool CanSave => !Ended && _childhood.Count == 0 && _fight is null && Age >= AdultYears
+        && (_choosingFocus && _current is null && _pending.Count == 0 || !_choosingFocus && _current is not null);
 
     internal LifeSaveData ToSaveData()
     {
         if (!CanSave)
-            throw new InvalidOperationException("只能在選人生重心時存檔。");
+            throw new InvalidOperationException("只能在選人生重心或事件畫面上存檔。");
         var c = Character;
         return new LifeSaveData
         {
@@ -255,6 +265,15 @@ public sealed partial class LifeSession
             WorldAheadDays = _worldAheadDays,
             AgedHumanYears = _agedHumanYears,
             ChoicesMade = ChoicesMade,
+            Focus = _focus,
+            FocusSinceDay = _focusSinceDay,
+            WantFocusChange = _wantFocusChange,
+            Screen = _current is { } e
+                ? new EventScreenSave(e.Id, Prompt.Title, Prompt.Lines.ToArray(),
+                    Prompt.Choices.Select(x => new ChoiceSave(x.Text, x.Check, x.Chance)).ToArray(),
+                    _currentOptions.Select(o => o.No).ToArray(), _currentUses.ToArray(),
+                    _bound is { } b ? c.People.IndexOf(b) : -1, _currentNewsText, _currentNewsPlace, _pending.Select(x => x.Id).ToArray())
+                : null,
         };
     }
 
@@ -325,10 +344,34 @@ public sealed partial class LifeSession
         _agedHumanYears = data.AgedHumanYears;
         ChoicesMade = data.ChoicesMade;
         c.Recompute(Age, AdultYears, _catalog);
+        _focus = data.Focus;
+        _focusSinceDay = data.FocusSinceDay;
+        _wantFocusChange = data.WantFocusChange;
+        if (data.Screen is { } screen)
+        {
+            // 介-10：讀回事件畫面，一字不差（不重新抽人物、不重算選項）。
+            var e = _catalog.Events.First(x => x.Id == screen.EventId);
+            _current = e;
+            _currentOptions = screen.OptionNos.Select(no => e.Options.First(o => o.No == no)).ToArray();
+            _currentUses = screen.Uses.ToArray();
+            _bound = screen.Bound >= 0 && screen.Bound < c.People.Count ? c.People[screen.Bound] : null;
+            _currentNewsText = screen.NewsText;
+            _currentNewsPlace = screen.NewsPlace;
+            foreach (var id in screen.Pending)
+                _pending.Enqueue(_catalog.Events.First(x => x.Id == id));
+            Prompt = new LifePrompt(screen.Title, screen.Lines, screen.Choices.Select(x => new LifeChoice(x.Text, x.Check, x.Chance)).ToArray());
+            return;
+        }
         _choosingFocus = true;
         Prompt = FocusPrompt();
     }
 }
+
+/// <summary>介-10：存檔時畫面上的事件（畫面文字、選項對應、找上門的人、世界消息、還沒輪到的事件）。</summary>
+public sealed record EventScreenSave(string EventId, string Title, string[] Lines, ChoiceSave[] Choices, int[] OptionNos, string?[] Uses,
+    int Bound, string? NewsText, string? NewsPlace, string[] Pending);
+
+public sealed record ChoiceSave(string Text, string? Check, double? Chance);
 
 /// <summary>承-3：存檔裡的一個孩子。</summary>
 public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, bool Alive);
