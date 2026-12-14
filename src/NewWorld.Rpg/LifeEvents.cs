@@ -308,6 +308,9 @@ public sealed class LifeCatalog
     /// <summary>時-14：推進路線的事件（不受「一生最多兩次」限制，冷卻照舊）。</summary>
     public IReadOnlySet<string> ProgressEvents { get; }
 
+    /// <summary>測試用：多加幾個事件的牌庫（參-20 的檢查測試）。</summary>
+    internal LifeCatalog WithEvents(IEnumerable<LifeEvent> extra) => new(Events.Concat(extra).ToList(), Focuses, Glossary);
+
     private static readonly Lazy<LifeCatalog> Loaded = new(() => Load(
         Csv.ReadEmbedded("events.csv").Concat(Csv.ReadEmbedded("encounters.csv")).ToList(), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv")));
 
