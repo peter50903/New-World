@@ -262,8 +262,22 @@ public static class Art
         (73, 56, 1, 12, "cfd6e6"), (88, 62, 5, 14, "6a2d2d"), (89, 58, 3, 4, "e8c9a0"), (86, 56, 1, 12, "cfd6e6"),
     };
 
+    /// <summary>介-28：墓碑（夜色、月亮、墓碑上的十字與刻字、草與小花）。</summary>
+    private static readonly (int X, int Y, int W, int H, string Color)[] Tombstone =
+    {
+        (0, 0, 64, 72, "2a2140"), (0, 40, 64, 32, "3b3a2a"), (0, 40, 64, 2, "5a6a3a"), (52, 6, 6, 6, "f6e3a8"), (8, 10, 1, 1, "f4f1e8"),
+        (30, 4, 1, 1, "f4f1e8"), (44, 16, 1, 1, "f4f1e8"), (18, 20, 28, 36, "8a8fa8"), (20, 16, 24, 4, "8a8fa8"), (24, 14, 16, 2, "8a8fa8"),
+        (18, 20, 2, 36, "a8adc4"), (44, 20, 2, 36, "6a6f88"), (30, 22, 4, 12, "5a5f78"), (26, 26, 12, 3, "5a5f78"), (23, 40, 18, 1, "5a5f78"),
+        (23, 44, 18, 1, "5a5f78"), (23, 48, 12, 1, "5a5f78"), (14, 56, 36, 4, "5a5f78"), (10, 58, 4, 3, "5aa87a"), (50, 58, 4, 3, "5aa87a"),
+        (11, 56, 2, 2, "e8795f"),
+    };
+
+    /// <summary>介-28：偉業的緞帶獎章（新的金色、其他銀藍）。</summary>
+    private static readonly string[] MedalGold = { "..gggg..", "..gWWg..", "..gWWg..", "..gggg..", "..r..r..", "..r..r..", "..r..r..", "..r..r.." };
+    private static readonly string[] MedalSilver = { "..wwww..", "..wuuw..", "..wuuw..", "..wwww..", "..u..u..", "..u..u..", "..u..u..", "..u..u.." };
+
     private static readonly Dictionary<string, Texture2D> IconCache = new(StringComparer.Ordinal);
-    private static Texture2D? _cursor, _scene;
+    private static Texture2D? _cursor, _scene, _tomb, _medalGold, _medalSilver;
 
     /// <summary>道具名稱 → 圖示分類。</summary>
     public static string IconOf(string item)
@@ -282,7 +296,13 @@ public static class Art
     public static Texture2D Cursor => _cursor ??= Draw(CursorRows, 3);
 
     /// <summary>介-24：場景小圖（第一版只有城堡廣場）。</summary>
-    public static Texture2D Scene => _scene ??= DrawScene(CastleSquare, Pixel.SceneScale);
+    public static Texture2D Scene => _scene ??= DrawScene(CastleSquare, 160, 88, Pixel.SceneScale);
+
+    /// <summary>介-28：墓碑小圖（64×72 放大 4 倍）。</summary>
+    public static Texture2D Tomb => _tomb ??= DrawScene(Tombstone, 64, 72, 4);
+
+    /// <summary>介-28：偉業緞帶的獎章（放大 4 倍）。</summary>
+    public static Texture2D Medal(bool fresh) => fresh ? _medalGold ??= Draw(MedalGold, 4) : _medalSilver ??= Draw(MedalSilver, 4);
 
     private static Texture2D Draw(string[] rows, int scale)
     {
@@ -299,9 +319,9 @@ public static class Art
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static Texture2D DrawScene((int X, int Y, int W, int H, string Color)[] rects, int scale)
+    private static Texture2D DrawScene((int X, int Y, int W, int H, string Color)[] rects, int width, int height, int scale)
     {
-        var image = Image.CreateEmpty(160 * scale, 88 * scale, false, Image.Format.Rgba8);
+        var image = Image.CreateEmpty(width * scale, height * scale, false, Image.Format.Rgba8);
         foreach (var r in rects)
             image.FillRect(new Rect2I(r.X * scale, r.Y * scale, r.W * scale, r.H * scale), Color.FromHtml("#" + r.Color));
         return ImageTexture.CreateFromImage(image);

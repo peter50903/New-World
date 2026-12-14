@@ -225,7 +225,14 @@ public partial class Main : Control
         // 介-21：怎麼玩。
         var help = new Button { Text = "怎麼玩", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         help.Pressed += ShowHowToPlay;
-        page.AddChild(help);
+        // 介-29：功績簿。
+        var book = new Button { Text = "功績簿", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        book.Pressed += ShowDeedBook;
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 10);
+        buttons.AddChild(help);
+        buttons.AddChild(book);
+        page.AddChild(buttons);
 
         page.AddChild(FontButtons());
 
@@ -579,6 +586,179 @@ public partial class Main : Control
         }
         Tip("開始"); // 介-21
         ShowPrompt();
+    }
+
+    // ── 介-28 墓碑畫面、介-29 功績簿 ──
+
+    private static string DeedBookPath => ProjectSettings.GlobalizePath("user://" + DeedBook.FileName);
+
+    private LifeSession? _recorded;
+    private IReadOnlyList<string> _freshDeeds = Array.Empty<string>();
+
+    /// <summary>介-29：一生結束時把偉業記進功績簿（同一個人生只記一次）；回傳第一次達成的偉業與功績簿。</summary>
+    private (IReadOnlyList<string> Fresh, DeedBook Book) RecordDeeds(LifeSession session)
+    {
+        var book = DeedBook.Load(DeedBookPath);
+        if (session.Ended && !ReferenceEquals(_recorded, session))
+        {
+            _freshDeeds = book.Record(session);
+            _recorded = session;
+            try
+            {
+                book.Save(DeedBookPath);
+            }
+            catch (Exception e)
+            {
+                GD.PrintErr($"功績簿存不了：{e.Message}");
+            }
+        }
+        return (ReferenceEquals(_recorded, session) ? _freshDeeds : Array.Empty<string>(), book);
+    }
+
+    /// <summary>介-28：墓碑畫面——左邊墓碑，右邊一生、偉業緞帶與接下來怎麼辦。</summary>
+    private void ShowTomb(LifeSession session)
+    {
+        Clear();
+        _commands.Clear();
+        _page = -1;
+        _typing = false;
+        _typeFrom = -1;
+        var (fresh, book) = RecordDeeds(session);
+        var c = session.Character;
+        var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", Pixel.Gap);
+        _root.AddChild(row);
+
+        // 左：墓碑窗。
+        var stone = new VBoxContainer { CustomMinimumSize = new Vector2(300, 0) };
+        stone.AddThemeConstantOverride("separation", 10);
+        stone.AddChild(new TextureRect { Texture = Art.Tomb, StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        stone.AddChild(new Label { Text = c.Name, ThemeTypeVariation = "HeaderLarge", HorizontalAlignment = HorizontalAlignment.Center });
+        foreach (var text in new[]
+                 {
+                     $"{c.Birth.BirthYear}～{session.Year}・享年 {session.Age} 歲",
+                     session.Ended ? $"{c.Rank}・因{c.CauseOfDeath}死於{session.HereName}" : $"{c.Rank}・在{session.HereName}",
+                 })
+        {
+            stone.AddChild(new Label
+            {
+                Text = text,
+                ThemeTypeVariation = "Dim",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(300, 0),
+            });
+        }
+        row.AddChild(Pixel.NewWindow(stone));
+
+        var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        right.AddThemeConstantOverride("separation", Pixel.Gap);
+        row.AddChild(right);
+
+        // 右上：一生窗（結算全文）。
+        var life = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        life.AddChild(new Label { Text = "一生", ThemeTypeVariation = "Gold" });
+        _log = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            SelectionEnabled = true,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        foreach (var line in session.Prompt.Lines)
+            _log.AppendText((line.StartsWith("──", StringComparison.Ordinal) ? $"[color=#f2c35b]{Rich(line)}[/color]" : Rich(line)) + "\n");
+        life.AddChild(_log);
+        right.AddChild(Pixel.NewWindow(life, fill: true));
+
+        // 右中：偉業窗（緞帶；第一次達成的金框「新！」）。
+        var deeds = new VBoxContainer();
+        deeds.AddThemeConstantOverride("separation", 8);
+        var header = new HBoxContainer();
+        header.AddChild(new Label { Text = "這一生的偉業", ThemeTypeVariation = "Gold", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        header.AddChild(new Label { Text = $"功績簿 已收集 {book.Collected}／{DeedBook.Total}", ThemeTypeVariation = "Dim" });
+        deeds.AddChild(header);
+        if (c.Deeds.Count == 0)
+        {
+            deeds.AddChild(new Label { Text = "這一生沒有留下偉業。", ThemeTypeVariation = "Dim" });
+        }
+        else
+        {
+            var grid = new GridContainer { Columns = 3 };
+            grid.AddThemeConstantOverride("h_separation", 10);
+            grid.AddThemeConstantOverride("v_separation", 8);
+            foreach (var deed in c.Deeds)
+                grid.AddChild(Ribbon(deed, fresh.Contains(deed)));
+            deeds.AddChild(grid);
+        }
+        right.AddChild(Pixel.NewWindow(deeds));
+
+        // 右下：指令窗。
+        var command = new VBoxContainer();
+        command.AddThemeConstantOverride("separation", 4);
+        _choices = new VBoxContainer();
+        _choices.AddThemeConstantOverride("separation", 2);
+        command.AddChild(_choices);
+        command.AddChild(new Label { Text = "↑↓ 選擇　Enter 決定　數字鍵直接選", ThemeTypeVariation = "Dim" });
+        right.AddChild(Pixel.NewWindow(command));
+        // 承-4：從活著的子女中任選一位接續。
+        foreach (var kid in session.LivingChildren)
+        {
+            var heir = kid;
+            AddCommand(Rich($"以{LifeText.Mark("人物", heir.Name)}（{session.AgeOf(heir)} 歲{(heir == session.LawHeir ? "，繼承人" : "")}）接續"), null, null, "",
+                () => Begin(LifeSession.ContinueAs(session, heir)));
+        }
+        // 承-7、世-2：在同一個世界開新局。
+        AddCommand("在這個世界開新局", null, null, "", () => Begin(LifeSession.NewLifeInSameWorld(session, (ulong)DateTime.UtcNow.Ticks)));
+        AddCommand("再活一次", null, null, "", ShowStart);
+        Tip("死亡"); // 介-21
+    }
+
+    private static Control Ribbon(string deed, bool fresh)
+    {
+        var ribbon = new PanelContainer { TooltipText = deed };
+        ribbon.AddThemeStyleboxOverride("panel", Pixel.Box(Pixel.Back, fresh ? Pixel.Gold : Pixel.Inner, padX: 8, padY: 4));
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", 8);
+        ribbon.AddChild(line);
+        line.AddChild(new TextureRect { Texture = Art.Medal(fresh), StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Ignore });
+        line.AddChild(new Label
+        {
+            Text = deed,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+        if (fresh)
+            line.AddChild(new Label { Text = "新！", ThemeTypeVariation = "Gold", VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
+        return ribbon;
+    }
+
+    /// <summary>介-29：開局畫面的「功績簿」——全部偉業，達成過的金色★與第一次達成的人。</summary>
+    private void ShowDeedBook()
+    {
+        var book = DeedBook.Load(DeedBookPath);
+        var layer = new PanelContainer();
+        layer.SetAnchorsPreset(LayoutPreset.FullRect);
+        layer.AddThemeStyleboxOverride("panel", Pixel.Window(24, 16));
+        AddChild(layer);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 10);
+        layer.AddChild(column);
+        column.AddChild(new Label { Text = "功績簿", ThemeTypeVariation = "HeaderLarge" });
+        column.AddChild(new Label { Text = $"已收集 {book.Collected}／{DeedBook.Total}・活過 {book.Lives} 個人生", ThemeTypeVariation = "Dim" });
+        var list = new RichTextLabel { BbcodeEnabled = true, FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ExpandFill };
+        foreach (var name in LifeSession.DeedNames)
+        {
+            list.AppendText(book.Deeds.TryGetValue(name, out var r)
+                ? $"[color=#f2c35b]★ {Escape(name)}[/color]　[color=#{Pixel.Dim.ToHtml(false)}]{Escape(r.Holder)}（{Escape(r.Race)}），第 {r.Year} 年[/color]\n"
+                : $"[color=#{Pixel.Inner.Lightened(0.2f).ToHtml(false)}]☆ {Escape(name)}[/color]\n");
+        }
+        column.AddChild(list);
+        var close = new Button { Text = "關閉", SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(160, 0) };
+        close.Pressed += layer.QueueFree;
+        column.AddChild(close);
     }
 
     // ── 介-24 狀態窗 ──
@@ -1018,18 +1198,7 @@ public partial class Main : Control
         if (prompt.Choices.Count == 0)
         {
             LifeSave.Delete(SaveFolder); // 介-10：這一生結束了，存檔也跟著刪掉
-            // 承-4：從活著的子女中任選一位接續。
-            foreach (var kid in session.LivingChildren)
-            {
-                var heir = kid;
-                AddCommand(Rich($"以{LifeText.Mark("人物", heir.Name)}（{session.AgeOf(heir)} 歲{(heir == session.LawHeir ? "，繼承人" : "")}）接續"), null, null, "",
-                    () => Begin(LifeSession.ContinueAs(session, heir)));
-            }
-            // 承-7、世-2：在同一個世界開新局。
-            AddCommand("在這個世界開新局", null, null, "", () => Begin(LifeSession.NewLifeInSameWorld(session, (ulong)DateTime.UtcNow.Ticks)));
-            AddCommand("再活一次", null, null, "", ShowStart);
-            if (_typeFrom >= 0)
-                StartTyping(_typeFrom);
+            ShowTomb(session); // 介-28
             return;
         }
         for (var i = 0; i < prompt.Choices.Count; i++)
@@ -1331,6 +1500,12 @@ public partial class Main : Control
             await ToggleMap();
             await Shot("4-map");
             CloseMap();
+            // 介-28：一路玩到死，看墓碑畫面。
+            for (var i = 0; i < 900 && !_session!.Ended; i++)
+                await Choose(0);
+            await Shot("5-tomb");
+            ShowDeedBook();
+            await Shot("6-deedbook");
             GD.Print("NEW_WORLD_SHOT_OK");
         }
         catch (Exception e)
@@ -1437,6 +1612,13 @@ public partial class Main : Control
                 if (_session.ChoicesMade == before)
                     throw new InvalidOperationException("數字鍵沒有選到選項");
             }
+            // 介-28、介-29：墓碑畫面畫得出來、有接下來的選項；功績簿打得開。（還沒死，不會記進功績簿。）
+            ShowTomb(_session!);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (_commands.Count < 2 || _log.GetParsedText().Length == 0)
+                throw new InvalidOperationException("墓碑畫面是空的");
+            ShowDeedBook();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             GD.Print($"NEW_WORLD_SMOKE_OK: Choices={_session!.ChoicesMade} Age={_session.Age} Font={Fonts.Regular.GetFontName()} Items={_session.Character.Items.Distinct().Count()} Deeds={_session.DeedBoard.Count(d => d.Done)}/{_session.DeedBoard.Count}");
         }
         catch (Exception e)
