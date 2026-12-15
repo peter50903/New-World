@@ -110,12 +110,21 @@ public sealed class HaremTests
         s.ApplyForTest("結識:後宮:三·測:異性;生子");
         Assert.Contains("後宮之主", s.Character.Deeds);
 
-        // 承-6：存檔帶著另一位父母、嫡庶與伴侶（存檔要在事件畫面上）。
-        s.PresentForTest(new LifeEvent("測試存檔", "成年", null, 1, false, Array.Empty<LifeCondition>(), "存檔", "存檔。", new[] { Option("") }));
-        var (life, world) = LifeSave.Export(s);
+        // 承-12：接續後宮所生的成年孩子——另一位父母是生他的那個人；存檔帶著另一位父母、嫡庶與伴侶。
+        var day = s.WorldDay;
+        var son = new ChildInfo { Name = "庶子·測", Sex = DemoTempSex.Male, BirthWorldDay = day - (s.AdultYears + 2) * 365, OtherParent = "一·測", Standing = Harem.Baseborn };
+        s.Character.Children.Add(son);
+        s.ApplyForTest("死亡:測試");
+        var h = LifeSession.ContinueAs(s, son);
+        Assert.Contains("一·測", new[] { h.Character.Birth.Father.Name, h.Character.Birth.Mother.Name });
+        while (h.DraftingTraits)
+            h.Choose(0);
+        h.ApplyForTest("結識:後宮:甲·測:異性;生子");
+        var (life, world) = LifeSave.Export(h);
         var back = LifeSave.Import(life, world);
-        Assert.Equal(s.Character.Children.Select(k => (k.OtherParent, k.Standing)), back.Character.Children.Select(k => (k.OtherParent, k.Standing)));
-        Assert.Equal(5, back.Character.People.Count(p => p.Intimate));
+        var kid = Assert.Single(back.Character.Children);
+        Assert.Equal(("甲·測", Harem.Baseborn), (kid.OtherParent, kid.Standing));
+        Assert.Contains(back.Character.People, p => p.Name == "甲·測" && p.Intimate && p.Relation == "後宮");
     }
 
     [Fact]
