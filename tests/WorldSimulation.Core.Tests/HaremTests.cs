@@ -97,6 +97,7 @@ public sealed class HaremTests
         for (var i = 0; i < 40; i++)
             s.FadeForTest(slave);
         Assert.Equal(Harem.TempSlaveOpinion, slave.Opinion); // 從上面往下淡到 −20
+        slave.Opinion = -60;
 
         s.PresentForTest(new LifeEvent("測試後宮", "成年", null, 1, false, LifeCondition.ParseList("後宮:怨恨", "測試"), "怨恨", "{人物}看著你。",
             new[] { Option("對方身分:自由民;好感+40") }));
