@@ -665,8 +665,8 @@ public sealed partial class LifeSession
     internal bool Fated(LifeEvent e)
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
-            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
-            return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上
+            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+            return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
 
@@ -946,17 +946,23 @@ public sealed partial class LifeSession
                 }
                 break;
             case "標記":
+                if (effect.Target == "已婚" && !c.People.Any(p => p.Alive && p.Kin == "配偶" && p.Name == c.Spouse))
+                {
+                    c.Flags.Remove("已婚");
+                    Marry(SpouseName(), result); // 承-9：沒寫名字就隨機取一個
+                }
                 c.Flags.Add(effect.Target);
                 if (effect.Target == "地城剛通關")
                     Tally("地城通關"); // 業-4
-                if (effect.Target == "已婚" && c.Spouse is null)
-                    Marry(SpouseName()); // 承-9：沒寫名字就隨機取一個
+                // 承-9：喪偶＝正室去世（還有其他配偶的話，承-14 由年長的接任正室）。
+                if (effect.Target == "喪偶" && c.People.FirstOrDefault(p => p.Alive && p.Kin == "配偶" && p.Name == c.Spouse) is { } widowed)
+                    PersonDies(widowed, "病逝", result, quiet: true);
                 break;
             case "配偶":
-                c.Flags.Add("已婚");
-                Marry(effect.Target);
+                if (Marry(effect.Target, result))
+                    c.Flags.Add("已婚");
                 break;
-            case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服":
+            case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分":
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
             case "移除標記":
@@ -1008,8 +1014,8 @@ public sealed partial class LifeSession
                 break;
             // 承-3：生子、夭折。
             case "生子":
-                var born = Bear();
-                result.Add($"{(born.Sex == DemoTempSex.Female ? "女兒" : "兒子")}{born.Name}出生了。");
+                var born = Bear(_bound); // 承-12：找上門的伴侶就是另一位父母
+                result.Add($"{(born.Sex == DemoTempSex.Female ? "女兒" : "兒子")}{born.Name}出生了{(born.OtherParent.Length > 0 && born.OtherParent != c.Spouse ? $"（{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}是{LifeText.Mark("人物", born.OtherParent)}）" : "")}。");
                 break;
             case "夭折":
                 if (LoseChild() is { } lost)
@@ -1140,8 +1146,8 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
-        if (condition.Key is "關係" or "無關係" or "宿敵" or "人物")
-            return HoldsPerson(condition); // 人-6、人-11～人-14
+        if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮")
+            return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
         {
@@ -1202,6 +1208,7 @@ public sealed partial class LifeSession
             "種族" => c.Birth.Race,
             "外族待遇" => Treated,
             "奴隸制" => Slavery.StanceAt(World, Here),
+            "婚姻" => MarriageNorm, // 承-14
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),

@@ -55,6 +55,11 @@ public sealed partial class LifeSession
         {
             var notes = new List<string> { Sex(kid.Sex, "兒子", "女兒") };
             notes.Add(kid.Alive ? $"{AgeOf(kid)} 歲" : "已故");
+            // 承-12：另一位父母；後宮所生註明庶出。
+            if (kid.OtherParent.Length > 0 && (kid.OtherParent != c.Spouse || c.Children.Any(k => k.OtherParent.Length > 0 && k.OtherParent != kid.OtherParent)))
+                notes.Add($"{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}：{LifeText.Mark("人物", kid.OtherParent)}");
+            if (kid.Standing == Harem.Baseborn)
+                notes.Add("庶出");
             if (kid.Alive && kid == LawHeir)
                 notes.Add("繼承人");
             lines.Add($"{Person(kid.Name)}（{string.Join("，", notes)}）");

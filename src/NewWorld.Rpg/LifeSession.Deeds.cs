@@ -18,6 +18,9 @@ public sealed partial class LifeSession
         TempMonsterBane = 4, TempManyFights = 14, TempDungeonMaster = 3, TempWanderer = 4, TempGrandMaster = 6, TempPolymath = 11,
         TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 8;
 
+    /// <summary>【TEMP】業-10、承-11：後宮之主——曾有幾位伴侶（後宮與配偶），和幾位不同的伴侶生下孩子。</summary>
+    public const int TempHaremPartners = 5, TempHaremParents = 3;
+
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
     private static readonly Lazy<IReadOnlySet<string>> TamedFollowers = new(() => Encounters.Beings.Values.Where(b => b.Tame.Length > 0).Select(b => b.Tame).ToHashSet(StringComparer.Ordinal));
 
@@ -71,6 +74,8 @@ public sealed partial class LifeSession
         new("一代宗師", false, "", s => s.Character.Expertise.Count >= TempGrandMaster),
         new("博學多聞", false, "", s => s.Character.Proficiencies.Count >= TempPolymath),
         new("浪跡天涯", false, "", s => s.Character.Counters.GetValueOrDefault("遷居") >= TempWanderer),
+        new("後宮之主", false, "", s => s.Character.People.Count(p => p.Intimate) >= TempHaremPartners
+            && s.Character.Children.Select(k => k.OtherParent).Where(n => n.Length > 0).Distinct().Count() >= TempHaremParents), // 承-11
     };
 
     /// <summary>業-4：全部偉業的名字（介面、試玩用）。</summary>

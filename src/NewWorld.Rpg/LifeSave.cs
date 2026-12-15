@@ -236,7 +236,7 @@ public sealed partial class LifeSession
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
             Equipped = c.Equipped.ToArray(),
-            Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive)).ToArray(),
+            Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive) { OtherParent = k.OtherParent, Standing = k.Standing }).ToArray(),
             Spouse = c.Spouse,
             Ancestors = c.Ancestors.ToArray(),
             People = c.People.Select(p => p.ToSave()).ToArray(),
@@ -324,7 +324,7 @@ public sealed partial class LifeSession
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);
         c.Equipped.AddRange(data.Equipped);
-        c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive }));
+        c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive, OtherParent = k.OtherParent ?? "", Standing = k.Standing }));
         c.Spouse = data.Spouse;
         c.Ancestors.AddRange(data.Ancestors);
         c.People.AddRange(data.People.Select(Person.FromSave));
@@ -379,7 +379,12 @@ public sealed record EventScreenSave(string EventId, string Title, string[] Line
 public sealed record ChoiceSave(string Text, string? Check, double? Chance);
 
 /// <summary>承-3：存檔裡的一個孩子。</summary>
-public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, bool Alive);
+public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, bool Alive)
+{
+    // 承-12：舊存檔沒有＝不詳、正室所生。
+    public string? OtherParent { get; init; }
+    public int Standing { get; init; }
+}
 
 /// <summary>介-13：存檔欄位的摘要。</summary>
 public sealed record SaveSummary(string Name, string Race, int Age, string Rank, DateTime SavedAt);

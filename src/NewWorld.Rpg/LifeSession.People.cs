@@ -117,7 +117,8 @@ public sealed partial class LifeSession
             Name = p.Name, Sex = p.Sex, Race = p.Birth.Race, Kin = p.Sex == DemoTempSex.Male ? "父親" : "母親", Opinion = 60,
             BirthWorldDay = parent._birthWorldDay, Rank = p.Rank, Alive = false, Death = p.CauseOfDeath ?? "去世",
         });
-        if (p.People.FirstOrDefault(x => x.Kin == "配偶" && x.Name == p.Spouse) is { } spouse)
+        var otherParent = child.OtherParent.Length > 0 ? child.OtherParent : p.Spouse; // 承-12
+        if (p.People.FirstOrDefault(x => (x.Intimate || x.Kin == "配偶") && x.Name == otherParent) is { } spouse)
             c.People.Add(new Person
             {
                 Name = spouse.Name, Sex = spouse.Sex, Race = spouse.Race, Kin = spouse.Sex == DemoTempSex.Male ? "父親" : "母親", Opinion = 60,
@@ -194,7 +195,11 @@ public sealed partial class LifeSession
                     PersonDies(p, disaster, result);
                     continue;
                 }
-                if (p.Spouse.Length == 0 && p.Kin is not ("父親" or "母親" or "配偶") && PNext(1000) < TempPeopleMarryPermille)
+                if (p.Relation == "後宮")
+                {
+                    // 承-11：後宮裡的人不會另嫁、也不會自己升遷落魄（身分由事件決定）。
+                }
+                else if (p.Spouse.Length == 0 && p.Kin is not ("父親" or "母親" or "配偶") && PNext(1000) < TempPeopleMarryPermille)
                 {
                     p.Spouse = RandomName(p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male);
                     News(p, $"成婚了，對象是{LifeText.Mark("人物", p.Spouse)}", result);
@@ -227,6 +232,8 @@ public sealed partial class LifeSession
         if (!Relations.Strong(p.Relation))
         {
             var target = Relations.BaseOpinion(p.Relation);
+            if (p.Relation == "後宮" && p.Rank == "奴隸")
+                target = Harem.TempSlaveOpinion; // 承-15
             if (p.Kin.Length > 0)
                 target = Math.Max(target, 30); // 家人的好感淡回 30
             p.Opinion += Math.Sign(target - p.Opinion) * Math.Min(TempOpinionFade, Math.Abs(target - p.Opinion));
@@ -260,9 +267,17 @@ public sealed partial class LifeSession
         p.Death = cause;
         if (!quiet)
             News(p, $"去世了（{cause}）", result, always: true);
-        // 承-9：配偶去世，可以再婚。
+        // 承-9：配偶去世，可以再婚；承-14：還有其他配偶的話，年紀最長的成為正室。
         if (p.Kin == "配偶" && Character.Spouse == p.Name)
-            Character.Flags.Remove("已婚");
+        {
+            if (Character.People.Where(x => x.Alive && x.Kin == "配偶").OrderBy(x => x.BirthWorldDay).FirstOrDefault() is { } next)
+            {
+                Character.Spouse = next.Name;
+                Character.Flags.Add("已婚");
+            }
+            else
+                Character.Flags.Remove("已婚");
+        }
     }
 
     /// <summary>人-5：家人與有關係的人，重要的變化寫進故事紀錄與年表。</summary>
@@ -306,6 +321,8 @@ public sealed partial class LifeSession
             p.Relation = Enmity(p, relation); // 人-17
             p.Opinion = Relations.BaseOpinion(p.Relation);
             p.Reason = reason;
+            if (p.Relation == "後宮")
+                p.Intimate = true; // 承-11
             Arm(p);
             _bound = p;
         }
@@ -335,12 +352,15 @@ public sealed partial class LifeSession
         }
         else
         {
-            var sex = parts.Length > 2 && parts[2] is "男" or "女" ? (parts[2] == "女" ? DemoTempSex.Female : DemoTempSex.Male) : RandomSex();
+            var sex = parts.Length > 2 && parts[2] is "男" or "女" ? (parts[2] == "女" ? DemoTempSex.Female : DemoTempSex.Male)
+                : parts.Length > 2 && parts[2] == "異性" ? (Character.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male) : RandomSex(); // 承-16
             var age = Math.Max(Race.Years(16), Age + Race.Years(PNext(21) - 10));
             if (relation == "導師")
                 age = Age + Race.Years(15 + PNext(20));
             if (relation == "學生")
                 age = Math.Max(Race.Years(10), Age - Race.Years(10 + PNext(10)));
+            if (relation == "後宮")
+                age = Math.Max(Race.Years(Harem.AdultHumanYears), age); // 承-11：只限成年人
             person = new Person
             {
                 Name = name ?? RandomName(sex), Sex = sex, Race = Character.Birth.Race,
@@ -359,9 +379,11 @@ public sealed partial class LifeSession
         var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
         var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
         var names = e.Conditions.Where(c => c.Key == "人物").Select(c => c.Value).ToList();
-        if (relations.Count == 0 && states.Count == 0 && names.Count == 0)
+        var harem = e.Conditions.Where(c => c.Key == "後宮").Select(c => c.Value).ToList();
+        if (relations.Count == 0 && states.Count == 0 && names.Count == 0 && harem.Count == 0)
             return;
-        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name))
+        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name)
+                && harem.All(state => InHarem(p, state)))
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
         if (candidates.Count == 0)
             return;
@@ -384,9 +406,22 @@ public sealed partial class LifeSession
         _ => false,
     };
 
+    /// <summary>承-16：條件 後宮:狀態（只看後宮裡的人；有子女、無子女只算異性）。</summary>
+    private bool InHarem(Person p, string state) => p.Relation == "後宮" && state switch
+    {
+        "任何" => true,
+        "怨恨" => p.Opinion <= Harem.TempResentOpinion,
+        "奴隸" => p.Rank == "奴隸",
+        "無子女" => p.Sex != Character.Sex && !Character.Children.Any(k => k.OtherParent == p.Name),
+        "有子女" => p.Sex != Character.Sex && Character.Children.Any(k => k.OtherParent == p.Name),
+        _ => false,
+    };
+
     /// <summary>人-6：條件 關係:X|Y＝有一個活著的人和你是這種關係；無關係:X＝沒有。</summary>
     private bool HoldsPerson(LifeCondition condition)
     {
+        if (condition.Key == "後宮")
+            return LivingPeople.Any(p => InHarem(p, condition.Value)); // 承-16
         if (condition.Key == "宿敵")
             return LivingPeople.Any(p => InState(p, condition.Value));
         if (condition.Key == "人物")
@@ -417,6 +452,8 @@ public sealed partial class LifeSession
                 if (to == p.Relation)
                     break;
                 p.Relation = to;
+                if (to == "後宮")
+                    p.Intimate = true; // 承-11
                 if (to.Length > 0)
                 {
                     p.Opinion = Relations.BaseOpinion(to);
@@ -449,8 +486,18 @@ public sealed partial class LifeSession
                 PersonDies(p, effect.Target, result);
                 break;
             case "成婚":
-                Character.Flags.Add("已婚");
-                Marry(p.Name); // 承-9：和找上門的那個人成婚
+                if (Marry(p.Name, result)) // 承-9：和找上門的那個人成婚；承-14：信仰不允許就不成
+                    Character.Flags.Add("已婚");
+                break;
+            case "對方身分":
+                // 承-15、承-16：改找上門那個人的身分；自由民＝還他自由。
+                var role = effect.Target == "自由民" ? "平民" : effect.Target;
+                if (p.Rank == role)
+                    break;
+                var freed = p.Rank == "奴隸" && role != "奴隸";
+                p.Rank = role;
+                Remember(p, $"{Age} 歲：{(freed ? "被你還了自由" : $"成了你的{role}")}");
+                result.Add(freed ? $"{LifeText.Mark("人物", p.Name)}不再是奴隸了。" : $"{LifeText.Mark("人物", p.Name)}成了你的{role}。");
                 break;
         }
     }
@@ -774,7 +821,16 @@ public sealed partial class LifeSession
             foreach (var s in siblings)
                 yield return Line(s);
         }
-        var others = Character.People.Where(p => p.Kin.Length == 0 && p.BornBy(day)).OrderByDescending(p => p.Alive).ThenByDescending(p => Math.Abs(p.Opinion)).ToList();
+        // 承-11：後宮另外列一段。
+        var harem = Character.People.Where(p => p.Kin.Length == 0 && p.Relation == "後宮" && p.Alive).OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+        if (harem.Count > 0)
+        {
+            yield return "";
+            yield return "── 後宮 ──";
+            foreach (var p in harem)
+                yield return Line(p);
+        }
+        var others = Character.People.Where(p => p.Kin.Length == 0 && p.BornBy(day) && !harem.Contains(p)).OrderByDescending(p => p.Alive).ThenByDescending(p => Math.Abs(p.Opinion)).ToList();
         yield return "";
         yield return "── 結識的人 ──";
         if (others.Count == 0)

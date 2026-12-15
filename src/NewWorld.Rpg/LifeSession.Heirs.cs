@@ -1,3 +1,4 @@
+using WorldSimulation.Core.World;
 using WorldSimulation.Core.World.Demo;
 
 namespace NewWorld.Rpg;
@@ -30,16 +31,22 @@ public sealed partial class LifeSession
             // 權-5：限男／限女只看該性別（沒有合法性別的子女時，任何子女都可以）；優先的性別先排，再照長嗣／幼嗣。
             if (pool.Any(k => law.Allows(k.Sex)))
                 pool = pool.Where(k => law.Allows(k.Sex));
-            var bySex = pool.OrderBy(k => law.SexRank(k.Sex));
+            // 承-13：正室所生在前，其他配偶所生其次，後宮所生最後；同一類裡照繼承法。
+            var bySex = pool.OrderBy(k => k.Standing).ThenBy(k => law.SexRank(k.Sex));
             var ordered = law.Order == DemoSuccessionOrder.Youngest ? bySex.ThenByDescending(k => k.BirthWorldDay) : bySex.ThenBy(k => k.BirthWorldDay);
             return ordered.FirstOrDefault();
         }
     }
 
-    /// <summary>承-3：生下一個孩子（隨機性別；名字照文化，姓跟玩家）。</summary>
-    private ChildInfo Bear()
+    /// <summary>承-3、承-12：生下一個孩子（隨機性別；名字照文化，姓跟玩家）。找上門的人是異性的伴侶就是和他生的，否則是和正室生的。</summary>
+    private ChildInfo Bear(Person? partner = null)
     {
         var c = Character;
+        if (partner is not null && (partner.Sex == c.Sex || !(partner.Kin == "配偶" || partner.Relation is "後宮" or "戀人")))
+            partner = null;
+        var married = c.Spouse is not null && c.Flags.Contains("已婚");
+        var other = partner?.Name ?? (married ? c.Spouse! : "");
+        var standing = partner is null || partner.Name == c.Spouse ? Harem.Primary : partner.Kin == "配偶" ? Harem.OtherSpouse : Harem.Baseborn;
         var sex = Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
         var settings = DemoNameTempSettings.Current;
         var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
@@ -47,28 +54,40 @@ public sealed partial class LifeSession
         var name = $"{given[Next(given.Count)]}·{family}";
         for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name)); attempt++)
             name = $"{given[Next(given.Count)]}·{family}";
-        var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay };
+        var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay, OtherParent = other, Standing = standing };
         c.Children.Add(child);
         c.Flags.Add("有子女");
-        c.Biography.Add($"{Age} 歲：{(sex == DemoTempSex.Female ? "女兒" : "兒子")}{name}出生。");
+        c.Biography.Add($"{Age} 歲：{(sex == DemoTempSex.Female ? "女兒" : "兒子")}{name}出生{(partner is not null && partner.Name != c.Spouse ? $"（{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}是{partner.Name}）" : "")}。");
+        if (partner is not null)
+            Remember(partner, $"{Age} 歲：為你生下了{name}"); // 人-4
         return child;
     }
 
-    /// <summary>承-9：成婚——記下配偶與生平。</summary>
-    private void Marry(string name)
+    /// <summary>承-9、承-14：成婚。已經有配偶時，信仰允許就多一位配偶（正室不變）；不允許就不成婚，回傳 false。</summary>
+    private bool Marry(string name, List<string>? result = null)
     {
         var c = Character;
-        if (c.Spouse == name)
-            return;
-        c.Spouse = name;
-        c.Biography.Add($"{Age} 歲：與{name}成婚。");
-        // 人-1：配偶是具名人物；原本就認識的人（例：旅伴莉恩）直接成為配偶。
+        if (c.Spouse == name && c.Flags.Contains("已婚") || c.People.Any(p => p.Name == name && p.Alive && p.Kin == "配偶"))
+            return true;
+        var married = c.Spouse is not null && c.Flags.Contains("已婚");
+        if (married && MarriageNorm == "一夫一妻")
+        {
+            result?.Add("這裡的信仰只容許一位配偶，你沒辦法再成婚。");
+            return false;
+        }
+        if (!married)
+            c.Spouse = name;
+        c.Biography.Add(married ? $"{Age} 歲：又與{name}成婚。" : $"{Age} 歲：與{name}成婚。");
+        // 人-1：配偶是具名人物；原本就認識的人（例：旅伴莉恩、後宮裡的人）直接成為配偶。
         if (c.People.FirstOrDefault(p => p.Name == name && p.Alive) is { } known)
         {
             known.Kin = "配偶";
-            if (known.Relation is "戀人" or "朋友" or "摯友")
+            known.Intimate = true;
+            if (known.Relation is "戀人" or "朋友" or "摯友" or "後宮")
                 known.Relation = "";
             known.Opinion = Math.Max(known.Opinion, 70);
+            if (known.Rank == "奴隸")
+                known.Rank = "平民"; // 承-15：成婚就不再是奴隸
         }
         else
         {
@@ -76,10 +95,28 @@ public sealed partial class LifeSession
             var age = Math.Max(Race.Years(16), Age + Race.Years(PNext(11) - 5));
             c.People.Add(new Person
             {
-                Name = name, Sex = sex, Race = c.Birth.Race, Kin = "配偶", Opinion = 70, Rank = c.Rank,
+                Name = name, Sex = sex, Race = c.Birth.Race, Kin = "配偶", Opinion = 70, Rank = c.Rank, Intimate = true,
                 BirthWorldDay = WorldDay - age * DemoSettlementHistory.DaysPerYear - PNext(DemoSettlementHistory.DaysPerYear),
             });
         }
+        return true;
+    }
+
+    /// <summary>承-14：所在地主要信仰的婚姻教義（沒有信仰＝一夫一妻）。</summary>
+    internal string MarriageNorm => MarriageNormForTest ?? NormAt(World, Here);
+
+    internal string? MarriageNormForTest { get; set; }
+
+    internal static string NormAt(DemoObserverWorld world, int settlementId)
+    {
+        var faith = world.Culture.Faith;
+        if (faith.MainFaithOf(settlementId) is not { } id || faith.Faith(id) is not { } f)
+            return "一夫一妻";
+        if (f.Doctrines.Contains("RDM_PLURAL_MARRIAGE"))
+            return "複數婚姻";
+        if (f.Doctrines.Contains("RDM_MARRIAGE_FLEXIBLE"))
+            return "婚姻自由";
+        return "一夫一妻";
     }
 
     /// <summary>承-9：隨機一個異性的名字（姓氏隨機）。</summary>
@@ -130,7 +167,8 @@ public sealed partial class LifeSession
             _ => p.Birth.Status,
         };
         var dead = new BirthParent(p.Name, p.Sex, parent.Age, 0, "已故");
-        var other = new BirthParent(p.Spouse ?? "（不詳）", p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male, 0, 0, "");
+        var otherName = child.OtherParent.Length > 0 ? child.OtherParent : p.Spouse ?? "（不詳）"; // 承-12
+        var other = new BirthParent(otherName, p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male, 0, 0, "");
         var player = new PlayerCharacter(child.Name, child.Sex, p.Birth.Race, status, year, month, day, parent.Here, parent.HereName,
             p.Sex == DemoTempSex.Male ? dead : other, p.Sex == DemoTempSex.Male ? other : dead);
         var opening = new List<string>

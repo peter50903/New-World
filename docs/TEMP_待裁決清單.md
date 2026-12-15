@@ -681,11 +681,11 @@
 | `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
 | `src/NewWorld.Rpg/Playtest.cs` | 2 | New-World 參-11：自動試玩凍結世界時的世界記號頻率——實測表（會動的世界）、表上沒有的用罕見大事 3‰；關掉實測時一律 40‰ |
 | `src/NewWorld.Rpg/LifeSession.People.cs` | 7 | New-World 人-17：對手升成宿敵的好感、命中可能有宿敵的人生比例；人-1、人-3～人-5：兄弟姊妹人數權重；好感淡去速度、共同記憶筆數、人物每段死於世界大事／成婚／升遷／落魄的機率；人-10、人-11、人-13、人-14：打敗宿敵留傷疤、死裡逃生的機率、幾段後回來、饒他／羞辱他的好感變化、背叛機率、宿敵每段活動的機率與權重；人-16：戰鬥後對手成為宿敵的機率與上限 |
-| `src/NewWorld.Rpg/People.cs` | 3 | New-World 人-3：各種關係剛建立時的好感；人-9、人-12、人-13：威勢的說法、和宿敵較量時威勢／強項／弱點的難度、效忠的人給的加成 |
+| `src/NewWorld.Rpg/People.cs` | 4 | New-World 人-3：各種關係剛建立時的好感；人-9、人-12、人-13：威勢的說法、和宿敵較量時威勢／強項／弱點的難度、效忠的人給的加成；承-15：後宮的怨恨門檻與奴隸好感 |
 | `src/NewWorld.Rpg/Encounters.cs` | 1 | New-World 怪-12：怪物稀有度＝100÷(1＋挑戰等級) |
 | `src/NewWorld.Rpg/LifeChanges.cs` | 1 | New-World 介-27：結果變化標籤一次最多幾個（10） |
 | `src/NewWorld.Rpg/LifeSession.Combat.cs` | 6 | New-World 戰-5～戰-10：重要戰鬥的戰力門檻、擊中次數與輪數、穩紮穩打加成、傷害、撤退與談判難度、殘疾機率 |
-| `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 4 | New-World 業-4～業-7、業-10：偉業門檻；名聲換成功率；惡名震懾機率 |
+| `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 5 | New-World 業-4～業-7、業-10：偉業門檻（含後宮之主）；名聲換成功率；惡名震懾機率 |
 | `godot/Scripts/Main.cs` | 3 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度；介-24：指令窗最高佔右邊一欄的 55%（多的捲動） |
 | `godot/Scripts/Pixel.cs` | 1 | New-World 介-24、介-26：像素介面配色、道具窗格數（16 格、每列 8 格）、場景圖放大倍數（3）、視窗間距 |
 | `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍 |
