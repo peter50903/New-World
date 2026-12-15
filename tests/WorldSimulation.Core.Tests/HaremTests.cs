@@ -89,6 +89,14 @@ public sealed class HaremTests
         Assert.Equal("奴隸", slave.Rank);
         Assert.True(s.HoldsForTest("後宮:怨恨"));
         Assert.True(s.HoldsForTest("後宮:奴隸"));
+        // 承-15：時間過去，奴隸的怨恨不會自己消失。
+        for (var i = 0; i < 40; i++)
+            s.FadeForTest(slave);
+        Assert.True(slave.Opinion <= Harem.TempResentOpinion);
+        slave.Opinion = 30;
+        for (var i = 0; i < 40; i++)
+            s.FadeForTest(slave);
+        Assert.Equal(Harem.TempSlaveOpinion, slave.Opinion); // 從上面往下淡到 −20
 
         s.PresentForTest(new LifeEvent("測試後宮", "成年", null, 1, false, LifeCondition.ParseList("後宮:怨恨", "測試"), "怨恨", "{人物}看著你。",
             new[] { Option("對方身分:自由民;好感+40") }));

@@ -233,7 +233,7 @@ public sealed partial class LifeSession
         {
             var target = Relations.BaseOpinion(p.Relation);
             if (p.Relation == "後宮" && p.Rank == "奴隸")
-                target = Harem.TempSlaveOpinion; // 承-15
+                target = Math.Min(p.Opinion, Harem.TempSlaveOpinion); // 承-15：怨恨不會自己消失，只會往下淡
             if (p.Kin.Length > 0)
                 target = Math.Max(target, 30); // 家人的好感淡回 30
             p.Opinion += Math.Sign(target - p.Opinion) * Math.Min(TempOpinionFade, Math.Abs(target - p.Opinion));
@@ -315,6 +315,9 @@ public sealed partial class LifeSession
         c.Biography.Add($"{Age} 歲：和{lover.Name}的私情敗露，{spouse.Name}從此與你為敵。");
         result.Add($"{who}知道了你和{lover.Name}的事，從此成了你的{Relations.Label(spouse.Relation)}。");
     }
+
+    /// <summary>測試用：好感淡一段（人-3）。</summary>
+    internal void FadeForTest(Person p) => Fade(p, new List<string>());
 
     /// <summary>承-18：測試可以指定震懾成不成。</summary>
     internal bool? DeterForTest { get; set; }
