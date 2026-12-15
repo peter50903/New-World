@@ -118,8 +118,14 @@ public sealed class HeirTests
         var spouse = Assert.IsType<string>(s.Character.Spouse);
         Assert.Contains('·', spouse);
         Assert.Contains(s.Character.Biography, l => l.Contains($"與{spouse}成婚", StringComparison.Ordinal));
+        // 承-14：一夫一妻的地方，已婚就不能再成婚；喪偶之後才可以。
+        s.MarriageNormForTest = "一夫一妻";
         s.ApplyForTest("配偶:莉恩");
+        Assert.Equal(spouse, s.Character.Spouse);
+        s.ApplyForTest("移除標記:已婚;標記:喪偶;配偶:莉恩");
+        Assert.False(s.Character.People.Single(p => p.Name == spouse).Alive);
         Assert.Equal("莉恩", s.Character.Spouse);
+        Assert.True(s.HoldsForTest("標記:已婚"));
 
         var day = s.WorldDay;
         s.Character.Children.Add(new ChildInfo { Name = "長子·測", Sex = DemoTempSex.Male, BirthWorldDay = day - (s.AdultYears + 4) * 365 });

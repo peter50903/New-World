@@ -110,7 +110,8 @@ public sealed class HaremTests
         s.ApplyForTest("結識:後宮:三·測:異性;生子");
         Assert.Contains("後宮之主", s.Character.Deeds);
 
-        // 承-6：存檔帶著另一位父母、嫡庶與伴侶。
+        // 承-6：存檔帶著另一位父母、嫡庶與伴侶（存檔要在事件畫面上）。
+        s.PresentForTest(new LifeEvent("測試存檔", "成年", null, 1, false, Array.Empty<LifeCondition>(), "存檔", "存檔。", new[] { Option("") }));
         var (life, world) = LifeSave.Export(s);
         var back = LifeSave.Import(life, world);
         Assert.Equal(s.Character.Children.Select(k => (k.OtherParent, k.Standing)), back.Character.Children.Select(k => (k.OtherParent, k.Standing)));
