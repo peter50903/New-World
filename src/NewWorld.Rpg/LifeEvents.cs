@@ -8,7 +8,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "殘疾" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -37,6 +37,13 @@ public sealed record LifeCondition(string Key, string Op, string Value)
             if (!Nemesis.States.Contains(text[3..]))
                 throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", Nemesis.States)}。");
             return new LifeCondition("宿敵", "", text[3..]);
+        }
+        // 承-16：後宮:任何|怨恨|奴隸|無子女|有子女。
+        if (text.StartsWith("後宮:", StringComparison.Ordinal))
+        {
+            if (!Harem.States.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", Harem.States)}。");
+            return new LifeCondition("後宮", "", text[3..]);
         }
         foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "無特質:", "特質:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
@@ -79,6 +86,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 // 態-13：身分條件只接受身分或群組名稱（平民、上流）。
                 if (key == "奴隸制" && value.Split('|').FirstOrDefault(v => !Slavery.Stances.Contains(v)) is { } badStance)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
+                if (key == "婚姻" && value.Split('|').FirstOrDefault(v => !Harem.Norms.Contains(v)) is { } badNorm)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badNorm}」不是 {string.Join("、", Harem.Norms)}。"); // 承-14
                 if (key == "通緝" && value.Split('|').FirstOrDefault(v => v is not ("此地" or "他國" or "無")) is { } badWanted)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badWanted}」不是 此地、他國、無。");
                 if (key == "所在地" && value.Split('|').FirstOrDefault(v => v is not ("家鄉" or "異鄉")) is { } badHere)
@@ -146,8 +155,8 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             var parts = text[3..].Split(':');
             if (!Relations.All.Contains(parts[0]))
                 throw new InvalidDataException($"{where}：「{text}」的關係「{parts[0]}」不存在，可用：{string.Join("、", Relations.All)}。");
-            if (parts.Length > 3 || parts.Length == 3 && parts[2] is not ("男" or "女"))
-                throw new InvalidDataException($"{where}：「{text}」要寫成 結識:關係、結識:關係:名字 或 結識:關係:名字:男|女。");
+            if (parts.Length > 3 || parts.Length == 3 && parts[2] is not ("男" or "女" or "異性"))
+                throw new InvalidDataException($"{where}：「{text}」要寫成 結識:關係、結識:關係:名字 或 結識:關係:名字:男|女|異性。");
             return new LifeEffect("結識", text[3..], 0);
         }
         if (text.StartsWith("關係:", StringComparison.Ordinal))
@@ -155,6 +164,13 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             if (text[3..] != "無" && !Relations.All.Contains(text[3..]))
                 throw new InvalidDataException($"{where}：「{text}」的關係不存在，可用：{string.Join("、", Relations.All)}、無。");
             return new LifeEffect("關係", text[3..], 0);
+        }
+        // 承-16：對方身分:奴隸|僕人|護衛|自由民（找上門的那個人）。
+        if (text.StartsWith("對方身分:", StringComparison.Ordinal))
+        {
+            if (!Harem.Roles.Contains(text[5..]))
+                throw new InvalidDataException($"{where}：「{text}」的身分不存在，可用：{string.Join("、", Harem.Roles)}。");
+            return new LifeEffect("對方身分", text[5..], 0);
         }
         if (text.StartsWith("人物死亡:", StringComparison.Ordinal) && text.Length > 5)
             return new LifeEffect("人物死亡", text[5..], 0);

@@ -208,5 +208,11 @@ public sealed class ChildInfo
 
     public bool Alive { get; set; } = true;
 
+    /// <summary>承-12：另一位父母（舊存檔、不詳＝空字串）。</summary>
+    public string OtherParent { get; init; } = "";
+
+    /// <summary>承-12、承-13：正室所生／其他配偶所生／後宮所生（<see cref="Harem"/>）。</summary>
+    public int Standing { get; init; }
+
     public int AgeAt(int worldDay) => (worldDay - BirthWorldDay) / DemoSettlementHistory.DaysPerYear;
 }
