@@ -359,6 +359,8 @@ public sealed partial class LifeSession
                 age = Age + Race.Years(15 + PNext(20));
             if (relation == "學生")
                 age = Math.Max(Race.Years(10), Age - Race.Years(10 + PNext(10)));
+            if (relation == "後宮")
+                age = Math.Max(Race.Years(Harem.AdultHumanYears), age); // 承-11：只限成年人
             person = new Person
             {
                 Name = name ?? RandomName(sex), Sex = sex, Race = Character.Birth.Race,

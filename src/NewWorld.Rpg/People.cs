@@ -184,6 +184,9 @@ public static class Harem
     /// <summary>【TEMP】承-15：好感這麼低以下算「怨恨」；後宮裡的奴隸好感淡回這裡（還他自由才回到 50）。</summary>
     public const int TempResentOpinion = -50, TempSlaveOpinion = -20;
 
+    /// <summary>承-11：後宮裡的人至少這個年紀（相當人類）；路線事件也寫 年齡>=18。</summary>
+    public const int AdultHumanYears = 18;
+
     /// <summary>承-12：子女的出身——正室所生（含舊存檔、不詳）、其他配偶所生、後宮所生。</summary>
     public const int Primary = 0, OtherSpouse = 1, Baseborn = 2;
 }
