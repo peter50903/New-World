@@ -8,7 +8,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "殘疾" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -44,6 +44,15 @@ public sealed record LifeCondition(string Key, string Op, string Value)
             if (!Harem.States.Contains(text[3..]))
                 throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", Harem.States)}。");
             return new LifeCondition("後宮", "", text[3..]);
+        }
+        // 承-17：手足:成年|後宮；承-18：偷情:進行中。
+        foreach (var (prefix, states) in new[] { ("手足:", Harem.SiblingStates), ("偷情:", Harem.AffairStates) })
+        {
+            if (!text.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+            if (!states.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", states)}。");
+            return new LifeCondition(prefix.TrimEnd(':'), "", text[3..]);
         }
         foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "無特質:", "特質:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
@@ -88,6 +97,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
                 if (key == "婚姻" && value.Split('|').FirstOrDefault(v => !Harem.Norms.Contains(v)) is { } badNorm)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badNorm}」不是 {string.Join("、", Harem.Norms)}。"); // 承-14
+                if (key == "近親" && value.Split('|').FirstOrDefault(v => v is not ("接受" or "禁忌")) is { } badKin)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badKin}」不是 接受、禁忌。"); // 承-17
                 if (key == "通緝" && value.Split('|').FirstOrDefault(v => v is not ("此地" or "他國" or "無")) is { } badWanted)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badWanted}」不是 此地、他國、無。");
                 if (key == "所在地" && value.Split('|').FirstOrDefault(v => v is not ("家鄉" or "異鄉")) is { } badHere)
@@ -147,7 +158,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚")
+        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚" or "對方已婚" or "姦情敗露")
             return new LifeEffect(text, "", 0);
         // 人-1、人-2：結識:關係[:名字[:男|女]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
         if (text.StartsWith("結識:", StringComparison.Ordinal) && text.Length > 3)

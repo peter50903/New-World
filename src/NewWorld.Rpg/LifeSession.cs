@@ -665,7 +665,7 @@ public sealed partial class LifeSession
     internal bool Fated(LifeEvent e)
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
-            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -962,7 +962,7 @@ public sealed partial class LifeSession
                 if (Marry(effect.Target, result))
                     c.Flags.Add("已婚");
                 break;
-            case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分":
+            case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分" or "對方已婚" or "姦情敗露":
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
             case "移除標記":
@@ -1146,7 +1146,7 @@ public sealed partial class LifeSession
     private bool Holds(LifeCondition condition)
     {
         var c = Character;
-        if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮")
+        if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮" or "手足" or "偷情")
             return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
@@ -1209,6 +1209,7 @@ public sealed partial class LifeSession
             "外族待遇" => Treated,
             "奴隸制" => Slavery.StanceAt(World, Here),
             "婚姻" => MarriageNorm, // 承-14
+            "近親" => MarriageNorm == "婚姻自由" ? "接受" : "禁忌", // 承-17
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),

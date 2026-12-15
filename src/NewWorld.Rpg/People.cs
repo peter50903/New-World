@@ -178,6 +178,14 @@ public static class Harem
     /// <summary>承-16：效果 對方身分:X（自由民＝還他自由，身分變成平民）。</summary>
     public static readonly IReadOnlyList<string> Roles = new[] { "奴隸", "僕人", "護衛", "自由民" };
 
+    /// <summary>承-17：條件 手足:成年|後宮；承-18：條件 偷情:進行中。</summary>
+    public static readonly IReadOnlyList<string> SiblingStates = new[] { "成年", "後宮" };
+
+    public static readonly IReadOnlyList<string> AffairStates = new[] { "進行中" };
+
+    /// <summary>【TEMP】承-18：姦情敗露時的震懾——難度、地位每差一階的加減、不敢聲張的人剩下的好感。</summary>
+    public const int TempCuckoldDc = 13, TempCuckoldStandingStep = 10, TempCuckoldOpinion = -40;
+
     /// <summary>承-14：婚姻教義的三種說法（條件 婚姻=X）。</summary>
     public static readonly IReadOnlyList<string> Norms = new[] { "一夫一妻", "複數婚姻", "婚姻自由" };
 
