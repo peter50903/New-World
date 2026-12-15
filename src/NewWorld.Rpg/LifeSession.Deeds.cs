@@ -18,7 +18,8 @@ public sealed partial class LifeSession
         TempMonsterBane = 4, TempManyFights = 14, TempDungeonMaster = 3, TempWanderer = 4, TempGrandMaster = 6, TempPolymath = 11,
         TempBeastMaster = 1, TempScarred = 2, TempArchmageSpells = 8;
 
-    /// <summary>【TEMP】業-10、承-11：後宮之主——曾有幾位伴侶（後宮與配偶），和幾位不同的伴侶生下孩子。</summary>
+    /// <summary>【TEMP】業-10、承-11：後宮之主——曾有幾位伴侶（後宮與配偶），和幾位不同的伴侶生下孩子。
+    /// 2026-12-15 試玩（會動的世界 340 生，有後宮之心的 23%）：伴侶前 5% 5、前 1% 7；生了孩子的伴侶前 1% 3（〈好消息〉權重 25 時；之後提高到 40）。</summary>
     public const int TempHaremPartners = 5, TempHaremParents = 3;
 
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
