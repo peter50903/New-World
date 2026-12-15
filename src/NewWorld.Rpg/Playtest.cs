@@ -469,13 +469,19 @@ public sealed class PlaytestReport
     /// <summary>參-17：人物與宿敵的統計。</summary>
     private readonly Dictionary<string, int> _relationLives = new(StringComparer.Ordinal), _nemesisSources = new(StringComparer.Ordinal),
         _nemesisEvents = new(StringComparer.Ordinal);
-    private readonly List<int> _met = new(), _bouts = new(), _nemesisPower = new();
+    private readonly List<int> _met = new(), _bouts = new(), _nemesisPower = new(), _partners = new(), _childParents = new();
     private int _nemesisLives, _returns, _returnLives, _betrayals, _betrayalLives, _sworn, _victims, _slainByNemesis, _grudges;
 
     private void NotePeople(Character c)
     {
         var known = c.People.Where(p => p.Kin.Length == 0).ToList();
         _met.Add(known.Count);
+        // 承-11：走后宮王路線的人生，伴侶與「和幾位伴侶生了孩子」的分布（偉業「後宮之主」的門檻用）。
+        if (c.Flags.Contains("後宮之心"))
+        {
+            _partners.Add(c.People.Count(p => p.Intimate));
+            _childParents.Add(c.Children.Select(k => k.OtherParent).Where(n => n.Length > 0).Distinct().Count());
+        }
         foreach (var relation in Relations.All.Where(r => known.Any(p => p.Relation == r)))
             Add(_relationLives, relation);
         var nemeses = known.Where(p => p.Relation == "宿敵").ToList();
@@ -671,7 +677,8 @@ public sealed class PlaytestReport
             L("- 「事件或好感」的宿敵是從哪裡結識的（前 8）：" + string.Join("、", _nemesisEvents.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(8).Select(x => $"{x.Key} {x.Value}")));
         L($"- 打鬥生出宿敵 {_grudges} 次；死而復生 {_returns} 次（{Pct(_returnLives)} 的人生）；背叛 {_betrayals} 次（{Pct(_betrayalLives)} 的人生）；收服 {_sworn} 次");
         L($"- 身邊的人死在宿敵手裡 {_victims} 人；死在宿敵手裡的人生 {Pct(_slainByNemesis)}");
-        foreach (var (name, values) in new[] { ("結識的人", _met), ("交手次數", _bouts), ("宿敵最高威勢（有宿敵的人生）", _nemesisPower) })
+        foreach (var (name, values) in new[] { ("結識的人", _met), ("交手次數", _bouts), ("宿敵最高威勢（有宿敵的人生）", _nemesisPower),
+            ("伴侶（有後宮之心的人生）", _partners), ("和幾位伴侶生了孩子（有後宮之心的人生）", _childParents) })
         {
             if (values.Count == 0)
                 continue;
