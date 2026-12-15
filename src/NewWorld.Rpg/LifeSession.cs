@@ -963,7 +963,7 @@ public sealed partial class LifeSession
                 if (Marry(effect.Target, result))
                     c.Flags.Add("已婚");
                 break;
-            case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教":
+            case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
                 break;
             case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分" or "對方已婚" or "姦情敗露":
@@ -1353,6 +1353,10 @@ public sealed partial class LifeSession
             .Replace("{世界事件}", _currentNewsText ?? "")
             .Replace("{事件地點}", LifeText.Mark("地點", _currentNewsPlace ?? c.Birth.SettlementName))
             .Replace("{身分}", c.Rank).Replace("{種族}", c.Birth.Race);
+        // 教-9：{邪神}、{教派}＝你現在的邪教；{當地邪教}＝所在聚落的邪教信仰。
+        if (text.Contains('{'))
+            text = text.Replace("{邪神}", c.Cult is { } cult ? LifeText.Mark("邪神", cult.God.God) : "邪神").Replace("{教派}", c.Cult?.Name ?? "邪教")
+                .Replace("{當地邪教}", text.Contains("{當地邪教}", StringComparison.Ordinal) ? LocalCult()?.Faith ?? "邪教" : "");
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }

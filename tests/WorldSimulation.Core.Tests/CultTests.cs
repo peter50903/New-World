@@ -81,7 +81,12 @@ public sealed class CultTests
         for (var i = 0; i < 40 && seen.Count < 2; i++)
         {
             s.ApplyForTest("創教:隨機");
-            seen.Add(s.Character.Cult!.Real);
+            var cult = s.Character.Cult!;
+            seen.Add(cult.Real);
+            // 教-12：真的邪神才賜下專長。
+            var had = s.Character.Feats.Contains(cult.God.Feat);
+            s.ApplyForTest("邪神恩賜");
+            Assert.Equal(had || cult.Real, s.Character.Feats.Contains(cult.God.Feat));
         }
         Assert.Equal(2, seen.Count);
         Assert.Equal("教主", s.Character.Cult!.Role);

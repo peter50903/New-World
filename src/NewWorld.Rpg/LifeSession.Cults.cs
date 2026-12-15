@@ -86,6 +86,11 @@ public sealed partial class LifeSession
                 c.Biography.Add($"{Age} 歲：「{cult.Name}」被剿滅了。");
                 result.Add($"「{cult.Name}」覆滅了。");
                 break;
+            case "邪神恩賜" when cult is { Real: true } && !c.Feats.Contains(cult.God.Feat):
+                // 教-2：真的邪神賜下祂的專長（假的邪神什麼也不給）。
+                c.Feats.Add(cult.God.Feat);
+                result.Add($"{LifeText.Mark("邪神", cult.God.God)}賜給你專長{LifeText.Mark("專長", cult.God.Feat)}。");
+                break;
             case "肅清當地邪教" when LocalCult() is { } local:
                 // 教-8：下詔令「肅清」——這個聚落信這個邪教的人改回母信仰。
                 if (!FrozenWorld && Places.Living(World, Here))
