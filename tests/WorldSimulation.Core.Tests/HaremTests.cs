@@ -89,6 +89,15 @@ public sealed class HaremTests
         Assert.Equal("奴隸", slave.Rank);
         Assert.True(s.HoldsForTest("後宮:怨恨"));
         Assert.True(s.HoldsForTest("後宮:奴隸"));
+        // 承-15：時間過去，奴隸的怨恨不會自己消失。
+        for (var i = 0; i < 40; i++)
+            s.FadeForTest(slave);
+        Assert.True(slave.Opinion <= Harem.TempResentOpinion);
+        slave.Opinion = 30;
+        for (var i = 0; i < 40; i++)
+            s.FadeForTest(slave);
+        Assert.Equal(Harem.TempSlaveOpinion, slave.Opinion); // 從上面往下淡到 −20
+        slave.Opinion = -60;
 
         s.PresentForTest(new LifeEvent("測試後宮", "成年", null, 1, false, LifeCondition.ParseList("後宮:怨恨", "測試"), "怨恨", "{人物}看著你。",
             new[] { Option("對方身分:自由民;好感+40") }));
@@ -127,9 +136,85 @@ public sealed class HaremTests
         Assert.Contains(back.Character.People, p => p.Name == "甲·測" && p.Intimate && p.Relation == "後宮");
     }
 
+    /// <summary>接續一位成年的子女（相當人類 18 歲以上），從未婚開始。</summary>
+    private static LifeSession Adult()
+    {
+        var s = Ruler();
+        var son = new ChildInfo { Name = "成年子·測", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 8) * 365 };
+        s.Character.Children.Add(son);
+        s.ApplyForTest("死亡:測試");
+        var h = LifeSession.ContinueAs(s, son);
+        while (h.DraftingTraits)
+            h.Choose(0);
+        h.Character.People.RemoveAll(p => p.Kin == "手足");
+        return h;
+    }
+
+    private static void Present(LifeSession s, string conditions, string effects)
+    {
+        s.PresentForTest(new LifeEvent("測試近親", "成年", null, 1, false, LifeCondition.ParseList(conditions, "測試"), "測試", "{人物}。", new[] { Option(effects) }));
+        s.Choose(0);
+    }
+
+    [Fact]
+    public void CloseKinOnlyBetweenAdultSiblingsAndMarriageFollowsTheFaith()
+    {
+        var s = Adult();
+        Assert.True(s.HumanAge >= Harem.AdultHumanYears);
+        var other = s.Character.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male;
+        s.Character.People.Add(new Person { Name = "幼·測", Sex = other, Race = s.Character.Birth.Race, Kin = "手足", BirthWorldDay = s.WorldDay - 365 * 3 });
+        Assert.False(s.HoldsForTest("手足:成年")); // 未成年的手足不算
+        var sibling = new Person { Name = "長·測", Sex = other, Race = s.Character.Birth.Race, Kin = "手足", BirthWorldDay = s.WorldDay - s.Age * 365 - 200 };
+        s.Character.People.Add(sibling);
+        Assert.True(s.HoldsForTest("手足:成年"));
+
+        s.MarriageNormForTest = "一夫一妻";
+        Assert.True(s.HoldsForTest("近親=禁忌"));
+        Present(s, "手足:成年", "關係:後宮");
+        Assert.Equal("後宮", sibling.Relation);
+        Assert.True(sibling.Intimate);
+        Assert.True(s.HoldsForTest("手足:後宮"));
+        Assert.False(s.HoldsForTest("手足:成年"));
+        Present(s, "手足:後宮", "成婚");
+        Assert.Equal("手足", sibling.Kin); // 禁忌：不能成婚
+
+        s.MarriageNormForTest = "婚姻自由";
+        Assert.True(s.HoldsForTest("近親=接受"));
+        Present(s, "手足:後宮", "成婚");
+        Assert.Equal("配偶", sibling.Kin);
+        Assert.Equal(sibling.Name, s.Character.Spouse);
+    }
+
+    [Fact]
+    public void AnAffairComesOutAndTheSpouseIsCowedOrBecomesARival()
+    {
+        var s = Adult();
+        s.ApplyForTest("結識:戀人:情甲·測:異性;對方已婚");
+        var lover = s.Character.People.Single(p => p.Name == "情甲·測");
+        Assert.NotEqual("", lover.Spouse);
+        Assert.True(s.HoldsForTest("偷情:進行中"));
+
+        s.DeterForTest = true;
+        Present(s, "偷情:進行中", "姦情敗露");
+        var cowed = s.Character.People.Single(p => p.Name == lover.Spouse);
+        Assert.Equal("", cowed.Relation);
+        Assert.True(cowed.Opinion <= Harem.TempCuckoldOpinion);
+
+        s.ApplyForTest("結識:後宮:情乙·測:異性;對方已婚");
+        var second = s.Character.People.Single(p => p.Name == "情乙·測");
+        s.DeterForTest = false;
+        s.PresentForTest(new LifeEvent("測試偷情", "成年", null, 1, false, LifeCondition.ParseList("人物:情乙·測;偷情:進行中", "測試"), "測試", "{人物}。", new[] { Option("姦情敗露") }));
+        s.Choose(0);
+        var rival = s.Character.People.Single(p => p.Name == second.Spouse);
+        Assert.True(Relations.Hostile(rival.Relation));
+        Assert.Contains("私情", rival.Reason, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void BadHaremTextIsRejected()
     {
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("手足:年幼", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("近親=可以", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("後宮:亂寫", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("婚姻=多妻", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeEffect.ParseList("對方身分:國王", "測試"));

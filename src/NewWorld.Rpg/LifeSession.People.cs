@@ -233,7 +233,7 @@ public sealed partial class LifeSession
         {
             var target = Relations.BaseOpinion(p.Relation);
             if (p.Relation == "後宮" && p.Rank == "奴隸")
-                target = Harem.TempSlaveOpinion; // 承-15
+                target = Math.Min(p.Opinion, Harem.TempSlaveOpinion); // 承-15：怨恨不會自己消失，只會往下淡
             if (p.Kin.Length > 0)
                 target = Math.Max(target, 30); // 家人的好感淡回 30
             p.Opinion += Math.Sign(target - p.Opinion) * Math.Min(TempOpinionFade, Math.Abs(target - p.Opinion));
@@ -279,6 +279,48 @@ public sealed partial class LifeSession
                 Character.Flags.Remove("已婚");
         }
     }
+
+    /// <summary>
+    /// 承-18：姦情敗露——那位另一半知道了。被你的特質（威嚇）、名聲、地位震懾就不敢聲張，只是恨你；否則成了你的對手。
+    /// </summary>
+    private void Cuckold(Person lover, List<string> result)
+    {
+        var c = Character;
+        var spouse = c.People.FirstOrDefault(x => x.Name == lover.Spouse && x.Alive);
+        if (spouse is null)
+        {
+            spouse = new Person
+            {
+                Name = lover.Spouse, Sex = lover.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male, Race = lover.Race, Rank = lover.Rank,
+                BirthWorldDay = lover.BirthWorldDay + (PNext(11) - 5) * DemoSettlementHistory.DaysPerYear, Spouse = lover.Name,
+            };
+            c.People.Add(spouse);
+        }
+        int Fame(int fame) => Math.Max(0, fame);
+        var target = c.Target("威嚇", _catalog) + Math.Min(TempFameMax, (Fame(c.GoodFame) + Fame(c.BadFame)) / TempFameDivisor)
+            + Harem.TempCuckoldStandingStep * (SocialRank.Standing(c.Rank) - SocialRank.Standing(spouse.Rank));
+        var who = $"{LifeText.Mark("人物", spouse.Name)}";
+        if (DeterForTest ?? Roll(Rules.Chance(target, Harem.TempCuckoldDc)))
+        {
+            spouse.Opinion = Math.Min(spouse.Opinion, Harem.TempCuckoldOpinion);
+            Remember(spouse, $"{Age} 歲：知道你和{lover.Name}的事，卻不敢聲張");
+            result.Add($"{who}知道了你和{lover.Name}的事，卻被你震懾住了，不敢聲張。");
+            return;
+        }
+        spouse.Relation = Enmity(spouse, "對手");
+        spouse.Opinion = Relations.BaseOpinion(spouse.Relation);
+        spouse.Reason = $"你和{lover.Name}的私情";
+        Arm(spouse);
+        Remember(spouse, $"{Age} 歲：知道了你和{lover.Name}的事");
+        c.Biography.Add($"{Age} 歲：和{lover.Name}的私情敗露，{spouse.Name}從此與你為敵。");
+        result.Add($"{who}知道了你和{lover.Name}的事，從此成了你的{Relations.Label(spouse.Relation)}。");
+    }
+
+    /// <summary>測試用：好感淡一段（人-3）。</summary>
+    internal void FadeForTest(Person p) => Fade(p, new List<string>());
+
+    /// <summary>承-18：測試可以指定震懾成不成。</summary>
+    internal bool? DeterForTest { get; set; }
 
     /// <summary>人-5：家人與有關係的人，重要的變化寫進故事紀錄與年表。</summary>
     private void News(Person p, string text, List<string> result, bool always = false)
@@ -379,11 +421,11 @@ public sealed partial class LifeSession
         var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
         var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
         var names = e.Conditions.Where(c => c.Key == "人物").Select(c => c.Value).ToList();
-        var harem = e.Conditions.Where(c => c.Key == "後宮").Select(c => c.Value).ToList();
+        var harem = e.Conditions.Where(c => c.Key is "後宮" or "手足" or "偷情").Select(c => (c.Key, c.Value)).ToList();
         if (relations.Count == 0 && states.Count == 0 && names.Count == 0 && harem.Count == 0)
             return;
         var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name)
-                && harem.All(state => InHarem(p, state)))
+                && harem.All(h => Intimacy(p, h.Key, h.Value)))
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
         if (candidates.Count == 0)
             return;
@@ -417,11 +459,23 @@ public sealed partial class LifeSession
         _ => false,
     };
 
+    /// <summary>承-16～承-18：後宮、手足、偷情這三種條件選不選得到這個人。</summary>
+    private bool Intimacy(Person p, string key, string state) => key switch
+    {
+        "後宮" => InHarem(p, state),
+        // 承-17：成年的手足（雙方都相當人類 18 歲以上）。
+        "手足" => p.Kin == "手足" && p.BornBy(WorldDay) && HumanAge >= Harem.AdultHumanYears
+            && RaceProfile.Of(p.Race).HumanAge(p.AgeAt(WorldDay)) >= Harem.AdultHumanYears && (state == "後宮") == (p.Relation == "後宮"),
+        // 承-18：有另一半、不是你配偶的戀人或後宮。
+        "偷情" => p.Relation is "戀人" or "後宮" && p.Kin != "配偶" && p.Spouse.Length > 0,
+        _ => false,
+    };
+
     /// <summary>人-6：條件 關係:X|Y＝有一個活著的人和你是這種關係；無關係:X＝沒有。</summary>
     private bool HoldsPerson(LifeCondition condition)
     {
-        if (condition.Key == "後宮")
-            return LivingPeople.Any(p => InHarem(p, condition.Value)); // 承-16
+        if (condition.Key is "後宮" or "手足" or "偷情")
+            return LivingPeople.Any(p => Intimacy(p, condition.Key, condition.Value)); // 承-16～承-18
         if (condition.Key == "宿敵")
             return LivingPeople.Any(p => InState(p, condition.Value));
         if (condition.Key == "人物")
@@ -488,6 +542,14 @@ public sealed partial class LifeSession
             case "成婚":
                 if (Marry(p.Name, result)) // 承-9：和找上門的那個人成婚；承-14：信仰不允許就不成
                     Character.Flags.Add("已婚");
+                break;
+            case "對方已婚":
+                // 承-18：找上門的那個人有另一半（沒有就給他一位）。
+                if (p.Spouse.Length == 0 && p.Kin != "配偶")
+                    p.Spouse = RandomName(p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male);
+                break;
+            case "姦情敗露" when p.Spouse.Length > 0 && p.Kin != "配偶":
+                Cuckold(p, result);
                 break;
             case "對方身分":
                 // 承-15、承-16：改找上門那個人的身分；自由民＝還他自由。

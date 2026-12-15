@@ -69,6 +69,11 @@ public sealed partial class LifeSession
         var c = Character;
         if (c.Spouse == name && c.Flags.Contains("已婚") || c.People.Any(p => p.Name == name && p.Alive && p.Kin == "配偶"))
             return true;
+        if (c.People.FirstOrDefault(p => p.Name == name && p.Alive) is { Kin: "手足" } && MarriageNorm != "婚姻自由")
+        {
+            result?.Add("這裡的信仰不容許手足成婚。"); // 承-17
+            return false;
+        }
         var married = c.Spouse is not null && c.Flags.Contains("已婚");
         if (married && MarriageNorm == "一夫一妻")
         {
