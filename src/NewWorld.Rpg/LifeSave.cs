@@ -36,6 +36,10 @@ public sealed record LifeSaveData
 
     /// <summary>生-12：出生時挑的特質（舊存檔沒有＝空）。</summary>
     public string[] Traits { get; init; } = Array.Empty<string>();
+
+    /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
+    public CultSave? Cult { get; init; }
+    public string? CultWritten { get; init; }
     public string[] Titles { get; init; } = Array.Empty<string>();
 
     /// <summary>戰-10：殘疾（舊存檔沒有＝沒有殘疾）。</summary>
@@ -232,6 +236,8 @@ public sealed partial class LifeSession
             Followers = c.Followers.ToArray(),
             Feats = c.Feats.ToArray(),
             Traits = c.Traits.ToArray(),
+            Cult = c.Cult is { } cult ? new CultSave(cult.Cult, cult.Role, cult.Name, cult.Real, cult.Revealed) : null,
+            CultWritten = c.CultWritten,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -320,6 +326,9 @@ public sealed partial class LifeSession
         c.Followers.AddRange(data.Followers);
         c.Feats.AddRange(data.Feats);
         c.Traits.AddRange(data.Traits ?? Array.Empty<string>());
+        if (data.Cult is { } cs && Cults.Of(cs.Cult) is not null && Cults.Roles.Contains(cs.Role))
+            c.Cult = new CultState { Cult = cs.Cult, Role = cs.Role, Name = cs.Name, Real = cs.Real, Revealed = cs.Revealed };
+        c.CultWritten = data.CultWritten ?? "";
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);
@@ -379,6 +388,9 @@ public sealed record EventScreenSave(string EventId, string Title, string[] Line
 public sealed record ChoiceSave(string Text, string? Check, double? Chance);
 
 /// <summary>承-3：存檔裡的一個孩子。</summary>
+/// <summary>教-3：存檔裡的邪教。</summary>
+public sealed record CultSave(string Cult, string Role, string Name, bool Real, bool Revealed);
+
 public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, bool Alive)
 {
     // 承-12：舊存檔沒有＝不詳、正室所生。

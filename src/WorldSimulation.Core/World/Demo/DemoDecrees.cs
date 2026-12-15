@@ -40,7 +40,16 @@ public enum DemoDecreeKind
     SlayDragon = 12,
 
     /// <summary>New-World 業-9：玩家的傳奇事蹟或生平（聚落欄＝玩家所在；下一週史書記「傳奇事蹟」）。</summary>
-    Legend = 13
+    Legend = 13,
+
+    /// <summary>
+    /// New-World 教-4：玩家的邪教成了大教派——所在聚落另立異端信仰。<see cref="DemoDecree.Policy"/>＝「教派名|核心信條|教義,教義…」；
+    /// 母信仰＝當地主要信仰，當地母信仰的信徒有 <see cref="DemoFaiths.TempCultConvertPercent"/>% 改信。
+    /// </summary>
+    Cult = 14,
+
+    /// <summary>New-World 教-8：肅清當地邪教——所在聚落信「<see cref="DemoDecree.Policy"/>」這個信仰的人全部改回它的母信仰（沒有母信仰＝無信仰）。</summary>
+    Purge = 15
 }
 
 /// <summary>

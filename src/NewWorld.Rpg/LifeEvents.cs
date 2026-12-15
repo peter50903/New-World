@@ -8,7 +8,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "殘疾" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親", "邪教", "邪教身分", "邪神", "邪神暗", "當地邪教" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -97,6 +97,17 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badStance}」不是 合法、受限、禁止。");
                 if (key == "婚姻" && value.Split('|').FirstOrDefault(v => !Harem.Norms.Contains(v)) is { } badNorm)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badNorm}」不是 {string.Join("、", Harem.Norms)}。"); // 承-14
+                // 教-9：邪教的條件。
+                var cultValues = key switch
+                {
+                    "邪教" or "當地邪教" => Cults.ConditionValues.ToArray(),
+                    "邪教身分" => Cults.Roles.ToArray(),
+                    "邪神" => new[] { "真", "假", "未知" },
+                    "邪神暗" => new[] { "真", "假" },
+                    _ => null,
+                };
+                if (cultValues is not null && value.Split('|').FirstOrDefault(v => !cultValues.Contains(v)) is { } badCult)
+                    throw new InvalidDataException($"{where}：條件「{text}」的「{badCult}」不是 {string.Join("、", cultValues)}。");
                 if (key == "近親" && value.Split('|').FirstOrDefault(v => v is not ("接受" or "禁忌")) is { } badKin)
                     throw new InvalidDataException($"{where}：條件「{text}」的「{badKin}」不是 接受、禁忌。"); // 承-17
                 if (key == "通緝" && value.Split('|').FirstOrDefault(v => v is not ("此地" or "他國" or "無")) is { } badWanted)
@@ -158,7 +169,8 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚" or "對方已婚" or "姦情敗露")
+        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚" or "對方已婚" or "姦情敗露"
+            or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教")
             return new LifeEffect(text, "", 0);
         // 人-1、人-2：結識:關係[:名字[:男|女]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
         if (text.StartsWith("結識:", StringComparison.Ordinal) && text.Length > 3)
@@ -175,6 +187,15 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             if (text[3..] != "無" && !Relations.All.Contains(text[3..]))
                 throw new InvalidDataException($"{where}：「{text}」的關係不存在，可用：{string.Join("、", Relations.All)}、無。");
             return new LifeEffect("關係", text[3..], 0);
+        }
+        // 教-3：入教:邪教|隨機、創教:邪教|隨機。
+        foreach (var prefix in new[] { "入教:", "創教:" })
+        {
+            if (!text.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+            if (text[3..] != "隨機" && Cults.Of(text[3..]) is null)
+                throw new InvalidDataException($"{where}：「{text}」的邪教不存在，可用：{string.Join("、", Cults.All.Select(c => c.Cult))}、隨機。");
+            return new LifeEffect(prefix[..2], text[3..], 0);
         }
         // 承-16：對方身分:奴隸|僕人|護衛|自由民（找上門的那個人）。
         if (text.StartsWith("對方身分:", StringComparison.Ordinal))

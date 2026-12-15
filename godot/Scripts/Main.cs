@@ -1332,6 +1332,7 @@ public partial class Main : Control
         ["稱號"] = "#ffd36e",
         ["殘疾"] = "#d98a8a",
         ["特質"] = "#7fe0c8", // 生-12
+        ["邪神"] = "#d070e0", // 教-1
     };
 
     /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
@@ -1383,6 +1384,13 @@ public partial class Main : Control
         // 生-12：出生時挑的特質。
         lines.Add("【特質】");
         lines.Add(c.Traits.Count == 0 ? "（尚無）" : string.Join("、", c.Traits.Select(x => $"{LifeText.Mark("特質", x)}（{LifeCatalog.Default.Glossary.GetValueOrDefault(("特質", x))?.Rarity}）")));
+        // 教-3：邪教。
+        if (session.CultLine() is { } cultLine)
+        {
+            lines.Add("");
+            lines.Add("【邪教】");
+            lines.Add(cultLine);
+        }
         lines.Add("");
         lines.Add("【熟練技能】");
         lines.Add(c.Proficiencies.Count == 0 ? "（尚無）" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))));

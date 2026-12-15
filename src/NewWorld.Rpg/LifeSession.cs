@@ -665,7 +665,8 @@ public sealed partial class LifeSession
     internal bool Fated(LifeEvent e)
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
-            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+            || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
+                || c.Key == "邪教" && c.Value != "無" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -962,6 +963,9 @@ public sealed partial class LifeSession
                 if (Marry(effect.Target, result))
                     c.Flags.Add("已婚");
                 break;
+            case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教":
+                ApplyCult(effect, result); // 教-3、教-8
+                break;
             case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分" or "對方已婚" or "姦情敗露":
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
@@ -1210,6 +1214,7 @@ public sealed partial class LifeSession
             "奴隸制" => Slavery.StanceAt(World, Here),
             "婚姻" => MarriageNorm, // 承-14
             "近親" => MarriageNorm == "婚姻自由" ? "接受" : "禁忌", // 承-17
+            "邪教" or "邪教身分" or "邪神" or "邪神暗" or "當地邪教" => CultText(condition.Key), // 教-9
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
@@ -1223,7 +1228,8 @@ public sealed partial class LifeSession
         };
         if (text is not null)
         {
-            var match = (condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|')).Contains(text);
+            var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|');
+            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" && text != "無" && values.Contains("任何"); // 教-9
             return condition.Op == "=" ? match : !match;
         }
         return condition.Key switch
