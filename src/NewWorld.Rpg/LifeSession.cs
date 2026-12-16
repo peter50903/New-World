@@ -603,6 +603,7 @@ public sealed partial class LifeSession
             }
         }
         LivePeople(result); // 人-5
+        GrowCult(result); // 教-4：信徒自己拉人入教
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }

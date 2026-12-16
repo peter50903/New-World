@@ -111,7 +111,7 @@ public sealed partial class LifeSession
     private void CheckCult(List<string>? result)
     {
         var c = Character;
-        if (c.Cult is not { Role: "教主" } cult || c.CultWritten.Length > 0 || c.Counters.GetValueOrDefault("信徒") < Cults.TempScale)
+        if (c.Cult is not { Role: "教主" } cult || c.CultWritten.Length > 0 || c.Counters.GetValueOrDefault("信徒") < Cults.Scale)
             return;
         c.CultWritten = cult.Name;
         c.Biography.Add($"{Age} 歲：「{cult.Name}」成了大教派。");
@@ -121,13 +121,40 @@ public sealed partial class LifeSession
                 policy: $"{cult.Name}|{cult.God.Tenet}|{string.Join(",", cult.God.Doctrines)}|{cult.Cult}");
     }
 
+    /// <summary>
+    /// 教-4：信徒自己拉人入教——教主的邪教每段照信徒數增加 <see cref="Cults.TempGrowthPercent"/>%（不足一人照機率進位）；
+    /// 越大越藏不住，每段有「信徒數 ÷ <see cref="Cults.TempExposureDivisor"/>」%（最多 <see cref="Cults.TempExposureCap"/>%）的機會曝光 +1。
+    /// </summary>
+    private void GrowCult(List<string> result)
+    {
+        var c = Character;
+        if (c.Cult is not { Role: "教主" } cult)
+            return;
+        var before = c.Counters.GetValueOrDefault("信徒");
+        if (before <= 0)
+            return;
+        var hundredths = before * Cults.TempGrowthPercent;
+        var gain = hundredths / 100 + (Next(100) < hundredths % 100 ? 1 : 0);
+        if (gain > 0)
+        {
+            c.Counters["信徒"] = before + gain;
+            if (before < Cults.TempOrder && before + gain >= Cults.TempOrder)
+                result.Add($"「{cult.Name}」的信徒越來越多，已經是一個教團了。");
+        }
+        if (Next(100) < Math.Min(Cults.TempExposureCap, before / Cults.TempExposureDivisor))
+            c.Counters["曝光"] = c.Counters.GetValueOrDefault("曝光") + 1;
+    }
+
+    /// <summary>測試用：過一段，信徒自己拉人入教（教-4）。</summary>
+    internal void GrowCultForTest() => GrowCult(new List<string>());
+
     /// <summary>教-2、教-3：角色窗的邪教一行（不在邪教裡＝null）。</summary>
     public string? CultLine()
     {
         if (Character.Cult is not { } cult)
             return null;
         var size = Character.Counters.GetValueOrDefault("信徒");
-        var scale = cult.Role == "教主" ? $"，信徒 {size}{(size >= Cults.TempScale ? "（大教派）" : size >= Cults.TempOrder ? "（教團）" : "")}" : "";
+        var scale = cult.Role == "教主" ? $"，信徒 {size}{(size >= Cults.Scale ? "（大教派）" : size >= Cults.TempOrder ? "（教團）" : "")}" : "";
         var truth = !cult.Revealed ? "真假未明" : cult.Real ? "真有其神" : "一場騙局";
         return $"「{cult.Name}」的{cult.Role}——供奉{LifeText.Mark("邪神", cult.God.God)}（{truth}）{scale}";
     }

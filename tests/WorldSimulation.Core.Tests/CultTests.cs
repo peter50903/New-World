@@ -106,7 +106,7 @@ public sealed class CultTests
                 s.Choose(0);
             if (s.Ended)
                 continue;
-            s.ApplyForTest("創教:殺戮;計數:信徒+60");
+            s.ApplyForTest($"創教:殺戮;計數:信徒+{Cults.Scale}");
             var name = s.Character.Cult!.Name;
             Assert.Equal(name, s.Character.CultWritten);
             Assert.Contains("邪教教主", s.Character.Deeds);
@@ -141,6 +141,22 @@ public sealed class CultTests
             return;
         }
         Assert.Fail(string.Join("；", tried));
+    }
+
+    [Fact]
+    public void FollowersRecruitOnTheirOwnAndABigCultIsHardToHide()
+    {
+        // 教-4：每段照信徒數增加 6%，越大長得越快，也越容易曝光；信徒不是教主的就不長。
+        var s = Adult();
+        s.ApplyForTest("入教:淫邪;計數:信徒+20");
+        s.GrowCultForTest();
+        Assert.Equal(20, s.Character.Counters["信徒"]);
+        s.ApplyForTest("奪教");
+        for (var i = 0; i < 20; i++)
+            s.GrowCultForTest();
+        Assert.InRange(s.Character.Counters["信徒"], 45, 90); // 20 × 1.06^20 ≈ 64
+        Assert.True(s.Character.Counters.GetValueOrDefault("曝光") > 0);
+        Assert.Contains("教團", s.CultLine(), StringComparison.Ordinal);
     }
 
     [Fact]
