@@ -154,7 +154,7 @@ public sealed class CultTests
         s.ApplyForTest("奪教");
         for (var i = 0; i < 40; i++)
             s.GrowCultForTest();
-        Assert.InRange(s.Character.Counters["信徒"], 90, 160); // 40 段 × 3%（越近 300 越慢）≈ 122
+        Assert.InRange(s.Character.Counters["信徒"], 90, 160); // 40 段 × 3%（越近 300 越慢）≈ 100
         s.Character.Counters["信徒"] = Cults.TempGrowthCap;
         s.GrowCultForTest();
         Assert.Equal(Cults.TempGrowthCap, s.Character.Counters["信徒"]); // 到上限就不再自己長
