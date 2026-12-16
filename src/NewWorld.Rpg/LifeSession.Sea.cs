@@ -5,8 +5,8 @@ namespace NewWorld.Rpg;
 /// <summary>New-World 海-1～海-7：港口、船、劫掠（寫回世界）、私掠許可、討伐海怪（寫回世界）。</summary>
 public sealed partial class LifeSession
 {
-    /// <summary>海-1：所在聚落出得了海（有完好的港口，或靠海又會造船）。</summary>
-    public bool CanSailHere => World.CanSail(Here);
+    /// <summary>海-1：所在聚落靠海或出得了海（看得到海的地方就找得到船）。</summary>
+    public bool CanSailHere => World.CanSail(Here) || Places.Coastal(World, Here);
 
     /// <summary>海-6：私掠許可還有效（發許可的統治者沒換人）。</summary>
     private bool MarqueValid => Character.Marque is { } m && Places.RulerOf(World, m.Realm) == m.Ruler;
@@ -92,7 +92,7 @@ public sealed partial class LifeSession
     }
 
     /// <summary>
-    /// 海-5：劫掠最近的另一個港口（有私掠許可時不打發許可的國度）——被那個國度通緝；
+    /// 海-5：劫掠最近的另一個靠海的聚落（有私掠許可時不打發許可的國度）——被那個國度通緝；
     /// 寫回世界：詔令「海盜劫掠」，那個港口當週死 <see cref="DemoDecree.TempPirateRaidPercent"/>% 的人，史書記下一筆。
     /// </summary>
     private void RaidPort(List<string> result)
@@ -100,7 +100,7 @@ public sealed partial class LifeSession
         var c = Character;
         var spared = MarqueValid ? c.Marque!.Realm : -1;
         var from = World.Sites.Settlements.FirstOrDefault(s => s.Id == Here);
-        var target = World.Ports().Where(p => p.Id != Here && Places.RealmOf(World, p.Id) != spared)
+        var target = World.Sites.Settlements.Where(p => p.Id != Here && Places.Living(World, p.Id) && Places.Coastal(World, p.Id) && Places.RealmOf(World, p.Id) != spared)
             .OrderBy(p => from is null ? 0 : DemoKnowledge.Distance(World.Map, from, p)).ThenBy(p => p.Id).FirstOrDefault();
         if (target is null)
         {

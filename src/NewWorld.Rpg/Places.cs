@@ -34,6 +34,13 @@ public static class Places
     public static bool Living(DemoObserverWorld world, int settlementId)
         => world.Sites.Settlements.FirstOrDefault(s => s.Id == settlementId) is { IsRuin: false } && world.SettlementPopulation(settlementId) > 0;
 
+    /// <summary>海-1：聚落靠海（周圍一格內有海）。</summary>
+    public static bool Coastal(DemoObserverWorld world, int settlementId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return world.Sites.Settlements.FirstOrDefault(s => s.Id == settlementId) is { IsRuin: false } site && DemoMonsters.Coastal(world.Map, site);
+    }
+
     public static string NameOf(DemoObserverWorld world, int settlementId)
         => world.Sites.Settlements.FirstOrDefault(s => s.Id == settlementId)?.Name ?? "";
 
@@ -60,9 +67,10 @@ public static class Places
             "同族" => Nearest(candidates.Where(s => DemoRaces.Name(world.RaceOf(s.Id)) == race)),
             "家鄉" => birthplace != here && Living(world, birthplace) ? birthplace : null,
             "遠方" => candidates.Where(s => Distance(s) >= TempFarCells).OrderBy(s => s.Id).ToList() is { Count: > 0 } far ? far[next(far.Count)].Id : null,
-            // 海-1：沿暢通的航線到另一個港口（抽一個）。
+            // 海-1：沿暢通的航線到另一個港口（抽一個）；還沒有航線時，沿著海岸到另一個靠海的聚落。
             "海路" => world.SeaLanes().Where(l => !l.Blocked && (l.From == here || l.To == here)).Select(l => l.From == here ? l.To : l.From)
-                .Where(id => Living(world, id)).Distinct().Order().ToList() is { Count: > 0 } ports ? ports[next(ports.Count)] : null,
+                .Where(id => Living(world, id)).Distinct().Order().ToList() is { Count: > 0 } ports ? ports[next(ports.Count)]
+                : Coastal(world, here) && candidates.Where(s => Coastal(world, s.Id)).Select(s => s.Id).Order().ToList() is { Count: > 0 } shore ? shore[next(shore.Count)] : null,
             // 物-4：遷居:矮人＝最近的矮人聚落；已經在矮人的地方就不搬。
             _ when RaceProfile.Names.Contains(destination) => DemoRaces.Name(world.RaceOf(here)) == destination ? null
                 : Nearest(candidates.Where(s => DemoRaces.Name(world.RaceOf(s.Id)) == destination)),
