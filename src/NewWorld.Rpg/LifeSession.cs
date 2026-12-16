@@ -609,6 +609,7 @@ public sealed partial class LifeSession
         GuildIncome(result); // 會-3：公會首領的收入
         BloodTick(result); // 血-3、血-4
         SeaTick(); // 海-4：海盜跑船
+        PlagueTick(result); // 疫-3、疫-4
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -672,7 +673,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" && c.Value != "無" || c.Key is "血脈名" or "船級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" && c.Value != "無" || c.Key is "血脈名" or "船級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -978,6 +979,9 @@ public sealed partial class LifeSession
             case "船" or "沉船" or "劫掠" or "私掠許可" or "招安" or "討伐海怪":
                 ApplySea(effect, result); // 海-2～海-7
                 break;
+            case "瘟疫爆發" or "散播瘟疫" or "遏止瘟疫" or "染疫" or "治好瘟疫":
+                ApplyPlague(effect, result); // 疫-1、疫-3
+                break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
                 break;
@@ -1199,6 +1203,7 @@ public sealed partial class LifeSession
             "地位" => SocialRank.Standing(c.Rank),
             "子女" => LivingChildren.Count,
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
+            "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3
             "殘疾" => c.Disabilities.Count,
             "船級" => Seafaring.Tier(c.Ship), // 海-2
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
@@ -1238,6 +1243,7 @@ public sealed partial class LifeSession
             "船" => Character.Ship.Length == 0 ? "無" : Character.Ship, // 海-2
             "私掠" => MarqueText, // 海-6
             "航線封鎖" => BlockedLane() is null ? "否" : "是", // 海-7
+            "瘟疫" => PlagueText, // 疫-2
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),

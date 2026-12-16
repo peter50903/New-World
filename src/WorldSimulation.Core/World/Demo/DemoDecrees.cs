@@ -58,7 +58,13 @@ public enum DemoDecreeKind
     PirateRaid = 17,
 
     /// <summary>New-World 海-7：討伐海怪——聚落欄＝海上地下城的格編號；那裡的怪物全被殺光、沉寂下來，航線重新暢通。</summary>
-    SlaySeaMonster = 18
+    SlaySeaMonster = 18,
+
+    /// <summary>New-World 疫-1：瘟疫爆發——那個聚落染上瘟疫（照 <see cref="DemoPlagues"/> 死人、往外傳）。</summary>
+    Outbreak = 19,
+
+    /// <summary>New-World 疫-1：遏止瘟疫——那個聚落的瘟疫到此為止（隔離、治好、燒城），不再往外傳。</summary>
+    PlagueEnd = 20
 }
 
 /// <summary>

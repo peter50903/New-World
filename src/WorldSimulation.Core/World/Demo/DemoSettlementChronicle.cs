@@ -111,6 +111,7 @@ public sealed record DemoSettlementChronicle(
             or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
             or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain or DemoSettlementEventKind.DragonOccupied // New-World 怪-15～怪-18
             or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid // New-World 業-9、海-5
+            or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded // New-World 疫-1
             or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
             or DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
             or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
@@ -136,7 +137,8 @@ public sealed record DemoSettlementChronicle(
                     or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied
                     or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell
                     or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain
-                    or DemoSettlementEventKind.DragonOccupied or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96、08-98 章；New-World 怪-15～怪-18
+                    or DemoSettlementEventKind.DragonOccupied or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid
+                    or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96、08-98 章；New-World 怪-15～怪-18
                 DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
                     or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
                     or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded

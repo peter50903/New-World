@@ -141,6 +141,10 @@ public sealed class Character
     /// <summary>海-6：私掠許可（哪個國度、當時的統治者發的；統治者換人＝作廢；沒有＝null）。</summary>
     public WantedRecord? Marque { get; set; }
 
+    /// <summary>疫-1：這一生記下的瘟疫（哪個聚落、從世界的第幾天起；沒有＝0）。凍結的世界靠它記得此地在鬧瘟疫。</summary>
+    public int PlagueSettlement { get; set; }
+    public int PlagueDay { get; set; }
+
     /// <summary>態-12：目前身分，出生時等於出身，之後會隨人生改變。</summary>
     public string Rank { get; set; } = "";
 

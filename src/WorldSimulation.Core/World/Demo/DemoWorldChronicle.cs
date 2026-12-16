@@ -238,6 +238,8 @@ public static class DemoWorldChronicle
                     break;
                 case DemoSettlementEventKind.PlayerLegend:
                 case DemoSettlementEventKind.PirateRaid:
+                case DemoSettlementEventKind.Plague:
+                case DemoSettlementEventKind.PlagueEnded:
                     // New-World 業-9：玩家的傳奇事蹟與生平是重大事件（進史書）；海-5：海盜劫掠港口也是（使用者 2026-12-16：史書記下一筆）。
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Representative, e.EventId,
                         Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));

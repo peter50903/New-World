@@ -991,6 +991,37 @@ public sealed partial class DemoObserverWorld
     private object? _monsterFoldEarlier;
     private int _monsterFoldWeek = int.MinValue;
 
+    private DemoPlagues.Fold _plagueFold = new();
+    private object? _plagueFoldEarlier;
+    private int _plagueFoldWeek = int.MinValue;
+
+    /// <summary>New-World 疫-1：由已提交的事件推得的瘟疫（快取方式同 <see cref="MonsterNests"/>）。</summary>
+    private DemoPlagues.Fold PlagueFold()
+    {
+        var firstWeek = FirstRetainedWeek;
+        if (!ReferenceEquals(_plagueFoldEarlier, _earlierEvents) || _plagueFoldWeek < firstWeek - 1 || _plagueFoldWeek > CommittedWeeks)
+        {
+            _plagueFold = new DemoPlagues.Fold();
+            foreach (var e in _earlierEvents.Where(e => DemoPlagues.IsPlagueEvent(e.Kind)))
+                _plagueFold.Apply(e);
+            _plagueFoldEarlier = _earlierEvents;
+            _plagueFoldWeek = firstWeek - 1;
+        }
+        foreach (var w in WeeksAfter(_plagueFoldWeek))
+        {
+            foreach (var e in w.Events.Where(e => DemoPlagues.IsPlagueEvent(e.Kind)))
+                _plagueFold.Apply(e);
+            _plagueFoldWeek = w.Week;
+        }
+        return _plagueFold;
+    }
+
+    /// <summary>New-World 疫-1：這個聚落在最近提交的那一週還在鬧瘟疫（會往外傳）。</summary>
+    public bool PlagueAt(int settlementId) => PlagueFold().Active(settlementId, CommittedWeeks);
+
+    /// <summary>New-World 疫-2：這個聚落最近一次染上瘟疫的週（之後被遏止、或從沒染過＝null）。</summary>
+    public int? PlagueSince(int settlementId) => PlagueFold().Since(settlementId);
+
     /// <summary>
     /// 第 12-2 章：每個地下城在第 <paramref name="week"/> 週結束時的怪物（由已提交的事件推得、不另存；依地下城出現順序）。
     /// 快取方式同 <see cref="Dungeons"/>：讀檔或壓縮後從頭重算，之後只餵入新的週。
@@ -1261,6 +1292,10 @@ public sealed partial class DemoObserverWorld
                     Math.Max(1L, _population.GetValueOrDefault(d.SettlementId) * DemoDecree.TempPirateRaidPercent / 100), d.Cause));
             if (raids.Count > 0)
                 strikes = strikes.Concat(raids).ToDictionary(kv => kv.Key, kv => kv.Value);
+            // New-World 疫-1：瘟疫爆發與傳染（天災、怪物、龍患、海盜優先；與天災同一欄週帳）。
+            var plagues = DemoPlagues.Strikes(raidWeek, _sites, id => _population.GetValueOrDefault(id), PlagueFold(), _decrees, strikes.Keys.ToHashSet(), _rng);
+            if (plagues.Count > 0)
+                strikes = strikes.Concat(plagues).ToDictionary(kv => kv.Key, kv => kv.Value);
             DemoPerf.Mark("細項：佔地");
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
             if (_demography is not null && _knowledge.Era != DemoEra.Hope)
@@ -1427,6 +1462,19 @@ public sealed partial class DemoObserverWorld
                         DemoSettlementEventKind.DungeonCleared, seaNest.CellId, d.Cause,
                         EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
                     monsterEvents = monsterEvents.Concat(new[] { seaSlain }).ToList();
+                }
+                // New-World 疫-1：玩家遏止瘟疫（隔離、治好、燒城）——那個聚落的瘟疫到此為止，不再往外傳。
+                var plagueBefore = PlagueFold();
+                foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.PlagueEnd))
+                {
+                    if (!plagueBefore.Active(d.SettlementId, report.Week - 1)
+                        || monsterEvents.Any(e => e.Kind == DemoSettlementEventKind.PlagueEnded && e.SettlementId == d.SettlementId))
+                        continue;
+                    var stoppedAt = lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId);
+                    var stopped = new DemoSettlementEvent(report.Week, report.WorldTime, d.SettlementId, stoppedAt?.Name ?? $"#{d.SettlementId}",
+                        DemoSettlementEventKind.PlagueEnded, 0, d.Cause,
+                        EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
+                    monsterEvents = monsterEvents.Concat(new[] { stopped }).ToList();
                 }
                 // New-World 業-9：玩家的傳奇事蹟與生平（接在魔王國之後；聚落已不在就記在最近的有人聚落）。
                 foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.Legend))

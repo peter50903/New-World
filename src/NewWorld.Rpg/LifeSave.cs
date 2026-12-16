@@ -44,6 +44,10 @@ public sealed record LifeSaveData
     public string? Ship { get; init; }
     public WantedRecord? Marque { get; init; }
 
+    /// <summary>疫-1：這一生記下的瘟疫（舊存檔沒有＝0）。</summary>
+    public int PlagueSettlement { get; init; }
+    public int PlagueDay { get; init; }
+
     /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
     public CultSave? Cult { get; init; }
     public string? CultWritten { get; init; }
@@ -248,6 +252,8 @@ public sealed partial class LifeSession
             Bloodline = c.Bloodline,
             Ship = c.Ship,
             Marque = c.Marque,
+            PlagueSettlement = c.PlagueSettlement,
+            PlagueDay = c.PlagueDay,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -342,6 +348,8 @@ public sealed partial class LifeSession
         c.Bloodline = data.Bloodline is { } blood && Bloodlines.KindOf(blood) is not null ? blood : "";
         c.Ship = data.Ship is { } ship && Seafaring.Ships.ContainsKey(ship) ? ship : "";
         c.Marque = data.Marque;
+        c.PlagueSettlement = data.PlagueSettlement;
+        c.PlagueDay = data.PlagueDay;
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);

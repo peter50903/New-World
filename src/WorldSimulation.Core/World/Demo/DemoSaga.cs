@@ -441,6 +441,7 @@ public static class DemoSaga
         DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm => "怪物",
         DemoSettlementEventKind.DragonRaid => "龍患", // New-World 怪-16
         DemoSettlementEventKind.PirateRaid => "海盜", // New-World 海-5
+        DemoSettlementEventKind.Plague => "瘟疫", // New-World 疫-1
         DemoSettlementEventKind.Earthquake or DemoSettlementEventKind.Tornado or DemoSettlementEventKind.Meteorite
             or DemoSettlementEventKind.Flood => "天災",
         DemoSettlementEventKind.BeastAttack => "野獸",
