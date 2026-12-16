@@ -95,6 +95,6 @@ public sealed class CombatTests
         Assert.Equal(new[] { "斷臂" }, s.Character.Disabilities);
         s.ApplyForTest("治癒:斷臂");
         Assert.Empty(s.Character.Disabilities);
-        Assert.Equal(6, LifeCatalog.Default.Glossary.Keys.Count(k => k.Item1 == "殘疾"));
+        Assert.Equal(7, LifeCatalog.Default.Glossary.Keys.Count(k => k.Item1 == "殘疾")); // 會-5 加了斷手
     }
 }
