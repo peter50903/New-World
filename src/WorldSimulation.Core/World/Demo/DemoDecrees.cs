@@ -52,7 +52,13 @@ public enum DemoDecreeKind
     Purge = 15,
 
     /// <summary>New-World 會-4：刺殺——那個聚落的領袖遇刺身亡（<see cref="DemoDecree.Person"/>＝刺客），照當地繼承法另立。</summary>
-    Assassinate = 16
+    Assassinate = 16,
+
+    /// <summary>New-World 海-5：海盜劫掠——那個港口當週死 <see cref="DemoDecree.TempPirateRaidPercent"/>% 的人（至少 1 人；與天災同一欄週帳）。</summary>
+    PirateRaid = 17,
+
+    /// <summary>New-World 海-7：討伐海怪——聚落欄＝海上地下城的格編號；那裡的怪物全被殺光、沉寂下來，航線重新暢通。</summary>
+    SlaySeaMonster = 18
 }
 
 /// <summary>
@@ -64,6 +70,8 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
 {
     /// <summary>【TEMP】權-7：開拓詔令最多帶走幾個人（也不超過聚落倖存者的一半）。</summary>
     public const long TempFoundingParty = 30;
+    /// <summary>【TEMP】New-World 海-5：海盜劫掠港口死多少人（%）。</summary>
+    public const long TempPirateRaidPercent = 5;
 
     /// <summary>【TEMP】權-16：提拔、廢黜、大赦對忠誠的影響與持續週數。</summary>
     public const int TempPromoteLoyalty = 15, TempDeposedLoyalty = -20, TempDeposeFearLoyalty = -5, TempAmnestyLoyalty = 5,

@@ -278,6 +278,7 @@ public static class DemoBuildings
                     DwellingProgress = 0
                 };
             case DemoSettlementEventKind.MonsterRaid:
+            case DemoSettlementEventKind.PirateRaid: // New-World 海-5：海盜上岸放火，和怪物襲擊一樣重
                 if (Walled())
                 {
                     Hit(Wall, 1, 150, 300);
@@ -348,7 +349,7 @@ public static class DemoBuildings
     private static readonly HashSet<DemoSettlementEventKind> Damaging = new()
     {
         DemoSettlementEventKind.SettlementRuined, DemoSettlementEventKind.MonsterRaid, DemoSettlementEventKind.MonsterSwarm, DemoSettlementEventKind.DragonRaid,
-        DemoSettlementEventKind.SecessionBattle, DemoSettlementEventKind.ConquestBattle, DemoSettlementEventKind.CivilWar,
+        DemoSettlementEventKind.PirateRaid, DemoSettlementEventKind.SecessionBattle, DemoSettlementEventKind.ConquestBattle, DemoSettlementEventKind.CivilWar,
         DemoSettlementEventKind.Occupied, DemoSettlementEventKind.Conquered, DemoSettlementEventKind.Earthquake,
         DemoSettlementEventKind.Tornado, DemoSettlementEventKind.Flood, DemoSettlementEventKind.Meteorite
     };
@@ -684,6 +685,7 @@ public static class DemoBuildings
     {
         DemoSettlementEventKind.MonsterSwarm => "被獸潮攻破",
         DemoSettlementEventKind.DragonRaid => "被龍焰燒毀", // New-World 怪-16
+        DemoSettlementEventKind.PirateRaid => "被海盜燒毀", // New-World 海-5
         DemoSettlementEventKind.MonsterRaid => "被怪物打毀",
         DemoSettlementEventKind.SecessionBattle or DemoSettlementEventKind.ConquestBattle or DemoSettlementEventKind.CivilWar
             or DemoSettlementEventKind.Occupied or DemoSettlementEventKind.Conquered => "毀於戰火",

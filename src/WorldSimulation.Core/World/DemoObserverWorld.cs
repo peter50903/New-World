@@ -1252,6 +1252,15 @@ public sealed partial class DemoObserverWorld
                 if (dragonStrikes.Count > 0)
                     strikes = strikes.Concat(dragonStrikes).ToDictionary(kv => kv.Key, kv => kv.Value);
             }
+            // New-World 海-5：玩家的海盜劫掠港口（天災、怪物、龍患優先；與天災同一欄週帳）。
+            var raidWeek = checked(CommittedWeeks + 1);
+            var raids = _decrees.Where(d => d.Week == raidWeek && d.Kind == DemoDecreeKind.PirateRaid && !strikes.ContainsKey(d.SettlementId)
+                    && _population.GetValueOrDefault(d.SettlementId) > 0)
+                .GroupBy(d => d.SettlementId).Select(g => g.First())
+                .ToDictionary(d => d.SettlementId, d => new DemoDisasterStrike(d.SettlementId, DemoSettlementEventKind.PirateRaid,
+                    Math.Max(1L, _population.GetValueOrDefault(d.SettlementId) * DemoDecree.TempPirateRaidPercent / 100), d.Cause));
+            if (raids.Count > 0)
+                strikes = strikes.Concat(raids).ToDictionary(kv => kv.Key, kv => kv.Value);
             DemoPerf.Mark("細項：佔地");
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
             if (_demography is not null && _knowledge.Era != DemoEra.Hope)
@@ -1407,6 +1416,18 @@ public sealed partial class DemoObserverWorld
                         monsterEvents = monsterEvents.Concat(demonEvents).ToList();
                 }
                 DemoPerf.Mark("細項：魔王國");
+                // New-World 海-7：玩家討伐海怪——那個海上地下城的怪物全被殺光、沉寂下來（照怪物狀態的事件推得，航線重新暢通）。
+                foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.SlaySeaMonster))
+                {
+                    if (nestsNow.FirstOrDefault(n => n.CellId == d.SettlementId && n.AtSea) is not { } seaNest
+                        || monsterEvents.Any(e => e.Kind == DemoSettlementEventKind.DungeonCleared && e.Count == seaNest.CellId))
+                        continue;
+                    var seaNear = lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == seaNest.Dungeon.NearSettlementId);
+                    var seaSlain = new DemoSettlementEvent(report.Week, report.WorldTime, seaNest.Dungeon.NearSettlementId, seaNear?.Name ?? $"#{seaNest.Dungeon.NearSettlementId}",
+                        DemoSettlementEventKind.DungeonCleared, seaNest.CellId, d.Cause,
+                        EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
+                    monsterEvents = monsterEvents.Concat(new[] { seaSlain }).ToList();
+                }
                 // New-World 業-9：玩家的傳奇事蹟與生平（接在魔王國之後；聚落已不在就記在最近的有人聚落）。
                 foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.Legend))
                 {

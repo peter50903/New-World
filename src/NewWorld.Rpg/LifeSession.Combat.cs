@@ -42,13 +42,19 @@ public sealed partial class LifeSession
 
         /// <summary>鬥-2：比武大會，點到為止（不會死）。</summary>
         public bool Bout => Option.Match == "點到為止";
+
+        /// <summary>海-3：海戰（船級加成功率、揚帆逃走、葬身大海）。</summary>
+        public bool Naval => Option.Match == "海戰";
     }
 
     /// <summary>鬥-2：比武大會的認輸不用檢定。</summary>
     private static bool Yields(FightState f, string move) => f.Bout && move is "撤退" or "逃跑";
 
-    /// <summary>鬥-2：戰死的死因（競技場寫「死在競技場上」）。</summary>
-    private static string FightDeath(FightState f) => f.Arena ? "死在競技場上" : "戰死";
+    /// <summary>鬥-2、海-3：戰死的死因（競技場寫「死在競技場上」、海戰寫「葬身大海」）。</summary>
+    private static string FightDeath(FightState f) => f.Arena ? "死在競技場上" : f.Naval ? "葬身大海" : "戰死";
+
+    /// <summary>海-3：海戰時船級給的成功率加成（沒有船＝0）。</summary>
+    private int ShipBonus(FightState f) => f.Naval ? Seafaring.Tier(Character.Ship) * Seafaring.TempTierBonus : 0;
 
     private FightState? _fight;
 
@@ -80,14 +86,17 @@ public sealed partial class LifeSession
         var o = f.Option;
         var penalty = Temperament.Penalty(Character, o.Against);
         int With(string check, int target) => target + (use is null ? 0 : UseBonus(use, check));
+        var ship = ShipBonus(f); // 海-3
         return move switch
         {
-            "穩紮穩打" => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + TempSteadyBonus)),
-            "施法" when SpellSkill() is { } spell => (spell, o.Dc, With(spell, CheckTarget(f.Event, spell) - penalty)),
+            "穩紮穩打" => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + TempSteadyBonus + ship)),
+            "施法" when SpellSkill() is { } spell => (spell, o.Dc, With(spell, CheckTarget(f.Event, spell) - penalty + ship)),
             "談判" => ("說服", ParleyDc(f.Foe), With("說服", CheckTarget(f.Event, "說服") + FameBonus("說服"))), // 業-6
             "逃跑" or "撤退" when f.Arena => ("表演", FleeDc(f.Foe), With("表演", CheckTarget(f.Event, "表演"))), // 鬥-2：看觀眾給不給活路
+            "逃跑" or "撤退" when f.Naval => ("求生", FleeDc(f.Foe), With("求生", CheckTarget(f.Event, "求生")
+                + (Seafaring.Swift(Character.Ship) ? Seafaring.TempSwiftBonus : 0))), // 海-3：揚帆逃走
             "逃跑" or "撤退" => ("特技", FleeDc(f.Foe), With("特技", CheckTarget(f.Event, "特技"))),
-            _ => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty)), // 猛攻、再拚一次、拚死一搏
+            _ => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + ship)), // 猛攻、再拚一次、拚死一搏
         };
     }
 
@@ -334,6 +343,9 @@ public sealed partial class LifeSession
         _fight = null;
         if (result is not null)
             Grudge(f.Event, f.Foe, outcome, result); // 人-16
+        // 海-3：海戰打輸（落敗、認輸，或在最後的機會裡逃走）時船可能沉掉。
+        if (f.Naval && Character.Alive && (outcome is "落敗" or "認輸" || outcome == "脫身" && f.LastChanceUsed) && Next(100) < Seafaring.TempSinkPercent)
+            Sink(result);
         // 業-5：交手、打贏；打贏殺害或怪物＝殺了人、斬殺魔物；業-4：屠戮古龍。
         Tally("交手");
         if (won == true)
@@ -394,7 +406,7 @@ public sealed partial class LifeSession
             FightPhase.Second => new[] { "再拚一次", "逃跑" },
             _ => new[] { "猛攻", "穩紮穩打", "施法", "談判", "撤退" }
                 .Where(m => m != "施法" || SpellSkill() is not null)
-                .Where(m => m != "談判" || !f.Foe.Excluded.Contains("說服") && f.Option.Match.Length == 0).ToArray(), // 鬥-2：比試沒有談判
+                .Where(m => m != "談判" || !f.Foe.Excluded.Contains("說服") && !f.Arena && !f.Bout).ToArray(), // 鬥-2：比試沒有談判（海戰有）
         };
         var choices = new List<LifeChoice>();
         foreach (var move in moves)
@@ -424,6 +436,7 @@ public sealed partial class LifeSession
     {
         "撤退" or "逃跑" when f.Bout => "認輸", // 鬥-2
         "撤退" when f.Arena => "舉手認輸",
+        "撤退" or "逃跑" when f.Naval => "揚帆逃走", // 海-3
         "逃跑" when f.Arena => "求觀眾饒命",
         "猛攻" => "猛攻",
         "穩紮穩打" => "穩紮穩打",

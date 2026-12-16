@@ -235,7 +235,7 @@ public static class DemoMonsters
     public static DemoSettlementTier SwarmBreaks(DemoDungeon dungeon) => dungeon.Layers >= 3 ? DemoSettlementTier.Town : DemoSettlementTier.Village;
 
     public static bool IsStrike(DemoSettlementEventKind kind) => kind is DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm
-        or DemoSettlementEventKind.DragonRaid; // New-World 怪-16：龍患與怪物襲擊同一欄
+        or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.PirateRaid; // New-World 怪-16、海-5：龍患、海盜劫掠與怪物襲擊同一欄
 
     /// <summary>
     /// 由事件推得的怪物數（依序餵入已提交的事件；<see cref="At"/> 查某週結束時的狀態）。

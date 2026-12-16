@@ -365,7 +365,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
-                DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺",
+                DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺", DemoDecreeKind.PirateRaid => "海盜劫掠", DemoDecreeKind.SlaySeaMonster => "討伐海怪",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -396,6 +396,8 @@ public sealed class PlaytestReport
         NoteGuild(c);
         NoteBlood(c);
         NoteArena(c);
+        NoteSea(c);
+        NoteShore(s);
         FinishFeel(s);
         _ = policy;
     }
@@ -497,6 +499,54 @@ public sealed class PlaytestReport
         _moonKills += c.People.Count(p => !p.Alive && p.Death == "死在野獸的爪下");
         if (c.Counters.GetValueOrDefault("獵殺血族") > 0)
             _bloodHunts.Add(c.Counters["獵殺血族"]);
+    }
+
+    /// <summary>海-1～海-7：海盜與航海的統計（從生平與計數讀）。</summary>
+    private readonly Dictionary<string, int> _shipsAtDeath = new(StringComparer.Ordinal), _pirateRanks = new(StringComparer.Ordinal);
+    private int _shipEver, _sunk, _pirates, _marques, _drowned, _seaMonsters, _treasures, _portRaids;
+    private readonly List<int> _plunders = new();
+
+    private int _bornCoastal, _diedCoastal, _ports = -1, _coastal = -1;
+
+    /// <summary>海-1：出生地、死時所在地靠不靠海；世界裡有幾個港口、幾個靠海的聚落（看海上的內容到不到得了）。</summary>
+    private void NoteShore(LifeSession s)
+    {
+        if (Places.Coastal(s.World, s.Character.Birth.SettlementId))
+            _bornCoastal++;
+        if (s.CanSailHere)
+            _diedCoastal++;
+        if (_ports < 0)
+        {
+            _ports = s.World.Ports().Count;
+            _coastal = s.World.Sites.Settlements.Count(x => Places.Living(s.World, x.Id) && Places.Coastal(s.World, x.Id));
+        }
+    }
+
+    private void NoteSea(Character c)
+    {
+        bool Has(string text) => c.Biography.Any(l => l.Contains(text, StringComparison.Ordinal));
+        if (Has("有了自己的船") || c.Ship.Length > 0)
+            _shipEver++;
+        if (c.Ship.Length > 0)
+            Add(_shipsAtDeath, c.Ship);
+        _sunk += c.Biography.Count(l => l.EndsWith("沉了。", StringComparison.Ordinal));
+        var fame = c.Counters.GetValueOrDefault("海盜聲望");
+        if (c.Flags.Contains("海盜") || fame > 0)
+        {
+            _pirates++;
+            Add(_pirateRanks, Seafaring.RankOf(c.Titles.Contains("海盜王"), c.Ship.Length > 0, fame));
+        }
+        if (c.Marque is not null)
+            _marques++;
+        if (c.CauseOfDeath == "葬身大海")
+            _drowned++;
+        if (c.Counters.GetValueOrDefault("討伐海怪") > 0)
+            _seaMonsters++;
+        if (c.Counters.GetValueOrDefault("寶藏") > 0)
+            _treasures++;
+        _portRaids += c.Counters.GetValueOrDefault("劫掠港口");
+        if (c.Counters.GetValueOrDefault("劫掠") + c.Counters.GetValueOrDefault("劫掠港口") > 0)
+            _plunders.Add(c.Counters.GetValueOrDefault("劫掠") + c.Counters.GetValueOrDefault("劫掠港口"));
     }
 
     /// <summary>鬥-1～鬥-6：競技場與比武大會的統計。</summary>
@@ -647,7 +697,7 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _decrees = new(StringComparer.Ordinal);
     private int _capped;
     private readonly List<int> _childCounts = new();
-    private static readonly string[] FightOutcomes = { "打贏", "落敗", "脫身", "談和", "不分勝負", "認輸", "戰死", "死在競技場上" };
+    private static readonly string[] FightOutcomes = { "打贏", "落敗", "脫身", "談和", "不分勝負", "認輸", "戰死", "死在競技場上", "葬身大海" };
     private readonly Dictionary<string, int> _fightOutcomes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _disabilities = new(StringComparer.Ordinal);
     private int _hardWins, _disabled;
@@ -815,6 +865,17 @@ public sealed class PlaytestReport
         {
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 海盜與航海（海-1～海-7）");
+        L($"- 出生在靠海聚落的人生 {Pct(_bornCoastal)}、死時在靠海聚落 {Pct(_diedCoastal)}；世界裡（第一個人生死時）有港口的聚落 {_ports}、靠海的聚落 {_coastal}");
+        L($"- 有過船的人生 {Pct(_shipEver)}；沉過的船 {_sunk}；葬身大海 {Pct(_drowned)}；當過海盜 {Pct(_pirates)}；拿過私掠許可 {Pct(_marques)}；劫掠港口 {_portRaids} 次；討伐過海怪 {_seaMonsters}；尋得寶藏 {_treasures}");
+        L("- 死時的船：" + (_shipsAtDeath.Count == 0 ? "（沒有）" : string.Join("、", _shipsAtDeath.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+        L("- 死時的海盜名號：" + (_pirateRanks.Count == 0 ? "（沒有）" : string.Join("、", new[] { "水手", "大副", "船長", "海盜王" }.Where(_pirateRanks.ContainsKey).Select(k => $"{k} {_pirateRanks[k]}"))));
+        if (_plunders.Count > 0)
+        {
+            var sorted = _plunders.OrderBy(x => x).ToList();
+            L($"- 分布・劫掠（劫掠過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
         }
         L();
         L("## 競技場與比武大會（鬥-1～鬥-6）");

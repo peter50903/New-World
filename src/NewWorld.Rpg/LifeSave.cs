@@ -40,6 +40,10 @@ public sealed record LifeSaveData
     /// <summary>血-1：血脈（舊存檔沒有＝沒有血脈）。</summary>
     public string? Bloodline { get; init; }
 
+    /// <summary>海-2、海-6：船與私掠許可（舊存檔沒有＝沒有）。</summary>
+    public string? Ship { get; init; }
+    public WantedRecord? Marque { get; init; }
+
     /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
     public CultSave? Cult { get; init; }
     public string? CultWritten { get; init; }
@@ -242,6 +246,8 @@ public sealed partial class LifeSession
             Cult = c.Cult is { } cult ? new CultSave(cult.Cult, cult.Role, cult.Name, cult.Real, cult.Revealed) : null,
             CultWritten = c.CultWritten,
             Bloodline = c.Bloodline,
+            Ship = c.Ship,
+            Marque = c.Marque,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -334,6 +340,8 @@ public sealed partial class LifeSession
             c.Cult = new CultState { Cult = cs.Cult, Role = cs.Role, Name = cs.Name, Real = cs.Real, Revealed = cs.Revealed };
         c.CultWritten = data.CultWritten ?? "";
         c.Bloodline = data.Bloodline is { } blood && Bloodlines.KindOf(blood) is not null ? blood : "";
+        c.Ship = data.Ship is { } ship && Seafaring.Ships.ContainsKey(ship) ? ship : "";
+        c.Marque = data.Marque;
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);

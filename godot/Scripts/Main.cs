@@ -1334,6 +1334,7 @@ public partial class Main : Control
         ["特質"] = "#7fe0c8", // 生-12
         ["邪神"] = "#d070e0", // 教-1
         ["血脈"] = "#e05050", // 血-1
+        ["船"] = "#5aa0d8", // 海-2
     };
 
     /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
@@ -1398,6 +1399,13 @@ public partial class Main : Control
             lines.Add("");
             lines.Add("【公會】");
             lines.AddRange(guildLines);
+        }
+        // 海-2、海-4、海-6：船、海盜、私掠許可。
+        if (session.SeaLines().ToList() is { Count: > 0 } seaLines)
+        {
+            lines.Add("");
+            lines.Add("【海上】");
+            lines.AddRange(seaLines);
         }
         // 鬥-3：競技場與比武大會。
         if (session.ArenaLines().ToList() is { Count: > 0 } arenaLines)

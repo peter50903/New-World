@@ -3,8 +3,8 @@ namespace NewWorld.Rpg;
 /// <summary>New-World 鬥-1～鬥-6：競技場與比武大會。</summary>
 public static class Arena
 {
-    /// <summary>鬥-2：比試方式（event_targets.csv 的「比試」欄）——生死＝競技場、點到為止＝比武大會。</summary>
-    public static readonly IReadOnlyList<string> Matches = new[] { "生死", "點到為止" };
+    /// <summary>鬥-2、海-3：比試方式（event_targets.csv 的「比試」欄）——生死＝競技場、點到為止＝比武大會、海戰＝船對船。</summary>
+    public static readonly IReadOnlyList<string> Matches = new[] { "生死", "點到為止", "海戰" };
 
     /// <summary>
     /// 【TEMP】鬥-3：角鬥士的名號與勝場門檻（新手、老手、名角、冠軍）。
