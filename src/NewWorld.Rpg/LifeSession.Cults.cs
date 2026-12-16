@@ -47,14 +47,18 @@ public sealed partial class LifeSession
         {
             case "入教" or "創教":
             {
-                var key = effect.Target == "隨機" ? Cults.All[Next(Cults.All.Count)].Cult : effect.Target;
+                // 教-8：入教:當地＝加入所在聚落的邪教信仰（沒有就什麼也不發生）。
+                var local = effect.Target == "當地" ? LocalCult() : null;
+                if (effect.Target == "當地" && local is null)
+                    break;
+                var key = local?.Cult ?? (effect.Target == "隨機" ? Cults.All[Next(Cults.All.Count)].Cult : effect.Target);
                 var god = Cults.Of(key)!;
                 var lead = effect.Key == "創教";
                 if (cult is not null)
                     c.Flags.Add("叛教者"); // 教-3：離開了原本的邪教
                 c.Cult = new CultState
                 {
-                    Cult = key, Role = lead ? "教主" : "信徒", Name = $"{HereName}{god.Sect}",
+                    Cult = key, Role = lead ? "教主" : "信徒", Name = local?.Faith ?? $"{HereName}{god.Sect}",
                     Real = Roll(Cults.TempRealPercent / 100.0), // 教-2：暗中決定真假，連教主自己都不知道
                 };
                 c.Counters["信徒"] = 0;

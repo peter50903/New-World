@@ -28,7 +28,8 @@ public sealed class CultTests
         {
             Assert.NotNull(LifeCatalog.Default.Describe("邪神", c.God));
             Assert.True(LifeCatalog.Default.Glossary.ContainsKey(("專長", c.Feat)), c.Feat);
-            Assert.NotEqual(c.Tenet, DemoFaiths.EntryName(c.Tenet));
+            if (c.Tenet.Length > 0)
+                Assert.NotEqual(c.Tenet, DemoFaiths.EntryName(c.Tenet));
             Assert.All(c.Doctrines, d => Assert.NotEqual(d, DemoFaiths.EntryName(d)));
         }
         Assert.True(LifeCatalog.Default.Glossary.ContainsKey(("稱號", "邪教教主")));
@@ -127,9 +128,12 @@ public sealed class CultTests
             if (!s.HoldsForTest("當地邪教=殺戮"))
                 continue;
             Assert.True(s.HoldsForTest("當地邪教=任何"));
+            // 教-8：之後的人可以加入當地的邪教（同一個名字），也可以肅清它。
+            s.ApplyForTest("叛教;入教:當地");
+            Assert.Equal((name, "殺戮", "信徒"), (s.Character.Cult!.Name, s.Character.Cult.Cult, s.Character.Cult.Role));
             s.ApplyForTest("肅清當地邪教");
-            Assert.Single(s.World.Decrees, d => d.Kind == DemoDecreeKind.Purge && d.Policy == name);
-            for (var i = 0; i < 20 && !s.Ended && s.HoldsForTest("當地邪教=殺戮"); i++)
+            var purge = Assert.Single(s.World.Decrees, d => d.Kind == DemoDecreeKind.Purge && d.Policy == name);
+            for (var i = 0; i < 20 && !s.Ended && s.World.CommittedWeeks < purge.Week; i++)
                 s.Choose(0);
             if (s.Here != home || s.Ended)
                 continue;

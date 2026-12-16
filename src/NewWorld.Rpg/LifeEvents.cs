@@ -193,8 +193,8 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal))
                 continue;
-            if (text[3..] != "隨機" && Cults.Of(text[3..]) is null)
-                throw new InvalidDataException($"{where}：「{text}」的邪教不存在，可用：{string.Join("、", Cults.All.Select(c => c.Cult))}、隨機。");
+            if (text[3..] != "隨機" && !(prefix == "入教:" && text[3..] == "當地") && Cults.Of(text[3..]) is null)
+                throw new InvalidDataException($"{where}：「{text}」的邪教不存在，可用：{string.Join("、", Cults.All.Select(c => c.Cult))}、隨機（入教還可以寫 當地）。");
             return new LifeEffect(prefix[..2], text[3..], 0);
         }
         // 承-16：對方身分:奴隸|僕人|護衛|自由民（找上門的那個人）。

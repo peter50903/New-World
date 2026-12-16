@@ -375,7 +375,7 @@ public static class DemoFaiths
         IReadOnlyList<DemoSettlementEvent>? realmEvents = null, // 第 08-94 章：上一週的宣戰、征服（聖地之戰）
         int holyBonus = 0, // 第 08-101 章：烈日時代持有聖地的狂熱加成
         Func<int, bool>? dragonborn = null, // New-World 族-16：這個聚落的主要文化是不是龍人（新信仰一律是古龍信仰）
-        IReadOnlyList<DemoDecree>? cults = null) // New-World 教-4、教-8：這一週的邪教、肅清詔令
+        IReadOnlyList<DemoDecree>? cults = null) // New-World 教-4、教-8：到這一週為止的邪教、肅清詔令（這一週的才執行）
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(report);
@@ -470,7 +470,9 @@ public static class DemoFaiths
 
         // New-World 教-4：玩家的邪教成了大教派——另立異端（名字＝教派名、母信仰＝當地主要信仰），信條與教義換成邪神的，母信仰的信徒部分改信。
         // 教-8：肅清——信這個邪教的人全部改回母信仰。
-        foreach (var d in (cults ?? Array.Empty<DemoDecree>()).OrderBy(d => d.Kind))
+        // 被肅清過的地方，邪教不再在那裡吸收無信仰者（只能靠遷徙回來）。
+        var purged = (cults ?? Array.Empty<DemoDecree>()).Where(d => d.Kind == DemoDecreeKind.Purge && d.Week <= week).Select(d => (d.SettlementId, d.Policy)).ToHashSet();
+        foreach (var d in (cults ?? Array.Empty<DemoDecree>()).Where(d => d.Week == week).OrderBy(d => d.Kind))
         {
             var s = living.FirstOrDefault(x => x.Id == d.SettlementId);
             if (s is null)
@@ -512,7 +514,7 @@ public static class DemoFaiths
         var mains = living.ToDictionary(s => s.Id, s => Main(s.Id));
         foreach (var s in living)
         {
-            var own = faiths.FirstOrDefault(f => f.FounderSettlementId == s.Id && f.ExtinctWeek == 0);
+            var own = faiths.FirstOrDefault(f => f.FounderSettlementId == s.Id && f.ExtinctWeek == 0 && !purged.Contains((s.Id, f.Name))); // New-World 教-8
             DemoFaith? target = own;
             var rate = own is null ? 0 : TempFounderRate * SpreadPercent(own) / 100;
             if (target is null)
