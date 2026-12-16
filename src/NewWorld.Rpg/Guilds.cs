@@ -6,8 +6,11 @@ public static class Guilds
     /// <summary>會-1：一個公會——成員標記、聲望計數、首領標記、各階級名（照聲望門檻）、首領的稱號。</summary>
     public sealed record Guild(string Name, string Flag, string Fame, string LeaderFlag, IReadOnlyList<string> Ranks, string LeaderTitle, int Income);
 
-    /// <summary>【TEMP】會-2：階級門檻（聲望 0、5、15、30）。</summary>
-    public static readonly IReadOnlyList<int> TempRankFame = new[] { 0, 5, 15, 30 };
+    /// <summary>
+    /// 【TEMP】會-2：階級門檻（聲望 0、4、12、24）。
+    /// 2026-12-16 試玩（凍結世界 1905 生）：門檻 5、15、30 時入過盜賊公會的人死時七成還是學徒，夜之王、弒君者各 0.2%。
+    /// </summary>
+    public static readonly IReadOnlyList<int> TempRankFame = new[] { 0, 4, 12, 24 };
 
     /// <summary>【TEMP】會-3：首領每段的收入（盜賊收保護費、刺客收委託抽成）。</summary>
     public const int TempThiefIncome = 20, TempAssassinIncome = 15;
