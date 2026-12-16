@@ -22,7 +22,7 @@ public static class ContentReach
     public static readonly IReadOnlySet<string> CodeCounters = new HashSet<string>(StringComparer.Ordinal)
     {
         "交手", "出兵", "出兵未成", "地城通關", "屠龍", "屠龍:古龍", "建國", "建城", "打贏", "收入", "斬殺魔物", "施法", "最多金幣", "死裡逃生", "殺人",
-        "治癒", "苦戰得勝", "遷居", "戰勝", "戰敗", "白和平", "前科", "刺殺", "弒君", "血渴",
+        "治癒", "苦戰得勝", "遷居", "戰勝", "戰敗", "白和平", "前科", "刺殺", "弒君", "血渴", "勝場", "比武勝場",
     };
 
     /// <summary>結構上到不了的內容（事件或選項，問題）。</summary>

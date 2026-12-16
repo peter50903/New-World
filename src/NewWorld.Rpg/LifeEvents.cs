@@ -298,6 +298,9 @@ public sealed record LifeEventOption(
 
     /// <summary>戰-3：這個選項是和誰的戰鬥（不是戰鬥＝null）。</summary>
     public Being? Foe { get; init; }
+
+    /// <summary>鬥-2：比試方式——生死（競技場）、點到為止（比武大會）；空＝一般的戰鬥。</summary>
+    public string Match { get; init; } = "";
 }
 
 public sealed record LifeEvent(
@@ -586,9 +589,16 @@ public sealed class LifeCatalog
                     opts.Length == 0 ? 1 : opts.Max(o => o.No) + 1, where).Select(o => Checked(o, where))).ToArray();
             // 行-7：劇情事件掛上對象（event_targets.csv），手寫選項之外也能用通用行為；已有的出路不重複列「離開」。
             else if (targets.TryGetValue(id, out var t))
+            {
+                // 鬥-2：比試方式只改掛上的戰鬥選項。
+                var match = t.GetValueOrDefault("比試", "");
+                if (match.Length > 0 && !Arena.Matches.Contains(match))
+                    throw new InvalidDataException($"event_targets.csv {id}：比試「{match}」要是 {string.Join("、", Arena.Matches)} 或空白。");
                 opts = opts.Concat(Encounters.Options(t["對象"], t["得到"], t["失去"], opts.Max(o => o.No) + 1, $"event_targets.csv {id}",
                     t["不用"].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Append("離開").ToArray())
+                    .Select(o => o.Foe is null ? o : o with { Match = match })
                     .Select(o => Checked(o, where))).ToArray();
+            }
             if (!opts.Any(o => o.Conditions.Count == 0))
                 throw new InvalidDataException($"{where}：至少要有一個沒有條件的選項。");
             CheckTerms(e["內容"], where);
