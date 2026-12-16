@@ -122,4 +122,29 @@ public sealed class SeaTests
         var hunt = s.ApplyForTest("討伐海怪");
         Assert.True(s.Character.Counters.GetValueOrDefault("討伐海怪") == 1 || hunt.Any(r => r.Contains("沒有擋路的海怪", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public void APirateRaidReallyStrikesThePort()
+    {
+        // 海-5：劫掠港口寫回世界——那一週那個聚落記一筆「海盜劫掠」、有人罹難；海-7：討伐海怪的詔令找不到海怪也不出錯。
+        var tried = new List<string>();
+        foreach (var start in new ulong[] { 3, 5, 8 })
+        {
+            var s = Adult(start);
+            var home = s.Here;
+            var raid = s.World.IssueDecree(DemoDecreeKind.PirateRaid, home, "海盜測試劫掠了這裡", "測試");
+            s.World.IssueDecree(DemoDecreeKind.SlaySeaMonster, 0, "測試斬殺了不存在的海怪", "測試");
+            for (var i = 0; i < 20 && !s.Ended && s.World.CommittedWeeks < raid.Week; i++)
+                s.Choose(0);
+            var hits = s.World.SettlementEvents().Where(e => e.Kind == DemoSettlementEventKind.PirateRaid && e.SettlementId == home).ToList();
+            tried.Add($"人生 {start}：週 {s.World.CommittedWeeks}／{raid.Week}、結束 {s.Ended}、劫掠 {hits.Count}");
+            if (hits.Count == 0)
+                continue; // 那一週別的天災、怪物先到
+            var hit = Assert.Single(hits);
+            Assert.Equal(raid.Week, hit.Week);
+            Assert.Contains("海盜測試劫掠了這裡", hit.Cause, StringComparison.Ordinal);
+            return;
+        }
+        Assert.Fail(string.Join("；", tried));
+    }
 }
