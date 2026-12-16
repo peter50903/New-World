@@ -11,9 +11,10 @@ public static class Plague
 
     /// <summary>
     /// 【TEMP】疫-4：醫者每段治好一個病人的機會（%）與酬勞；疫-2：瘟疫過後多久還算「此地在鬧瘟疫」——
-    /// 世界裡染上後幾週、這一生記下的幾天（人生一段是半年，比世界裡鬧的 12 週長，不然後續的事件永遠趕不上）。
+    /// 世界裡染上後幾週、這一生記下的幾天（人生一段是半年，比世界裡鬧的 12 週長；要涵蓋到下一段、不到再下一段，不然後續的事件永遠趕不上）。
+    /// 2026-12-17 試玩（凍結世界 1855 生）：記 182 天時下一段剛好過期，此地的瘟疫事件一個都沒出現；醫者每段 30% 時救治中位 30，九成死時是名醫。
     /// </summary>
-    public const int TempHealPercent = 30, TempHealGold = 5, TempRecentWeeks = 26, TempLocalDays = 182;
+    public const int TempHealPercent = 15, TempHealGold = 5, TempRecentWeeks = 40, TempLocalDays = 300;
 
     /// <summary>疫-3：瘟疫留下的殘疾（不是戰鬥的傷，戰鬥不會落下它）。</summary>
     public const string Scar = "病根";
