@@ -1384,6 +1384,13 @@ public partial class Main : Control
         // 生-12：出生時挑的特質。
         lines.Add("【特質】");
         lines.Add(c.Traits.Count == 0 ? "（尚無）" : string.Join("、", c.Traits.Select(x => $"{LifeText.Mark("特質", x)}（{LifeCatalog.Default.Glossary.GetValueOrDefault(("特質", x))?.Rarity}）")));
+        // 會-2：公會。
+        if (session.GuildLines().ToList() is { Count: > 0 } guildLines)
+        {
+            lines.Add("");
+            lines.Add("【公會】");
+            lines.AddRange(guildLines);
+        }
         // 教-3：邪教。
         if (session.CultLine() is { } cultLine)
         {

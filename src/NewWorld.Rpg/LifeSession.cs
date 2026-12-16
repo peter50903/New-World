@@ -604,6 +604,7 @@ public sealed partial class LifeSession
         }
         LivePeople(result); // 人-5
         GrowCult(result); // 教-4：信徒自己拉人入教
+        GuildIncome(result); // 會-3：公會首領的收入
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -963,6 +964,9 @@ public sealed partial class LifeSession
             case "配偶":
                 if (Marry(effect.Target, result))
                     c.Flags.Add("已婚");
+                break;
+            case "刺殺" or "落網":
+                ApplyGuild(effect, result); // 會-4、會-5
                 break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8

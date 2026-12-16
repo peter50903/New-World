@@ -188,6 +188,15 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」的關係不存在，可用：{string.Join("、", Relations.All)}、無。");
             return new LifeEffect("關係", text[3..], 0);
         }
+        // 會-4：刺殺:領主|國君；會-5：落網:竊盜|刺殺。
+        foreach (var (prefix, allowed) in new[] { ("刺殺:", Guilds.Targets), ("落網:", Guilds.Crimes) })
+        {
+            if (!text.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+            if (!allowed.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：「{text}」要寫成 {string.Join("、", allowed.Select(a => prefix + a))}。");
+            return new LifeEffect(prefix[..2], text[3..], 0);
+        }
         // 教-3：入教:邪教|隨機、創教:邪教|隨機。
         foreach (var prefix in new[] { "入教:", "創教:" })
         {
