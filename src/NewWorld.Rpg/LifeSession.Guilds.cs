@@ -66,11 +66,16 @@ public sealed partial class LifeSession
         }
     }
 
-    /// <summary>會-3：公會首領每段的收入（盜賊收保護費、刺客收委託抽成）。</summary>
+    /// <summary>會-3：公會首領每段的收入（盜賊收保護費、刺客收委託抽成）；會-2：還不是首領的成員，每段有機會替公會跑腿、聲望 +1。</summary>
     private void GuildIncome(List<string> result)
     {
-        foreach (var g in Guilds.All.Where(g => Character.Flags.Contains(g.LeaderFlag)))
-            Character.Gold += g.Income;
+        foreach (var g in Guilds.All)
+        {
+            if (Character.Flags.Contains(g.LeaderFlag))
+                Character.Gold += g.Income;
+            else if (Character.Flags.Contains(g.Flag) && Next(100) < Guilds.TempErrandPercent)
+                Tally(g.Fame);
+        }
     }
 
     /// <summary>會-2：角色窗的公會（沒加入＝空）。</summary>

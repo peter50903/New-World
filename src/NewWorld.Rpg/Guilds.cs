@@ -15,6 +15,12 @@ public static class Guilds
     /// <summary>【TEMP】會-3：首領每段的收入（盜賊收保護費、刺客收委託抽成）。</summary>
     public const int TempThiefIncome = 20, TempAssassinIncome = 15;
 
+    /// <summary>
+    /// 【TEMP】會-2：還不是首領的成員，每段替公會跑腿、聲望 +1 的機會（%）。
+    /// 2026-12-16 試玩（凍結世界 1884 生）：只靠委託事件時入過盜賊公會的人只有 2% 到 24 聲望，夜之王 0.1%、弒君者 0%。
+    /// </summary>
+    public const int TempErrandPercent = 20;
+
     public static readonly IReadOnlyList<Guild> All = new[]
     {
         new Guild("盜賊公會", "盜賊公會", "盜賊聲望", "盜賊首領", new[] { "學徒", "扒手", "夜行者", "大盜" }, "夜之王", TempThiefIncome),
