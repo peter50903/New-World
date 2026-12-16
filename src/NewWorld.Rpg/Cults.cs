@@ -31,7 +31,7 @@ public static class Cults
 
     /// <summary>
     /// 【TEMP】教-4：教主的邪教每段自己增加信徒數的幾 %（改信機率），越接近 TempGrowthCap 長得越慢；每段曝光的機會＝信徒數 ÷ TempExposureDivisor（%），最多 TempExposureCap%。
-    /// 2026-12-16 試玩（凍結世界約 1950 生）：6% 不設上限時邪教教主 4.8%、最多 34224 名信徒，太容易；2%、上限 300 時 0.3%（教主死時信徒前 1% 127），偏難；改成 3%。
+    /// 2026-12-16 試玩（凍結世界約 1950 生）：6% 不設上限時邪教教主 4.8%、最多 34224 名信徒，太容易；2%、上限 300 時 0.3%（教主死時信徒前 1% 127），偏難；3% 時 1.2%（教主死時信徒中位 22、前 5% 132、最多 247）。
     /// </summary>
     public const int TempGrowthPercent = 3, TempGrowthCap = 300, TempExposureDivisor = 2, TempExposureCap = 50;
 
