@@ -1203,6 +1203,7 @@ public sealed partial class LifeSession
             "地位" => SocialRank.Standing(c.Rank),
             "子女" => LivingChildren.Count,
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
+            "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3
             "殘疾" => c.Disabilities.Count,
             "船級" => Seafaring.Tier(c.Ship), // 海-2
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
