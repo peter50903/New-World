@@ -1604,8 +1604,13 @@ public partial class Main : Control
             var options = new NewLifeOptions { Seed = 1, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = 1 };
             var life = await Task.Run(() => NewLifeStarter.Start(options));
             Begin(LifeSession.Start(life, options));
+            // 介-27：變化標籤要在人生結束前看（結束後一生窗換成墓碑畫面）。
+            var sawTags = false;
             for (var i = 0; i < 40 && !_session!.Ended; i++)
+            {
                 await Choose(0);
+                sawTags |= !_session.Ended && _log.GetParsedText().Contains("〕", StringComparison.Ordinal);
+            }
             // 生-12：一開始挑了三個特質。
             if (_session.Character.Traits.Count != LifeSession.TempTraitPicks)
                 throw new InvalidOperationException("開局沒有挑滿特質");
@@ -1619,7 +1624,7 @@ public partial class Main : Control
                     throw new InvalidOperationException($"沒有「{kind}」的場景圖");
             }
             // 介-27：選過之後有變化標籤。
-            if (!_log.GetParsedText().Contains("〕", StringComparison.Ordinal))
+            if (!sawTags)
                 throw new InvalidOperationException("沒有出現結果變化標籤");
             // 介-11、介-12、介-25：每一頁選單都畫得出來、史書讀得完、字級能調；選單開著時數字鍵不選選項。
             for (var page = 0; page < Pages.Length; page++)
