@@ -793,7 +793,7 @@ public sealed partial class LifeSession
             "落敗" => (TempGrudgeLostPercent, "敗"),
             "脫身" => (TempGrudgeLostPercent, "逃"),
             "打贏" => (TempGrudgeWonPercent, "勝"),
-            "戰死" or "死在競技場上" => (TempGrudgeSlainPercent, "弒"),
+            "戰死" or "死在競技場上" or "葬身大海" => (TempGrudgeSlainPercent, "弒"),
             "認輸" => (TempGrudgeLostPercent, "敗"), // 鬥-2：認輸、被觀眾饒命
             _ => (0, ""),
         };

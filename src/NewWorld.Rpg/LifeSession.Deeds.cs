@@ -78,6 +78,10 @@ public sealed partial class LifeSession
         new("血族始祖", false, "", s => s.Character.Bloodline == "吸血鬼始祖"), // 血-1
         new("狼王", false, "", s => s.Character.Bloodline == "狼王"),
         new("血族獵人", false, "", s => s.Character.Counters.GetValueOrDefault("獵殺血族") >= Bloodlines.TempHunter), // 血-7
+        new("海盜王", true, "成了七海的海盜王", s => s.Character.Titles.Contains("海盜王")), // 海-4
+        new("私掠船長", false, "", s => s.Character.Counters.GetValueOrDefault("私掠") >= Seafaring.TempPrivateer), // 海-6
+        new("海怪剋星", false, "", s => s.Character.Counters.GetValueOrDefault("討伐海怪") > 0), // 海-7：寫回世界時史書已經記下
+        new("尋得寶藏", false, "", s => s.Character.Counters.GetValueOrDefault("寶藏") > 0), // 海-7
         new("競技場之王", false, "", s => s.Character.Titles.Contains("競技場之王")), // 鬥-3
         new("以劍贖身", false, "", s => s.Character.Flags.Contains("以劍贖身")), // 鬥-4
         new("比武冠軍", false, "", s => s.Character.Flags.Contains("比武冠軍") && s.Character.Counters.GetValueOrDefault("比武勝場") > 0), // 鬥-7：一次檢定的小比武不算

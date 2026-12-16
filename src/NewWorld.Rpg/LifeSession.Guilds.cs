@@ -38,10 +38,10 @@ public sealed partial class LifeSession
                 var prior = c.Counters.GetValueOrDefault("前科");
                 Tally("前科");
                 Apply(new LifeEffect("通緝", "", 0), result);
-                if (effect.Target == "刺殺")
+                if (effect.Target is "刺殺" or "海盜") // 海-4：海盜也是死罪
                 {
                     c.Flags.Add("死囚");
-                    c.Biography.Add($"{Age} 歲：因刺殺被捕，判了死罪。");
+                    c.Biography.Add($"{Age} 歲：因{effect.Target}被捕，判了死罪。");
                     result.Add("你被押進了死牢，等著上絞架。");
                 }
                 else if (prior == 0 && c.Gold >= Guilds.TempFine)

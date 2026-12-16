@@ -10,7 +10,7 @@ public sealed record WantedRecord(int Realm, long Ruler);
 public static class Places
 {
     /// <summary>態-18：遷居的目的地。</summary>
-    public static readonly IReadOnlyList<string> Destinations = new[] { "鄰近", "城市", "他國", "同族", "家鄉", "遠方" }.Concat(RaceProfile.Names).ToArray();
+    public static readonly IReadOnlyList<string> Destinations = new[] { "鄰近", "城市", "他國", "同族", "家鄉", "遠方", "海路" }.Concat(RaceProfile.Names).ToArray();
 
     /// <summary>【TEMP】態-18：「鄰近」在幾格內、「遠方」至少幾格外。</summary>
     public const int TempNearCells = 6;
@@ -60,6 +60,9 @@ public static class Places
             "同族" => Nearest(candidates.Where(s => DemoRaces.Name(world.RaceOf(s.Id)) == race)),
             "家鄉" => birthplace != here && Living(world, birthplace) ? birthplace : null,
             "遠方" => candidates.Where(s => Distance(s) >= TempFarCells).OrderBy(s => s.Id).ToList() is { Count: > 0 } far ? far[next(far.Count)].Id : null,
+            // 海-1：沿暢通的航線到另一個港口（抽一個）。
+            "海路" => world.SeaLanes().Where(l => !l.Blocked && (l.From == here || l.To == here)).Select(l => l.From == here ? l.To : l.From)
+                .Where(id => Living(world, id)).Distinct().Order().ToList() is { Count: > 0 } ports ? ports[next(ports.Count)] : null,
             // 物-4：遷居:矮人＝最近的矮人聚落；已經在矮人的地方就不搬。
             _ when RaceProfile.Names.Contains(destination) => DemoRaces.Name(world.RaceOf(here)) == destination ? null
                 : Nearest(candidates.Where(s => DemoRaces.Name(world.RaceOf(s.Id)) == destination)),

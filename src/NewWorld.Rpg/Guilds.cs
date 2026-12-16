@@ -34,7 +34,7 @@ public static class Guilds
     public const int TempFine = 30, TempJailHealth = 15;
 
     /// <summary>會-5：落網的罪名。</summary>
-    public static readonly IReadOnlyList<string> Crimes = new[] { "竊盜", "刺殺" };
+    public static readonly IReadOnlyList<string> Crimes = new[] { "竊盜", "刺殺", "海盜" }; // 海-4：海盜是死罪
 
     /// <summary>會-4：刺殺的對象。</summary>
     public static readonly IReadOnlyList<string> Targets = new[] { "領主", "國君" };

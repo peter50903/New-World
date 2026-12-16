@@ -135,6 +135,12 @@ public sealed class Character
     /// <summary>態-17：通緝紀錄（被哪些國度通緝）。</summary>
     public List<WantedRecord> Wanted { get; } = new();
 
+    /// <summary>海-2：自己的船（glossary「船」類；沒有＝空字串）。</summary>
+    public string Ship { get; set; } = "";
+
+    /// <summary>海-6：私掠許可（哪個國度、當時的統治者發的；統治者換人＝作廢；沒有＝null）。</summary>
+    public WantedRecord? Marque { get; set; }
+
     /// <summary>態-12：目前身分，出生時等於出身，之後會隨人生改變。</summary>
     public string Rank { get; set; } = "";
 
@@ -171,7 +177,7 @@ public sealed class Character
             return 0;
         int Max(string category, IEnumerable<string> names)
             => names.Select(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Max();
-        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("特質", Traits), Max("部屬", Followers), Max("稱號", Titles), Max("血脈", new[] { Bloodline }) }.Max();
+        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("特質", Traits), Max("部屬", Followers), Max("稱號", Titles), Max("血脈", new[] { Bloodline }), Max("船", new[] { Ship }) }.Max();
     }
 
     /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
@@ -183,7 +189,7 @@ public sealed class Character
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
         // 人-13：效忠的人，強項成了你的助力。
         var sworn = People.Count(p => p.Alive && p.Relation == "效忠" && Nemesis.SkillOf(p.Strength) == key) * Nemesis.TempSwornBonus;
-        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + Sum("血脈", new[] { Bloodline }) + sworn;
+        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + Sum("血脈", new[] { Bloodline }) + Sum("船", new[] { Ship }) + sworn;
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>

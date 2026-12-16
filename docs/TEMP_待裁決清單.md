@@ -626,7 +626,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoEnvironment.cs` | 8 | 第 12-1 章 C3b 熱浪與野火：年機率、持續週數、來源修正（D12-1）；08-13 燃燒外觀週數；第 08-16 章第 14 節伐木與採礦的門檻、機率、範圍、長回與挖空週數、移除週數、亂數命名空間（D08-16-14） |
 | `src/WorldSimulation.Core/World/Demo/DemoProvinceMap.cs` | 4 | 第 08-21 章省份往外長的代價與最遠距離（D9） |
 | `src/WorldSimulation.Core/World/Demo/DemoContinentGenerator.cs` | 20 | 第 06-4 章高度圖大陸：陸地與丘陵比例、淺灘間隔、源頭間隔、最短河長、亂數命名空間（D06-4）；第 06-5 章多塊大陸：陸地 44%、大陸數 2／3～4／4～6、中心間距與半徑、海峽寬 260；第 08-20h 章大陸連成一塊時最多重來 8 次；第 06-6 章自然的世界：起伏 45% 五層、海岸兩層扭曲、主體＋旁支、山脈折線、群島、海峽寬窄、崎嶇度選丘陵、風帶與雨影的濕度（D06-6） |
-| `src/WorldSimulation.Core/World/Demo/DemoDecrees.cs` | 2 | New-World 權-7：開拓詔令最多帶走 30 人；權-16 提拔、廢黜、大赦的忠誠與週數 |
+| `src/WorldSimulation.Core/World/Demo/DemoDecrees.cs` | 3 | New-World 權-7：開拓詔令最多帶走 30 人；權-16 提拔、廢黜、大赦的忠誠與週數；海-5 海盜劫掠港口死多少人 |
 | `src/WorldSimulation.Core/World/Demo/DemoPolicies.cs` | 1 | New-World 權-11／12：國策的稅率與忠誠 |
 | `src/WorldSimulation.Core/World/Demo/DemoDefense.cs` | 4 | 第 08-34 章城防：城牆、塔樓的守方戰力加成、攻城死傷與圍城週數、獸潮攻不破的耐久度（D08-34）；第 08-37 章城堡（D08-37） |
 | `src/WorldSimulation.Core/World/Demo/DemoBuildingEffects.cs` | 4 | 第 08-37 章建築的作用：研究、存糧、施工、備料、士兵、醫護的加成（D08-37） |
@@ -673,7 +673,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoAges.cs` | 9 | 第 08-6c 章：世界時代每段 30～60 年；烈日熱浪野火 ×3、黑暗地下城機率 ×3 與上限 ×2、混沌忠誠 −15、霜雪食物來源 −25%、奇蹟研究 ×150% 與士兵 +1；第 08-95 章魔物時代；第 08-98 章征服時代；第 08-101 章：舊時代特色（烈日農田、朝聖；霜雪行軍、海冰；混沌不滿；奇蹟英雄）；第 08-106 章：征服、混沌時代忠誠度扣分的倍率；第 08-108 章：每個時代一百年 |
 | `src/WorldSimulation.Core/World/Demo/DemoLineageMap.cs` | 1 | 第 08-10a 章 V2：家系地圖每個聚落佔本格與相鄰陸地格、搶格時本格優先其次編號小（顯示規則） |
 | `src/WorldSimulation.Core/World/Demo/DemoLandClearing.cs` | 8 | 第 08-6 章 c 節農田開墾（D08-6c）；第 08-11 章農田荒廢（D08-11）；第 08-6b 章田數上限（營 1、村 2、鎮 2、城 3、都 3，每項農耕技術 +1，最多 6） |
-| `src/WorldSimulation.Core/World/Demo/DemoEventTypes.cs` | 75 | 第 03 章 b 節 TEMP 事件類型對照（見下方 #03b）；第 08-6 章習得技術、時代開始、開墾農田；第 08-11 章農田荒廢事件；第 08-8 章 B4 文化分化事件；B3 創立信仰、信仰失傳事件；第 12-1 章 C2 野獸襲擊事件；C3 地震、龍捲風、隕石、洪水事件；隕石礦脈事件；C3b 熱浪、野火的開始與結束事件；C4 地下城出現事件；第 08-16 章第 14 節伐木、開始採礦、礦脈挖空事件；第 08-16 章第 14 節伐木、開始採礦、礦脈挖空事件；第 12-2 章怪物襲擊、討伐、擊殺、沉寂、再生五種；第 08-19b 章歸附、獨立戰爭、請願抗議、獨立戰爭交戰、獨立、脫離失敗、加入與退出獨立派系八種；第 08-19e 章宣戰、征服戰爭交戰、征服、征服失敗四種；第 08-19f 章繼位、內戰、篡位三種；第 08-22a 章攻陷；第 12-2h 章獸潮；第 08-22d 章異端分裂；第 08-22g 章改宗；第 08-35 章 TEMP_EV_BUILDING_COMPLETED、TEMP_EV_BUILDING_RUINED；第 08-50 章遠征出發、獸潮出巢、遠征撤回；第 08-96 章魔王國三種事件；第 08-98 章一統稱帝、帝國崩潰；第 08-107 章帝國國運事件；New-World 怪-15～怪-18 龍巢出現、龍患、屠龍、龍佔王城四種；業-9 傳奇事蹟 |
+| `src/WorldSimulation.Core/World/Demo/DemoEventTypes.cs` | 76 | 第 03 章 b 節 TEMP 事件類型對照（見下方 #03b）；第 08-6 章習得技術、時代開始、開墾農田；第 08-11 章農田荒廢事件；第 08-8 章 B4 文化分化事件；B3 創立信仰、信仰失傳事件；第 12-1 章 C2 野獸襲擊事件；C3 地震、龍捲風、隕石、洪水事件；隕石礦脈事件；C3b 熱浪、野火的開始與結束事件；C4 地下城出現事件；第 08-16 章第 14 節伐木、開始採礦、礦脈挖空事件；第 08-16 章第 14 節伐木、開始採礦、礦脈挖空事件；第 12-2 章怪物襲擊、討伐、擊殺、沉寂、再生五種；第 08-19b 章歸附、獨立戰爭、請願抗議、獨立戰爭交戰、獨立、脫離失敗、加入與退出獨立派系八種；第 08-19e 章宣戰、征服戰爭交戰、征服、征服失敗四種；第 08-19f 章繼位、內戰、篡位三種；第 08-22a 章攻陷；第 12-2h 章獸潮；第 08-22d 章異端分裂；第 08-22g 章改宗；第 08-35 章 TEMP_EV_BUILDING_COMPLETED、TEMP_EV_BUILDING_RUINED；第 08-50 章遠征出發、獸潮出巢、遠征撤回；第 08-96 章魔王國三種事件；第 08-98 章一統稱帝、帝國崩潰；第 08-107 章帝國國運事件；New-World 怪-15～怪-18 龍巢出現、龍患、屠龍、龍佔王城四種；業-9 傳奇事蹟；海-5 海盜劫掠 |
 | `src/WorldSimulation.Core/World/Demo/DemoUnification.cs` | 4 | 第 08-98 章征服時代的大一統：一統要 80%、最後 10 年天下歸心、最後 13 週強制歸附、指定的征服時代 30 年為期、霸主交戰 ×120%、霸主出兵兵力 100%、逼降 300%、帝國保住 50%；第 08-107 章：帝國國運（稱帝時的國運、每年的變動） |
 | `src/NewWorld.Rpg/Birth.cs` | 2 | New-World 生-4：全隨機開局的出身權重；預設前史 150 年（世-4） |
 | `src/NewWorld.Rpg/Gear.cs` | 1 | New-World 物-1：比較裝備好壞用加成總和（位階×100、每年回復×3） |
@@ -700,6 +700,7 @@
 | `src/NewWorld.Rpg/Cults.cs` | 3 | New-World 教-2、教-4、教-6、教-8：邪神是真的機率、教團的信徒數、信徒自己增加的比例與曝光機會、當地邪教的門檻、邪教剋星剿滅幾個 |
 | `src/NewWorld.Rpg/Guilds.cs` | 4 | New-World 會-2、會-3、會-5：公會階級的聲望門檻、成員每段跑腿聲望的機會、首領每段的收入、竊盜初犯的罰金與坐牢扣的健康 |
 | `src/NewWorld.Rpg/Bloodlines.cs` | 1 | New-World 血-2～血-7：被咬吸血鬼老死的除數、血渴門檻與傷害、吸血回復、月圓機會、孩子天生帶著的機會、血族獵人的門檻 |
+| `src/NewWorld.Rpg/Seafaring.cs` | 2 | New-World 海-3～海-8：船級加的成功率、快船逃走的加成、海戰打輸沉船的機會；大副的聲望門檻、私掠船長要劫掠幾次 |
 | `src/NewWorld.Rpg/Arena.cs` | 2 | New-World 鬥-2、鬥-3：角鬥士名號的勝場門檻（老手、名角、冠軍）、比武大會被打倒時落下殘疾的機會 |
 | `src/NewWorld.Rpg/LifeSession.Cults.cs` | 1 | New-World 教-8：當地邪教的門檻（說明） |
 | `src/NewWorld.Rpg/SocialRank.cs` | 4 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位；行-5 地位換算 |

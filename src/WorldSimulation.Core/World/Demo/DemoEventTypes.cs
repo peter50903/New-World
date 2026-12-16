@@ -91,7 +91,8 @@ public static class DemoEventTypes
         [DemoSettlementEventKind.DragonRaid] = new("TEMP_EV_DRAGON_RAID", "龍患", CauseRootCategory.Disaster),
         [DemoSettlementEventKind.DragonSlain] = new("TEMP_EV_DRAGON_SLAIN", "屠龍", CauseRootCategory.Disaster),
         [DemoSettlementEventKind.DragonOccupied] = new("TEMP_EV_DRAGON_OCCUPIED", "龍佔王城", CauseRootCategory.Disaster),
-        [DemoSettlementEventKind.PlayerLegend] = new("TEMP_EV_PLAYER_LEGEND", "傳奇事蹟", CauseRootCategory.Culture) // New-World 業-9
+        [DemoSettlementEventKind.PlayerLegend] = new("TEMP_EV_PLAYER_LEGEND", "傳奇事蹟", CauseRootCategory.Culture), // New-World 業-9
+        [DemoSettlementEventKind.PirateRaid] = new("TEMP_EV_PIRATE_RAID", "海盜劫掠", CauseRootCategory.Disaster) // New-World 海-5
     };
 
     private static readonly HashSet<string> Known = ByKind.Values.Select(e => e.TypeId).ToHashSet(StringComparer.Ordinal);
