@@ -156,7 +156,7 @@ public sealed class CultTests
             s.GrowCultForTest();
         Assert.InRange(s.Character.Counters["信徒"], 90, 160); // 40 段 × 3%（越近 300 越慢）≈ 100
         Assert.True(s.Character.Counters.GetValueOrDefault("曝光") > 0);
-        Assert.Contains("（教團）", s.CultLine(), StringComparison.Ordinal);
+        Assert.Contains(s.Character.Counters["信徒"] >= Cults.Scale ? "（大教派）" : "（教團）", s.CultLine(), StringComparison.Ordinal);
         s.Character.Counters["信徒"] = Cults.TempGrowthCap;
         s.GrowCultForTest();
         Assert.Equal(Cults.TempGrowthCap, s.Character.Counters["信徒"]); // 到上限就不再自己長
