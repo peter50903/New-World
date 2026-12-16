@@ -647,7 +647,7 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _decrees = new(StringComparer.Ordinal);
     private int _capped;
     private readonly List<int> _childCounts = new();
-    private static readonly string[] FightOutcomes = { "打贏", "落敗", "脫身", "談和", "不分勝負", "戰死" };
+    private static readonly string[] FightOutcomes = { "打贏", "落敗", "脫身", "談和", "不分勝負", "認輸", "戰死", "死在競技場上" };
     private readonly Dictionary<string, int> _fightOutcomes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _disabilities = new(StringComparer.Ordinal);
     private int _hardWins, _disabled;

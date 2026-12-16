@@ -407,7 +407,7 @@ public sealed partial class LifeSession
                 f.Moves.Add((move, use));
                 var chance = MoveChance(f, move, use);
                 choices.Add(new LifeChoice(MoveText(f, move) + (use is null ? "" : $"（用{LifeText.Mark("道具", use)}）"),
-                    Yields(f, move) ? "不用檢定" : $"{CheckTerm(check)}｜{OddsWord(chance)}", chance));
+                    Yields(f, move) ? "不用檢定" : $"{CheckTerm(check)}｜{OddsWord(chance)}", Yields(f, move) ? null : chance)); // 鬥-2：認輸不是勝算
             }
         }
         var lines = new List<string> { $"（{Age} 歲）", $"你的健康 {Character.Health}/{MaxHealth}。" };
