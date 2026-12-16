@@ -49,7 +49,10 @@ public enum DemoDecreeKind
     Cult = 14,
 
     /// <summary>New-World 教-8：肅清當地邪教——所在聚落信「<see cref="DemoDecree.Policy"/>」這個信仰的人全部改回它的母信仰（沒有母信仰＝無信仰）。</summary>
-    Purge = 15
+    Purge = 15,
+
+    /// <summary>New-World 會-4：刺殺——那個聚落的領袖遇刺身亡（<see cref="DemoDecree.Person"/>＝刺客），照當地繼承法另立。</summary>
+    Assassinate = 16
 }
 
 /// <summary>

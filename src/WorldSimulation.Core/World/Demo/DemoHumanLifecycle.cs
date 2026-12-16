@@ -133,7 +133,7 @@ internal static class DemoHumanLifecycle
         var entityAllocator = EntityIdAllocator.Restore(weekly.EntityIds);
         var (population, appointments, exits) = Representatives(outcome.Population, repDeaths, report, weekly.Sites, day, entityAllocator, names,
             knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven, succession,
-            decrees?.Where(d => d.Week == report.Week && d.Kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing or DemoDecreeKind.Depose).ToArray());
+            decrees?.Where(d => d.Week == report.Week && d.Kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing or DemoDecreeKind.Depose or DemoDecreeKind.Assassinate).ToArray());
 
         DemoPerf.Mark("生死：代表人物");
         var eventSums = outcome.Events.GroupBy(e => (e.Kind, e.SettlementId, e.BatchId)).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
@@ -288,6 +288,13 @@ internal static class DemoHumanLifecycle
                 && decrees.FirstOrDefault(d => d.Kind == DemoDecreeKind.Depose && d.SettlementId == r.SettlementId && d.Person != r.Name) is { } deposed)
             {
                 exits.Add(new DemoRepresentativeExit(r.Id, r.SettlementId, $"遭{deposed.Person}廢黜"));
+                passed.Add(r);
+            }
+            // New-World 會-4：領袖遇刺身亡——照當地繼承法另立。
+            else if (r.Role == DemoRepresentativeRole.Leader && !diedIds.Contains(r.Id)
+                && decrees.Any(d => d.Kind == DemoDecreeKind.Assassinate && d.SettlementId == r.SettlementId && d.Person != r.Name))
+            {
+                exits.Add(new DemoRepresentativeExit(r.Id, r.SettlementId, $"遇刺身亡（{DemoCohortDemography.AgeAt(r.BirthYear, day)} 歲）"));
                 passed.Add(r);
             }
             else if (r.Role == DemoRepresentativeRole.Leader && crowns.TryGetValue(r.SettlementId, out var crown) && !diedIds.Contains(r.Id))

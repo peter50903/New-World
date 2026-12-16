@@ -15,14 +15,14 @@ public static class ContentReach
     /// <summary>程式直接給的記號（不在事件的效果裡）。</summary>
     public static readonly IReadOnlySet<string> CodeFlags = new HashSet<string>(StringComparer.Ordinal)
     {
-        "已婚", "冊封受阻", "開拓中", "通緝令作廢", "繼承者", "有子女", "家族仇敵", "叛教者",
+        "已婚", "冊封受阻", "開拓中", "通緝令作廢", "繼承者", "有子女", "家族仇敵", "叛教者", "死囚",
     };
 
     /// <summary>程式直接累加的計數（戰鬥、偉業、生平統計）。</summary>
     public static readonly IReadOnlySet<string> CodeCounters = new HashSet<string>(StringComparer.Ordinal)
     {
         "交手", "出兵", "出兵未成", "地城通關", "屠龍", "屠龍:古龍", "建國", "建城", "打贏", "收入", "斬殺魔物", "施法", "最多金幣", "死裡逃生", "殺人",
-        "治癒", "苦戰得勝", "遷居", "戰勝", "戰敗", "白和平",
+        "治癒", "苦戰得勝", "遷居", "戰勝", "戰敗", "白和平", "前科", "刺殺", "弒君",
     };
 
     /// <summary>結構上到不了的內容（事件或選項，問題）。</summary>

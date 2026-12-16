@@ -358,7 +358,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
-                DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清",
+                DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -386,6 +386,7 @@ public sealed class PlaytestReport
         _featCounts.Add(c.Feats.Distinct().Count());
         NotePeople(c);
         NoteCult(c);
+        NoteGuild(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -466,6 +467,33 @@ public sealed class PlaytestReport
             return (0, 0);
         values.Sort();
         return (values[values.Count / 2], values[Math.Min(values.Count - 1, values.Count * 9 / 10)]);
+    }
+
+    /// <summary>會-1～會-5：公會的統計。</summary>
+    private readonly Dictionary<string, int> _guildRanks = new(StringComparer.Ordinal);
+    private int _guildThief, _guildAssassin, _executed, _maimed;
+    private readonly List<int> _priors = new(), _assassinations = new();
+
+    private void NoteGuild(Character c)
+    {
+        foreach (var g in Guilds.All)
+        {
+            if (!c.Flags.Contains(g.Flag) && !c.Flags.Contains(g.LeaderFlag) && c.Counters.GetValueOrDefault(g.Fame) <= 0)
+                continue;
+            if (g.Flag == "盜賊公會")
+                _guildThief++;
+            else
+                _guildAssassin++;
+            Add(_guildRanks, $"{g.Name}・{(c.Flags.Contains(g.LeaderFlag) ? "首領" : Guilds.RankOf(g, c.Counters.GetValueOrDefault(g.Fame)))}");
+        }
+        if (c.Counters.GetValueOrDefault("前科") > 0)
+            _priors.Add(c.Counters["前科"]);
+        if (c.Counters.GetValueOrDefault("刺殺") > 0)
+            _assassinations.Add(c.Counters["刺殺"]);
+        if (c.Disabilities.Contains("斷手"))
+            _maimed++;
+        if (c.Biography.Any(l => l.Contains("被處決", StringComparison.Ordinal)))
+            _executed++;
     }
 
     /// <summary>教-1～教-8：邪教的統計（從生平讀）。</summary>
@@ -709,6 +737,17 @@ public sealed class PlaytestReport
         L($"- 身邊的人死在宿敵手裡 {_victims} 人；死在宿敵手裡的人生 {Pct(_slainByNemesis)}");
         foreach (var (name, values) in new[] { ("結識的人", _met), ("交手次數", _bouts), ("宿敵最高威勢（有宿敵的人生）", _nemesisPower),
             ("伴侶（有後宮之心的人生）", _partners), ("和幾位伴侶生了孩子（有後宮之心的人生）", _childParents) })
+        {
+            if (values.Count == 0)
+                continue;
+            var sorted = values.OrderBy(x => x).ToList();
+            L($"- 分布・{name}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 地下公會（會-1～會-5）");
+        L($"- 入過盜賊公會的人生 {Pct(_guildThief)}、刺客公會 {Pct(_guildAssassin)}；被砍手 {Pct(_maimed)}、被處決 {Pct(_executed)}");
+        L("- 死時的階級：" + (_guildRanks.Count == 0 ? "（沒有）" : string.Join("、", _guildRanks.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+        foreach (var (name, values) in new[] { ("前科（被抓過的人生）", _priors), ("刺殺成功（刺殺過的人生）", _assassinations) })
         {
             if (values.Count == 0)
                 continue;
