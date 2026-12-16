@@ -8,6 +8,17 @@ public sealed partial class LifeSession
     /// <summary>團-1：所屬騎士團的信仰（不在騎士團裡＝null）。</summary>
     private DemoFaith? OrderFaith => Character.KnightOrder == 0 ? null : World.Culture.Faith.Faith(Character.KnightOrder);
 
+    /// <summary>團-1：文字裡的 {騎士團}——你的騎士團；不在騎士團裡＝所在地信仰的騎士團。</summary>
+    private string OrderText
+    {
+        get
+        {
+            var faith = World.Culture.Faith;
+            var f = OrderFaith ?? (faith.MainFaithOf(Here) is { } id ? faith.Faith(id) : null);
+            return f is null ? "騎士團" : Knights.OrderName(f.Name);
+        }
+    }
+
     private int Merit => Character.Counters.GetValueOrDefault("團功");
 
     private bool OrderMaster => Character.Flags.Contains(Knights.MasterFlag);

@@ -1399,6 +1399,9 @@ public sealed partial class LifeSession
         if (text.Contains('{'))
             text = text.Replace("{邪神}", c.Cult is { } cult ? LifeText.Mark("邪神", cult.God.God) : "邪神").Replace("{教派}", c.Cult?.Name ?? "邪教")
                 .Replace("{當地邪教}", text.Contains("{當地邪教}", StringComparison.Ordinal) ? LocalCult()?.Faith ?? "邪教" : "");
+        // 團-1：{騎士團}＝你的騎士團（不在騎士團裡＝所在地信仰的騎士團）。
+        if (text.Contains("{騎士團}", StringComparison.Ordinal))
+            text = text.Replace("{騎士團}", OrderText);
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }
