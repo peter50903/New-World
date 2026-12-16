@@ -133,6 +133,8 @@ public static class Playtest
                             session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
                             crowned = true;
                         }
+                        if (session.Ageless && session.Age >= PlaytestReport.AgelessYears)
+                            break; // 血-2、物-4：不老的人生（純血、始祖、真神）活到這裡就收尾，不算卡住
                         if (session.Age != lastAge && session.Age >= session.AdultYears)
                         {
                             lastAge = session.Age;
@@ -237,7 +239,10 @@ public sealed class PlaytestReport
     private readonly List<int> _bestScore = new();
     private readonly List<int> _featCounts = new();
     private readonly List<string> _crashes = new();
-    private int _stuck;
+    private int _stuck, _ageless;
+
+    /// <summary>血-2、物-4：不老的人生（純血、始祖、真神）在試玩裡活到這個歲數就收尾（不算卡住）。</summary>
+    public const int AgelessYears = 500;
 
     internal PlaytestReport(PlaytestOptions options, LifeCatalog catalog, IReadOnlyList<string> races)
     {
@@ -344,9 +349,11 @@ public sealed class PlaytestReport
             _lineLengths.Add(generation);
         if (capped)
             _capped++;
+        else if (!s.Ended && s.Ageless)
+            _ageless++;
         else if (!s.Ended)
             _stuck++;
-        Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : capped ? "（跑滿段數收尾）" : "（超過選擇上限，沒有結束）");
+        Add(_deaths, s.Ended ? c.CauseOfDeath ?? "不明" : capped ? "（跑滿段數收尾）" : s.Ageless ? "（不老，活到收尾）" : "（超過選擇上限，沒有結束）");
         // 參-11：會動的世界裡，玩家寫回世界的詔令與國度的戰爭（參-14：同一個家族共用一個世界，只在最後一代算一次）。
         // 怪-15～怪-18：會動的世界裡的龍（以家族為單位算一次）。
         if (lastOfLine && !s.FrozenWorld)
@@ -685,6 +692,8 @@ public sealed class PlaytestReport
             L($"- {_stuck} 個人生超過 {_options.MaxChoices} 個選擇還沒結束。");
         if (_capped > 0)
             L($"- （{_capped} 個人生跑滿 {_options.LivePeriods} 段收尾，不算卡住。）");
+        if (_ageless > 0)
+            L($"- （{_ageless} 個不老的人生活到 {AgelessYears} 歲收尾，不算卡住。）");
         if (_options.Live)
         {
             L();
