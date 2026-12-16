@@ -146,15 +146,18 @@ public sealed class CultTests
     [Fact]
     public void FollowersRecruitOnTheirOwnAndABigCultIsHardToHide()
     {
-        // 教-4：每段照信徒數增加 6%，越大長得越快，也越容易曝光；信徒不是教主的就不長。
+        // 教-4：每段照信徒數增加 2%（越接近 300 越慢），越大長得越快，也越容易曝光；信徒不是教主的就不長。
         var s = Adult();
-        s.ApplyForTest("入教:淫邪;計數:信徒+20");
+        s.ApplyForTest("入教:淫邪;計數:信徒+40");
         s.GrowCultForTest();
-        Assert.Equal(20, s.Character.Counters["信徒"]);
+        Assert.Equal(40, s.Character.Counters["信徒"]);
         s.ApplyForTest("奪教");
-        for (var i = 0; i < 20; i++)
+        for (var i = 0; i < 40; i++)
             s.GrowCultForTest();
-        Assert.InRange(s.Character.Counters["信徒"], 45, 90); // 20 × 1.06^20 ≈ 64
+        Assert.InRange(s.Character.Counters["信徒"], 65, 120); // 40 年 × 2%（越近 300 越慢）≈ 85
+        s.Character.Counters["信徒"] = Cults.TempGrowthCap;
+        s.GrowCultForTest();
+        Assert.Equal(Cults.TempGrowthCap, s.Character.Counters["信徒"]); // 到上限就不再自己長
         Assert.True(s.Character.Counters.GetValueOrDefault("曝光") > 0);
         Assert.Contains("教團", s.CultLine(), StringComparison.Ordinal);
     }

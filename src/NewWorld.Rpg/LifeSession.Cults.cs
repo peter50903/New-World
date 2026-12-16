@@ -122,7 +122,7 @@ public sealed partial class LifeSession
     }
 
     /// <summary>
-    /// 教-4：信徒自己拉人入教——教主的邪教每段照信徒數增加 <see cref="Cults.TempGrowthPercent"/>%（不足一人照機率進位）；
+    /// 教-4：信徒自己拉人入教——教主的邪教每段照信徒數增加 <see cref="Cults.TempGrowthPercent"/>%（不足一人照機率進位；越接近上限 <see cref="Cults.TempGrowthCap"/> 越慢）；
     /// 越大越藏不住，每段有「信徒數 ÷ <see cref="Cults.TempExposureDivisor"/>」%（最多 <see cref="Cults.TempExposureCap"/>%）的機會曝光 +1。
     /// </summary>
     private void GrowCult(List<string> result)
@@ -133,7 +133,7 @@ public sealed partial class LifeSession
         var before = c.Counters.GetValueOrDefault("信徒");
         if (before <= 0)
             return;
-        var hundredths = before * Cults.TempGrowthPercent;
+        var hundredths = before * Cults.TempGrowthPercent * Math.Max(0, Cults.TempGrowthCap - before) / Cults.TempGrowthCap;
         var gain = hundredths / 100 + (Next(100) < hundredths % 100 ? 1 : 0);
         if (gain > 0)
         {
