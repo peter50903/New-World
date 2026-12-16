@@ -21,8 +21,8 @@ public static class Bloodlines
     /// <summary>血-2：不老、只有特別的死法殺得死（純血吸血鬼、吸血鬼始祖）。</summary>
     public static bool Ageless(string name) => name is "純血吸血鬼" or "吸血鬼始祖";
 
-    /// <summary>血-2：殺得死不老血脈的死因（死因文字含其中一個）。</summary>
-    public static readonly IReadOnlyList<string> SlayWords = new[] { "木樁", "陽光", "聖火", "斬首", "銀" };
+    /// <summary>血-2：殺得死不老血脈的死因（死因文字含其中一個；「永眠」＝自己選擇長眠，像真神的昇神）。</summary>
+    public static readonly IReadOnlyList<string> SlayWords = new[] { "木樁", "陽光", "聖火", "斬首", "銀", "永眠" };
 
     public static bool Slays(string cause) => SlayWords.Any(w => cause.Contains(w, StringComparison.Ordinal));
 
