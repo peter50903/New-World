@@ -1601,16 +1601,26 @@ public partial class Main : Control
     {
         try
         {
-            var options = new NewLifeOptions { Seed = 1, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = 1 };
-            var life = await Task.Run(() => NewLifeStarter.Start(options));
-            Begin(LifeSession.Start(life, options));
-            // 介-27：變化標籤要在人生結束前看（結束後一生窗換成墓碑畫面）。
+            // 冒煙測試要一個選 40 次還活著的人生（後面的檢查都在遊戲畫面上做）；選第一個選項可能早死，就換下一個人生。
             var sawTags = false;
-            for (var i = 0; i < 40 && !_session!.Ended; i++)
+            for (ulong start = 1; start <= 6; start++)
             {
-                await Choose(0);
-                sawTags |= !_session.Ended && _log.GetParsedText().Contains("〕", StringComparison.Ordinal);
+                var options = new NewLifeOptions { Seed = 1, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = start };
+                var life = await Task.Run(() => NewLifeStarter.Start(options));
+                Begin(LifeSession.Start(life, options));
+                // 介-27：變化標籤要在人生結束前看（結束後一生窗換成墓碑畫面）。
+                sawTags = false;
+                for (var i = 0; i < 40 && !_session!.Ended; i++)
+                {
+                    await Choose(0);
+                    sawTags |= !_session.Ended && _log.GetParsedText().Contains("〕", StringComparison.Ordinal);
+                }
+                if (!_session!.Ended)
+                    break;
+                GD.Print($"NEW_WORLD_SMOKE_NOTE: 第 {start} 個人生選 40 次內就結束了（{_session.Character.CauseOfDeath}，{_session.Age} 歲），換下一個。");
             }
+            if (_session!.Ended)
+                throw new InvalidOperationException("六個人生都在選 40 次內結束");
             // 生-12：一開始挑了三個特質。
             if (_session.Character.Traits.Count != LifeSession.TempTraitPicks)
                 throw new InvalidOperationException("開局沒有挑滿特質");
