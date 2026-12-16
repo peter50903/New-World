@@ -21,8 +21,11 @@ public static class Cults
 
     public static readonly IReadOnlyList<string> Roles = new[] { "信徒", "教主" };
 
-    /// <summary>【TEMP】教-2：邪神是真的機率（%）；教-4：信徒多少算教團、算大教派（寫回世界）；教-8：當地有多少‰的人信才算「當地邪教」。</summary>
-    public const int TempRealPercent = 50, TempOrder = 20, TempScale = 50, TempLocalPermille = 50;
+    /// <summary>
+    /// 【TEMP】教-2：邪神是真的機率（%）；教-4：信徒多少算教團、算大教派（寫回世界）；教-8：當地有多少‰的人信才算「當地邪教」。
+    /// 2026-12-16 試玩（凍結世界 1935 生）：門檻 50 時教主死時的信徒前 1% 39、最多 45，沒有人成為大教派；改成 30，招人的事件給多一點。
+    /// </summary>
+    public const int TempRealPercent = 50, TempOrder = 15, TempScale = 30, TempLocalPermille = 50;
 
     /// <summary>【TEMP】業-10、教-6：剿滅幾個邪教算「邪教剋星」。</summary>
     public const int TempHunter = 3;
