@@ -57,6 +57,7 @@ public sealed class KnightTests
     {
         var s = Squire();
         Assert.True(s.HoldsForTest("騎士團階級>=0"));
+        Assert.True(s.HoldsForTest("當地騎士團=有"));
         Assert.True(s.HoldsForTest("誓言=服從"));
         Assert.Contains(s.KnightLines(), l => l.Contains("騎士團・", StringComparison.Ordinal));
         s.ApplyForTest("計數:團功+8");

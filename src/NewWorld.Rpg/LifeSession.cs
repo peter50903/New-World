@@ -1256,6 +1256,7 @@ public sealed partial class LifeSession
             "航線封鎖" => BlockedLane() is null ? "否" : "是", // 海-7
             "瘟疫" => PlagueText, // 疫-2
             "騎士團" => c.KnightOrder == 0 ? "無" : "任何", // 團-1
+            "當地騎士團" => World.Culture.Faith.MainFaithOf(Here) is null ? "無" : "有", // 團-1：所在地有信仰才有騎士團
             "國君" => KingText, // 團-4
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
