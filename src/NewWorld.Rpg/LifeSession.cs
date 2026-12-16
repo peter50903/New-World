@@ -608,6 +608,7 @@ public sealed partial class LifeSession
         GrowCult(result); // 教-4：信徒自己拉人入教
         GuildIncome(result); // 會-3：公會首領的收入
         BloodTick(result); // 血-3、血-4
+        SeaTick(); // 海-4：海盜跑船
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }

@@ -700,7 +700,7 @@
 | `src/NewWorld.Rpg/Cults.cs` | 3 | New-World 教-2、教-4、教-6、教-8：邪神是真的機率、教團的信徒數、信徒自己增加的比例與曝光機會、當地邪教的門檻、邪教剋星剿滅幾個 |
 | `src/NewWorld.Rpg/Guilds.cs` | 4 | New-World 會-2、會-3、會-5：公會階級的聲望門檻、成員每段跑腿聲望的機會、首領每段的收入、竊盜初犯的罰金與坐牢扣的健康 |
 | `src/NewWorld.Rpg/Bloodlines.cs` | 1 | New-World 血-2～血-7：被咬吸血鬼老死的除數、血渴門檻與傷害、吸血回復、月圓機會、孩子天生帶著的機會、血族獵人的門檻 |
-| `src/NewWorld.Rpg/Seafaring.cs` | 2 | New-World 海-3～海-8：船級加的成功率、快船逃走的加成、海戰打輸沉船的機會；大副的聲望門檻、私掠船長要劫掠幾次 |
+| `src/NewWorld.Rpg/Seafaring.cs` | 2 | New-World 海-3～海-8：船級加的成功率、快船逃走的加成、海戰打輸沉船的機會；大副的聲望門檻、私掠船長要劫掠幾次、海盜每段出海的機會與船長的分紅 |
 | `src/NewWorld.Rpg/Arena.cs` | 2 | New-World 鬥-2、鬥-3：角鬥士名號的勝場門檻（老手、名角、冠軍）、比武大會被打倒時落下殘疾的機會 |
 | `src/NewWorld.Rpg/LifeSession.Cults.cs` | 1 | New-World 教-8：當地邪教的門檻（說明） |
 | `src/NewWorld.Rpg/SocialRank.cs` | 4 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位；行-5 地位換算 |
