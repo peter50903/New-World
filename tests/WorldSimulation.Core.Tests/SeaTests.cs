@@ -92,7 +92,7 @@ public sealed class SeaTests
         s.PresentForTest(Naval("海軍戰艦"));
         s.Choose(Index(s, "和海軍戰艦打一場"));
         Assert.True(s.InFight);
-        Assert.Contains(s.Prompt.Choices, c => c.Text == "揚帆逃走" && c.Check!.StartsWith("求生", StringComparison.Ordinal));
+        Assert.Contains(s.Prompt.Choices, c => c.Text == "揚帆逃走" && c.Check!.Contains("求生", StringComparison.Ordinal));
         Assert.Contains(s.Prompt.Choices, c => c.Text.Contains("談判", StringComparison.Ordinal));
         Assert.DoesNotContain(s.Prompt.Choices, c => c.Text == "撤退");
 

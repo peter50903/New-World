@@ -13,7 +13,7 @@ public static partial class LifeText
 {
     public static readonly string[] Categories = { "道具", "專長", "技能", "屬性", "人物", "地點", "部屬", "稱號", "殘疾", "特質", "邪神", "血脈", "船" };
 
-    [GeneratedRegex(@"\[\[(道具|專長|技能|屬性|人物|地點|部屬|稱號|殘疾|特質|邪神|血脈):([^\[\]]+?)\]\]")]
+    [GeneratedRegex(@"\[\[(道具|專長|技能|屬性|人物|地點|部屬|稱號|殘疾|特質|邪神|血脈|船):([^\[\]]+?)\]\]")]
     private static partial Regex Marked();
 
     public static string Mark(string category, string name) => $"[[{category}:{name}]]";
