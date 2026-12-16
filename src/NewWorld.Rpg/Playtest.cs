@@ -395,6 +395,7 @@ public sealed class PlaytestReport
         NoteCult(c);
         NoteGuild(c);
         NoteBlood(c);
+        NoteArena(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -496,6 +497,38 @@ public sealed class PlaytestReport
         _moonKills += c.People.Count(p => !p.Alive && p.Death == "死在野獸的爪下");
         if (c.Counters.GetValueOrDefault("獵殺血族") > 0)
             _bloodHunts.Add(c.Counters["獵殺血族"]);
+    }
+
+    /// <summary>鬥-1～鬥-6：競技場與比武大會的統計。</summary>
+    private readonly Dictionary<string, int> _arenaRanks = new(StringComparer.Ordinal);
+    private int _arenaEver, _arenaDeaths, _arenaFreed, _arenaKings, _boutEver, _boutChampions, _maskedKnights;
+    private readonly List<int> _arenaWins = new(), _boutWins = new();
+
+    private void NoteArena(Character c)
+    {
+        var wins = c.Counters.GetValueOrDefault("勝場");
+        if (c.Flags.Contains("角鬥士") || wins > 0 || c.CauseOfDeath == "死在競技場上")
+        {
+            _arenaEver++;
+            _arenaWins.Add(wins);
+            Add(_arenaRanks, c.Titles.Contains("競技場之王") ? "競技場之王" : Arena.RankOf(wins));
+        }
+        if (c.CauseOfDeath == "死在競技場上")
+            _arenaDeaths++;
+        if (c.Flags.Contains("以劍贖身"))
+            _arenaFreed++;
+        if (c.Titles.Contains("競技場之王"))
+            _arenaKings++;
+        var bouts = c.Counters.GetValueOrDefault("比武勝場");
+        if (bouts > 0 || c.Flags.Contains("比武冠軍") || c.Flags.Contains("無名騎士") || c.Flags.Contains("面具騎士"))
+        {
+            _boutEver++;
+            _boutWins.Add(bouts);
+        }
+        if (c.Flags.Contains("比武冠軍"))
+            _boutChampions++;
+        if (c.Flags.Contains("面具騎士"))
+            _maskedKnights++;
     }
 
     /// <summary>會-1～會-5：公會的統計。</summary>
@@ -782,6 +815,18 @@ public sealed class PlaytestReport
         {
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 競技場與比武大會（鬥-1～鬥-6）");
+        L($"- 上過競技場的人生 {Pct(_arenaEver)}；死在競技場上 {Pct(_arenaDeaths)}；以劍贖身 {_arenaFreed}；競技場之王 {_arenaKings}");
+        L("- 死時的名號：" + (_arenaRanks.Count == 0 ? "（沒有）" : string.Join("、", Arena.Ranks.Select(r => r.Name).Append("競技場之王").Where(_arenaRanks.ContainsKey).Select(k => $"{k} {_arenaRanks[k]}"))));
+        L($"- 上過比武大會的人生 {Pct(_boutEver)}；比武冠軍 {Pct(_boutChampions)}；面具騎士 {_maskedKnights}");
+        foreach (var (name, values) in new[] { ("勝場（上過競技場的人生）", _arenaWins), ("比武勝場（上過比武大會的人生）", _boutWins) })
+        {
+            if (values.Count == 0)
+                continue;
+            var sorted = values.OrderBy(x => x).ToList();
+            L($"- 分布・{name}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
         }
         L();
         L("## 地下公會（會-1～會-5）");

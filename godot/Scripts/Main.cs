@@ -1399,6 +1399,13 @@ public partial class Main : Control
             lines.Add("【公會】");
             lines.AddRange(guildLines);
         }
+        // 鬥-3：競技場與比武大會。
+        if (session.ArenaLines().ToList() is { Count: > 0 } arenaLines)
+        {
+            lines.Add("");
+            lines.Add("【競技場】");
+            lines.AddRange(arenaLines);
+        }
         // 教-3：邪教。
         if (session.CultLine() is { } cultLine)
         {

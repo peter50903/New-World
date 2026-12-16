@@ -36,7 +36,19 @@ public sealed partial class LifeSession
         public int Rounds { get; set; }
         public bool LastChanceUsed { get; set; }
         public List<(string Move, string? Use)> Moves { get; } = new();
+
+        /// <summary>鬥-2：競技場的生死戰（看觀眾給不給活路）。</summary>
+        public bool Arena => Option.Match == "生死";
+
+        /// <summary>鬥-2：比武大會，點到為止（不會死）。</summary>
+        public bool Bout => Option.Match == "點到為止";
     }
+
+    /// <summary>鬥-2：比武大會的認輸不用檢定。</summary>
+    private static bool Yields(FightState f, string move) => f.Bout && move is "撤退" or "逃跑";
+
+    /// <summary>鬥-2：戰死的死因（競技場寫「死在競技場上」）。</summary>
+    private static string FightDeath(FightState f) => f.Arena ? "死在競技場上" : "戰死";
 
     private FightState? _fight;
 
@@ -73,6 +85,7 @@ public sealed partial class LifeSession
             "穩紮穩打" => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + TempSteadyBonus)),
             "施法" when SpellSkill() is { } spell => (spell, o.Dc, With(spell, CheckTarget(f.Event, spell) - penalty)),
             "談判" => ("說服", ParleyDc(f.Foe), With("說服", CheckTarget(f.Event, "說服") + FameBonus("說服"))), // 業-6
+            "逃跑" or "撤退" when f.Arena => ("表演", FleeDc(f.Foe), With("表演", CheckTarget(f.Event, "表演"))), // 鬥-2：看觀眾給不給活路
             "逃跑" or "撤退" => ("特技", FleeDc(f.Foe), With("特技", CheckTarget(f.Event, "特技"))),
             _ => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty)), // 猛攻、再拚一次、拚死一搏
         };
@@ -80,6 +93,8 @@ public sealed partial class LifeSession
 
     private double MoveChance(FightState f, string move, string? use)
     {
+        if (Yields(f, move))
+            return 1.0;
         var (check, dc, target) = MoveCheck(f, move, use);
         return InfiniteFor(check) ? 1.0 : Rules.Chance(target, dc);
     }
@@ -131,7 +146,7 @@ public sealed partial class LifeSession
         }
         // 戰-5：輸了先挨一記半傷，再給第二次機會。
         result.Add("你吃了一記。");
-        if (Hit(f, f.Wound / 2, result))
+        if (Hit(f, f.Wound / 2, result) && f.Phase != FightPhase.LastChance)
             f.Phase = FightPhase.Second;
     }
 
@@ -139,7 +154,16 @@ public sealed partial class LifeSession
     private bool Hit(FightState f, int amount, List<string> result)
     {
         var lethal = Character.Health - amount <= 0;
-        var saved = Undying("戰死") || Character.Items.Any(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(x => x.Key == "健康" && x.Amount > 0));
+        if (lethal && f.Bout)
+        {
+            // 鬥-2：點到為止——停在 1，裁判喊停，算輸。
+            Character.Health = 1;
+            result.Add("你被打倒在地，裁判喊停。");
+            Maim(Arena.TempBoutMaimPercent, result);
+            Yield(f, null, result);
+            return false;
+        }
+        var saved = Undying(FightDeath(f)) || Character.Items.Any(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(x => x.Key == "健康" && x.Amount > 0));
         if (lethal && !saved && !f.LastChanceUsed)
         {
             Character.Health = 1;
@@ -149,10 +173,10 @@ public sealed partial class LifeSession
             Maim(TempMaimLastChancePercent, result);
             return true;
         }
-        Hurt(amount, "戰死", result, maim: TempMaimInFightPercent);
+        Hurt(amount, FightDeath(f), result, maim: TempMaimInFightPercent);
         if (!Character.Alive)
         {
-            EndFight(f, "戰死", null, result);
+            EndFight(f, FightDeath(f), null, result);
             return false;
         }
         return true;
@@ -163,6 +187,11 @@ public sealed partial class LifeSession
     {
         var f = _fight!;
         var (move, use) = f.Moves[index];
+        if (Yields(f, move))
+        {
+            Yield(f, "你丟下兵器，向裁判認輸。", result);
+            return;
+        }
         switch (f.Phase)
         {
             case FightPhase.LastChance:
@@ -174,7 +203,7 @@ public sealed partial class LifeSession
                         Escape(f, result);
                     }
                     else
-                        Fall(f, "你沒能逃掉。", result);
+                        Fall(f, f.Arena ? "看台上的拇指朝下。" : "你沒能逃掉。", result);
                 }
                 else if (Exchange(f, move, use, result))
                 {
@@ -247,15 +276,32 @@ public sealed partial class LifeSession
     private void Fall(FightState f, string text, List<string> result)
     {
         result.Add(text);
-        EndFight(f, "戰死", false, result);
+        EndFight(f, FightDeath(f), false, result);
         Character.Health = 0;
-        Die("戰死");
+        Die(FightDeath(f));
     }
 
     private void Escape(FightState f, List<string> result)
     {
+        if (f.Arena)
+        {
+            Yield(f, "看台上的拇指朝上——觀眾饒了你一命。", result); // 鬥-2
+            return;
+        }
         result.Add("你脫身了，全身而退。");
         EndFight(f, "脫身", false, result);
+    }
+
+    /// <summary>鬥-2：認輸、被饒命、被裁判喊停——算輸：照失敗效果（傷已經挨過了）。</summary>
+    private void Yield(FightState f, string? text, List<string> result)
+    {
+        if (text is not null)
+            result.Add(text);
+        if (f.Option.FailureText.Length > 0)
+            result.Add(Format(f.Option.FailureText));
+        foreach (var effect in f.Option.Failure.Where(x => x.Key != "健康"))
+            Apply(effect, result);
+        EndFight(f, "認輸", false, result);
     }
 
     /// <summary>戰-9：打贏——照成功效果，再依開打時的勝算加碼。</summary>
@@ -293,6 +339,10 @@ public sealed partial class LifeSession
         if (won == true)
         {
             Tally("打贏");
+            if (f.Arena)
+                Tally("勝場"); // 鬥-2
+            else if (f.Bout)
+                Tally("比武勝場");
             if (f.Foe.Kind.Length > 0)
                 Tally("斬殺魔物");
             else if (f.Option.Action == "殺害")
@@ -344,26 +394,26 @@ public sealed partial class LifeSession
             FightPhase.Second => new[] { "再拚一次", "逃跑" },
             _ => new[] { "猛攻", "穩紮穩打", "施法", "談判", "撤退" }
                 .Where(m => m != "施法" || SpellSkill() is not null)
-                .Where(m => m != "談判" || !f.Foe.Excluded.Contains("說服")).ToArray(),
+                .Where(m => m != "談判" || !f.Foe.Excluded.Contains("說服") && f.Option.Match.Length == 0).ToArray(), // 鬥-2：比試沒有談判
         };
         var choices = new List<LifeChoice>();
         foreach (var move in moves)
         {
             var (check, _, _) = MoveCheck(f, move, null);
-            var uses = InfiniteFor(check) ? Array.Empty<string?>()
+            var uses = InfiniteFor(check) || Yields(f, move) ? Array.Empty<string?>()
                 : Character.Items.Distinct().Where(i => UseBonus(i, check) > 0).OrderBy(i => i, StringComparer.Ordinal).Select(i => (string?)i).ToArray();
             foreach (var use in new string?[] { null }.Concat(uses))
             {
                 f.Moves.Add((move, use));
                 var chance = MoveChance(f, move, use);
                 choices.Add(new LifeChoice(MoveText(f, move) + (use is null ? "" : $"（用{LifeText.Mark("道具", use)}）"),
-                    $"{CheckTerm(check)}｜{OddsWord(chance)}", chance));
+                    Yields(f, move) ? "不用檢定" : $"{CheckTerm(check)}｜{OddsWord(chance)}", chance));
             }
         }
         var lines = new List<string> { $"（{Age} 歲）", $"你的健康 {Character.Health}/{MaxHealth}。" };
         lines.Add(f.Phase switch
         {
-            FightPhase.LastChance => "這是最後的機會。逃不掉、或打不贏，就會死在這裡。",
+            FightPhase.LastChance => f.Arena ? "這是最後的機會。觀眾不饒你、或打不贏，就會死在這片沙地上。" : "這是最後的機會。逃不掉、或打不贏，就會死在這裡。",
             FightPhase.Second => $"你處於劣勢。{(Character.Health <= f.Wound ? "再輸一次，你可能會死。" : "再輸一次，傷會更重。")}",
             _ => $"第 {f.Rounds + 1} 輪。{f.Foe.Name}還要再被擊中 {TempFoeEndurance - f.Hits} 次。{(Character.Health <= f.Wound ? "再挨一記全傷，你可能會死。" : "")}",
         });
@@ -372,6 +422,9 @@ public sealed partial class LifeSession
 
     private static string MoveText(FightState f, string move) => move switch
     {
+        "撤退" or "逃跑" when f.Bout => "認輸", // 鬥-2
+        "撤退" when f.Arena => "舉手認輸",
+        "逃跑" when f.Arena => "求觀眾饒命",
         "猛攻" => "猛攻",
         "穩紮穩打" => "穩紮穩打",
         "施法" => "施法",
