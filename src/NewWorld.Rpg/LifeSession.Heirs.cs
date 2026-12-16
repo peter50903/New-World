@@ -54,7 +54,9 @@ public sealed partial class LifeSession
         var name = $"{given[Next(given.Count)]}·{family}";
         for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name)); attempt++)
             name = $"{given[Next(given.Count)]}·{family}";
-        var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay, OtherParent = other, Standing = standing };
+        // 血-6：有血脈的人生下的孩子，有機會天生帶著（吸血鬼的孩子是純血吸血鬼，狼人的孩子是天生狼人）。
+        var blood = Bloodlines.KindOf(c.Bloodline) is { } kind && Next(100) < Bloodlines.TempInheritPercent ? kind.Born : "";
+        var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay, OtherParent = other, Standing = standing, Bloodline = blood };
         c.Children.Add(child);
         c.Flags.Add("有子女");
         c.Biography.Add($"{Age} 歲：{(sex == DemoTempSex.Female ? "女兒" : "兒子")}{name}出生{(partner is not null && partner.Name != c.Spouse ? $"（{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}是{partner.Name}）" : "")}。");
@@ -191,6 +193,7 @@ public sealed partial class LifeSession
         c.GoodFame = p.GoodFame / 2;
         c.BadFame = p.BadFame / 2;
         c.Flags.Add("繼承者");
+        c.Bloodline = child.Bloodline; // 血-6
         // 承-10：上一位的生平記進先祖。
         c.Ancestors.AddRange(p.Ancestors);
         c.Ancestors.Add(new AncestorInfo(p.Name, p.Sex, p.Birth.Race, p.Rank, parent.Age, p.CauseOfDeath ?? "", p.Deeds.ToArray()));

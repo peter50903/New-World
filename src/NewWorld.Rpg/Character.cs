@@ -99,6 +99,9 @@ public sealed class Character
     /// <summary>生-12：出生時挑的特質（加成和專長一樣常駐）。</summary>
     public List<string> Traits { get; } = new();
 
+    /// <summary>血-1：血脈（吸血鬼、純血吸血鬼、吸血鬼始祖、狼人、天生狼人、狼王；沒有＝空字串）。</summary>
+    public string Bloodline { get; set; } = "";
+
     /// <summary>教-3：現在所在的邪教（沒有＝null）。</summary>
     public CultState? Cult { get; set; }
 
@@ -168,7 +171,7 @@ public sealed class Character
             return 0;
         int Max(string category, IEnumerable<string> names)
             => names.Select(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Max();
-        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("特質", Traits), Max("部屬", Followers), Max("稱號", Titles) }.Max();
+        return new[] { Max("道具", ActiveItems(catalog)), Max("專長", Feats), Max("特質", Traits), Max("部屬", Followers), Max("稱號", Titles), Max("血脈", new[] { Bloodline }) }.Max();
     }
 
     /// <summary>道具與專長對某個鍵（技能、屬性、健康上限、每年回復）的加成總和。</summary>
@@ -180,7 +183,7 @@ public sealed class Character
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
         // 人-13：效忠的人，強項成了你的助力。
         var sworn = People.Count(p => p.Alive && p.Relation == "效忠" && Nemesis.SkillOf(p.Strength) == key) * Nemesis.TempSwornBonus;
-        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + sworn;
+        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + Sum("血脈", new[] { Bloodline }) + sworn;
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>
@@ -219,6 +222,9 @@ public sealed class ChildInfo
 
     /// <summary>承-12、承-13：正室所生／其他配偶所生／後宮所生（<see cref="Harem"/>）。</summary>
     public int Standing { get; init; }
+
+    /// <summary>血-6：天生帶著的血脈（沒有＝空字串）。</summary>
+    public string Bloodline { get; init; } = "";
 
     public int AgeAt(int worldDay) => (worldDay - BirthWorldDay) / DemoSettlementHistory.DaysPerYear;
 }

@@ -75,6 +75,9 @@ public sealed partial class LifeSession
         new("一代宗師", false, "", s => s.Character.Expertise.Count >= TempGrandMaster),
         new("博學多聞", false, "", s => s.Character.Proficiencies.Count >= TempPolymath),
         new("浪跡天涯", false, "", s => s.Character.Counters.GetValueOrDefault("遷居") >= TempWanderer),
+        new("血族始祖", false, "", s => s.Character.Bloodline == "吸血鬼始祖"), // 血-1
+        new("狼王", false, "", s => s.Character.Bloodline == "狼王"),
+        new("血族獵人", false, "", s => s.Character.Counters.GetValueOrDefault("獵殺血族") >= Bloodlines.TempHunter), // 血-7
         new("夜之王", false, "", s => s.Character.Flags.Contains("盜賊首領")), // 會-3
         new("弒君者", false, "", s => s.Character.Counters.GetValueOrDefault("弒君") > 0), // 會-4：寫回世界時史書已經記下「遇刺身亡」
         new("邪教教主", false, "", s => s.Character.CultWritten.Length > 0), // 教-4：寫回世界時史書已經記下

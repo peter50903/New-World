@@ -37,6 +37,9 @@ public sealed record LifeSaveData
     /// <summary>生-12：出生時挑的特質（舊存檔沒有＝空）。</summary>
     public string[] Traits { get; init; } = Array.Empty<string>();
 
+    /// <summary>血-1：血脈（舊存檔沒有＝沒有血脈）。</summary>
+    public string? Bloodline { get; init; }
+
     /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
     public CultSave? Cult { get; init; }
     public string? CultWritten { get; init; }
@@ -238,11 +241,12 @@ public sealed partial class LifeSession
             Traits = c.Traits.ToArray(),
             Cult = c.Cult is { } cult ? new CultSave(cult.Cult, cult.Role, cult.Name, cult.Real, cult.Revealed) : null,
             CultWritten = c.CultWritten,
+            Bloodline = c.Bloodline,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
             Equipped = c.Equipped.ToArray(),
-            Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive) { OtherParent = k.OtherParent, Standing = k.Standing }).ToArray(),
+            Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive) { OtherParent = k.OtherParent, Standing = k.Standing, Bloodline = k.Bloodline }).ToArray(),
             Spouse = c.Spouse,
             Ancestors = c.Ancestors.ToArray(),
             People = c.People.Select(p => p.ToSave()).ToArray(),
@@ -329,11 +333,12 @@ public sealed partial class LifeSession
         if (data.Cult is { } cs && Cults.Of(cs.Cult) is not null && Cults.Roles.Contains(cs.Role))
             c.Cult = new CultState { Cult = cs.Cult, Role = cs.Role, Name = cs.Name, Real = cs.Real, Revealed = cs.Revealed };
         c.CultWritten = data.CultWritten ?? "";
+        c.Bloodline = data.Bloodline is { } blood && Bloodlines.KindOf(blood) is not null ? blood : "";
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);
         c.Equipped.AddRange(data.Equipped);
-        c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive, OtherParent = k.OtherParent ?? "", Standing = k.Standing }));
+        c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive, OtherParent = k.OtherParent ?? "", Standing = k.Standing, Bloodline = k.Bloodline ?? "" }));
         c.Spouse = data.Spouse;
         c.Ancestors.AddRange(data.Ancestors);
         c.People.AddRange(data.People.Select(Person.FromSave));
@@ -396,6 +401,7 @@ public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, 
     // 承-12：舊存檔沒有＝不詳、正室所生。
     public string? OtherParent { get; init; }
     public int Standing { get; init; }
+    public string? Bloodline { get; init; } // 血-6
 }
 
 /// <summary>介-13：存檔欄位的摘要。</summary>

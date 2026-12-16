@@ -60,6 +60,8 @@ public sealed partial class LifeSession
                 notes.Add($"{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}：{LifeText.Mark("人物", kid.OtherParent)}");
             if (kid.Standing == Harem.Baseborn)
                 notes.Add("庶出");
+            if (kid.Bloodline.Length > 0)
+                notes.Add(LifeText.Mark("血脈", kid.Bloodline)); // 血-6
             if (kid.Alive && kid == LawHeir)
                 notes.Add("繼承人");
             lines.Add($"{Person(kid.Name)}（{string.Join("，", notes)}）");
