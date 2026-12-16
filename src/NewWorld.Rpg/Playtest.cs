@@ -397,6 +397,7 @@ public sealed class PlaytestReport
         NoteBlood(c);
         NoteArena(c);
         NoteSea(c);
+        NoteShore(s);
         FinishFeel(s);
         _ = policy;
     }
@@ -504,6 +505,22 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _shipsAtDeath = new(StringComparer.Ordinal), _pirateRanks = new(StringComparer.Ordinal);
     private int _shipEver, _sunk, _pirates, _marques, _drowned, _seaMonsters, _treasures, _portRaids;
     private readonly List<int> _plunders = new();
+
+    private int _bornCoastal, _diedCoastal, _ports = -1, _coastal = -1;
+
+    /// <summary>海-1：出生地、死時所在地靠不靠海；世界裡有幾個港口、幾個靠海的聚落（看海上的內容到不到得了）。</summary>
+    private void NoteShore(LifeSession s)
+    {
+        if (Places.Coastal(s.World, s.Character.Birth.SettlementId))
+            _bornCoastal++;
+        if (s.CanSailHere)
+            _diedCoastal++;
+        if (_ports < 0)
+        {
+            _ports = s.World.Ports().Count;
+            _coastal = s.World.Sites.Settlements.Count(x => Places.Living(s.World, x.Id) && Places.Coastal(s.World, x.Id));
+        }
+    }
 
     private void NoteSea(Character c)
     {
@@ -851,6 +868,7 @@ public sealed class PlaytestReport
         }
         L();
         L("## 海盜與航海（海-1～海-7）");
+        L($"- 出生在靠海聚落的人生 {Pct(_bornCoastal)}、死時在靠海聚落 {Pct(_diedCoastal)}；世界裡（第一個人生死時）有港口的聚落 {_ports}、靠海的聚落 {_coastal}");
         L($"- 有過船的人生 {Pct(_shipEver)}；沉過的船 {_sunk}；葬身大海 {Pct(_drowned)}；當過海盜 {Pct(_pirates)}；拿過私掠許可 {Pct(_marques)}；劫掠港口 {_portRaids} 次；討伐過海怪 {_seaMonsters}；尋得寶藏 {_treasures}");
         L("- 死時的船：" + (_shipsAtDeath.Count == 0 ? "（沒有）" : string.Join("、", _shipsAtDeath.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
         L("- 死時的海盜名號：" + (_pirateRanks.Count == 0 ? "（沒有）" : string.Join("、", new[] { "水手", "大副", "船長", "海盜王" }.Where(_pirateRanks.ContainsKey).Select(k => $"{k} {_pirateRanks[k]}"))));
