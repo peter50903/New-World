@@ -593,9 +593,11 @@ public sealed partial class LifeSession
         if ((focus.Name is "營生工作" or "虔信修行" or "做苦工") && Character.Order < TempSteadyOrderCap)
             Temperament.Add(Character, "秩序", 1);
         // 時-13、族-4：老死看相當的人類年齡。
-        if (HumanAge >= 50 && Character.Alive && !Immortal)
+        if (HumanAge >= 50 && Character.Alive && !Ageless)
         {
             var p = (HumanAge - 50) * (HumanAge - 50) / TempOldAgeDivisor;
+            if (Character.Bloodline == "吸血鬼")
+                p /= Bloodlines.TempTurnedAgingDivisor; // 血-2：被咬的吸血鬼老得慢
             if (Roll(p))
             {
                 Die("年老");
@@ -605,6 +607,7 @@ public sealed partial class LifeSession
         LivePeople(result); // 人-5
         GrowCult(result); // 教-4：信徒自己拉人入教
         GuildIncome(result); // 會-3：公會首領的收入
+        BloodTick(result); // 血-3、血-4
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -668,7 +671,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key == "邪教" && c.Value != "無" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" && c.Value != "無" || c.Key == "血脈名" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -965,6 +968,9 @@ public sealed partial class LifeSession
                 if (Marry(effect.Target, result))
                     c.Flags.Add("已婚");
                 break;
+            case "轉化" or "解除詛咒" or "吸血" or "失控傷人":
+                ApplyBlood(effect, result); // 血-1～血-5
+                break;
             case "刺殺" or "落網":
                 ApplyGuild(effect, result); // 會-4、會-5
                 break;
@@ -1006,10 +1012,11 @@ public sealed partial class LifeSession
                 }
                 break;
             case "死亡":
-                // 物-4：真神不死，事件的死亡結局對祂無效。
-                if (Immortal)
+                // 物-4：真神不死，事件的死亡結局對祂無效；血-2：純血與始祖只怕特別的死法。
+                if (Undying(effect.Target))
                 {
-                    result.Add("你是不死之身。");
+                    Character.Health = Math.Max(1, Character.Health);
+                    result.Add(UndyingText);
                     break;
                 }
                 Die(effect.Target);
@@ -1220,6 +1227,8 @@ public sealed partial class LifeSession
             "婚姻" => MarriageNorm, // 承-14
             "近親" => MarriageNorm == "婚姻自由" ? "接受" : "禁忌", // 承-17
             "邪教" or "邪教身分" or "邪神" or "邪神暗" or "當地邪教" => CultText(condition.Key), // 教-9
+            "血脈" => Bloodlines.KindOf(Character.Bloodline)?.Name ?? "無", // 血-1
+            "血脈名" => Character.Bloodline,
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
@@ -1234,7 +1243,7 @@ public sealed partial class LifeSession
         if (text is not null)
         {
             var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|');
-            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" && text != "無" && values.Contains("任何"); // 教-9
+            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" && text != "無" && values.Contains("任何"); // 教-9、血-1
             return condition.Op == "=" ? match : !match;
         }
         return condition.Key switch
@@ -1432,10 +1441,10 @@ public sealed partial class LifeSession
                     Character.Health = Math.Min(MaxHealth, Character.Health + e.Amount);
             result?.Add($"千鈞一髮之際，你用了{LifeText.Mark("道具", potion)}，撐了過來。");
         }
-        if (Character.Health == 0 && Immortal)
+        if (Character.Health == 0 && Undying(cause))
         {
             Character.Health = 1;
-            result?.Add("你倒下了，又站了起來。不死之身不會死去。");
+            result?.Add(Immortal ? "你倒下了，又站了起來。不死之身不會死去。" : UndyingText); // 物-4、血-2
         }
         if (Character.Health == 0)
             Die(cause);

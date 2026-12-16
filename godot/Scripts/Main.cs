@@ -1333,6 +1333,7 @@ public partial class Main : Control
         ["殘疾"] = "#d98a8a",
         ["特質"] = "#7fe0c8", // 生-12
         ["邪神"] = "#d070e0", // 教-1
+        ["血脈"] = "#e05050", // 血-1
     };
 
     /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
@@ -1384,6 +1385,13 @@ public partial class Main : Control
         // 生-12：出生時挑的特質。
         lines.Add("【特質】");
         lines.Add(c.Traits.Count == 0 ? "（尚無）" : string.Join("、", c.Traits.Select(x => $"{LifeText.Mark("特質", x)}（{LifeCatalog.Default.Glossary.GetValueOrDefault(("特質", x))?.Rarity}）")));
+        // 血-1：血脈。
+        if (session.BloodLine() is { } bloodLine)
+        {
+            lines.Add("");
+            lines.Add("【血脈】");
+            lines.Add(bloodLine);
+        }
         // 會-2：公會。
         if (session.GuildLines().ToList() is { Count: > 0 } guildLines)
         {

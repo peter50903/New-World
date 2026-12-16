@@ -387,6 +387,7 @@ public sealed class PlaytestReport
         NotePeople(c);
         NoteCult(c);
         NoteGuild(c);
+        NoteBlood(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -467,6 +468,27 @@ public sealed class PlaytestReport
             return (0, 0);
         values.Sort();
         return (values[values.Count / 2], values[Math.Min(values.Count - 1, values.Count * 9 / 10)]);
+    }
+
+    /// <summary>血-1～血-7：血脈的統計。</summary>
+    private readonly Dictionary<string, int> _bloodAtDeath = new(StringComparer.Ordinal);
+    private int _bloodEver, _bloodCured, _bloodBorn, _moonKills;
+    private readonly List<int> _bloodHunts = new();
+
+    private void NoteBlood(Character c)
+    {
+        bool Has(string text) => c.Biography.Any(l => l.Contains(text, StringComparison.Ordinal));
+        if (c.Bloodline.Length > 0 || Has("擺脫了"))
+            _bloodEver++;
+        if (c.Bloodline.Length > 0)
+            Add(_bloodAtDeath, c.Bloodline);
+        if (Has("擺脫了"))
+            _bloodCured++;
+        if (c.Flags.Contains("繼承者") && c.Bloodline is "純血吸血鬼" or "天生狼人")
+            _bloodBorn++;
+        _moonKills += c.People.Count(p => !p.Alive && p.Death == "死在野獸的爪下");
+        if (c.Counters.GetValueOrDefault("獵殺血族") > 0)
+            _bloodHunts.Add(c.Counters["獵殺血族"]);
     }
 
     /// <summary>會-1～會-5：公會的統計。</summary>
@@ -742,6 +764,15 @@ public sealed class PlaytestReport
                 continue;
             var sorted = values.OrderBy(x => x).ToList();
             L($"- 分布・{name}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 吸血鬼與狼人（血-1～血-7）");
+        L($"- 有過血脈的人生 {Pct(_bloodEver)}；治好的 {_bloodCured}；接續時天生帶著的 {_bloodBorn}；月圓失控害死的身邊人 {_moonKills}");
+        L("- 死時的血脈：" + (_bloodAtDeath.Count == 0 ? "（沒有）" : string.Join("、", _bloodAtDeath.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+        if (_bloodHunts.Count > 0)
+        {
+            var sorted = _bloodHunts.OrderBy(x => x).ToList();
+            L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
         }
         L();
         L("## 地下公會（會-1～會-5）");

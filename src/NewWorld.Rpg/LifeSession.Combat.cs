@@ -139,7 +139,7 @@ public sealed partial class LifeSession
     private bool Hit(FightState f, int amount, List<string> result)
     {
         var lethal = Character.Health - amount <= 0;
-        var saved = Immortal || Character.Items.Any(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(x => x.Key == "健康" && x.Amount > 0));
+        var saved = Undying("戰死") || Character.Items.Any(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(x => x.Key == "健康" && x.Amount > 0));
         if (lethal && !saved && !f.LastChanceUsed)
         {
             Character.Health = 1;
