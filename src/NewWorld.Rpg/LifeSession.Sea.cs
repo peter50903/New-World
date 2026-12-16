@@ -69,11 +69,15 @@ public sealed partial class LifeSession
         }
     }
 
-    /// <summary>海-4：海盜每段有機會出海跑一趟（聲望 +1）；船長每段照船級分紅。</summary>
+    /// <summary>海-4：海盜每段有機會出海跑一趟（聲望 +1）；船長每段照船級分紅。海-6：拿著所在國度許可的船長，每段有機會替國王搶一趟。</summary>
     private void SeaTick()
     {
         var c = Character;
-        if (!c.Alive || !c.Flags.Contains("海盜"))
+        if (!c.Alive)
+            return;
+        if (c.Ship.Length > 0 && MarqueHere && Next(100) < Seafaring.TempVoyagePercent)
+            Tally("私掠");
+        if (!c.Flags.Contains("海盜"))
             return;
         if (Next(100) < Seafaring.TempVoyagePercent)
             Tally("海盜聲望");
