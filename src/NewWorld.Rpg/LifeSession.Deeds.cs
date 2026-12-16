@@ -75,6 +75,8 @@ public sealed partial class LifeSession
         new("一代宗師", false, "", s => s.Character.Expertise.Count >= TempGrandMaster),
         new("博學多聞", false, "", s => s.Character.Proficiencies.Count >= TempPolymath),
         new("浪跡天涯", false, "", s => s.Character.Counters.GetValueOrDefault("遷居") >= TempWanderer),
+        new("邪教教主", false, "", s => s.Character.CultWritten.Length > 0), // 教-4：寫回世界時史書已經記下
+        new("邪教剋星", false, "", s => s.Character.Counters.GetValueOrDefault("剿滅邪教") >= Cults.TempHunter), // 教-6
         new("後宮之主", false, "", s => s.Character.People.Count(p => p.Intimate) >= TempHaremPartners
             && s.Character.Children.Select(k => k.OtherParent).Where(n => n.Length > 0).Distinct().Count() >= TempHaremParents), // 承-11
     };
@@ -85,6 +87,7 @@ public sealed partial class LifeSession
     /// <summary>業-4、業-9：檢查新達成的偉業——顯示、寫進傳記；重大的寫回歷史引擎。</summary>
     private void CheckDeeds(List<string>? result)
     {
+        CheckCult(result); // 教-4：先看邪教有沒有成了大教派
         var c = Character;
         foreach (var deed in Deeds)
         {

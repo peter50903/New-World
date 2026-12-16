@@ -248,6 +248,28 @@ public static class DemoFaiths
         return (tenets.ToImmutableList(), doctrines.ToImmutableList());
     }
 
+    /// <summary>【TEMP】New-World 教-4：邪教成了大教派時，當地母信仰的信徒有幾 % 改信。</summary>
+    public const int TempCultConvertPercent = 30;
+
+    /// <summary>
+    /// New-World 教-4：把抽到的信條與教義換成邪神的——換掉同一個教義池抽到的教義；核心信條補上邪神的那一條（先拿掉和它互斥的，滿了就換掉最後一條）。
+    /// 不認得的代號就略過。
+    /// </summary>
+    public static (ImmutableList<string> Tenets, ImmutableList<string> Doctrines) Override(ImmutableList<string> tenets, ImmutableList<string> doctrines,
+        string tenet, IReadOnlyList<string> fixedDoctrines)
+    {
+        var known = fixedDoctrines.Where(d => Data.Value.Entries.Any(e => e.EntryId == d)).ToList();
+        var pools = known.Select(d => Data.Value.Entries.First(e => e.EntryId == d).PoolId).ToHashSet();
+        var kept = doctrines.Where(d => Data.Value.Entries.FirstOrDefault(e => e.EntryId == d) is not { } e || !pools.Contains(e.PoolId));
+        if (Data.Value.Entries.FirstOrDefault(e => e.EntryId == tenet) is { } core && !tenets.Contains(tenet))
+        {
+            if (core.ExclusiveGroup.Length > 0)
+                tenets = tenets.Where(t => Data.Value.Entries.FirstOrDefault(e => e.EntryId == t)?.ExclusiveGroup != core.ExclusiveGroup).ToImmutableList();
+            tenets = (tenets.Count >= MaxTenets ? tenets.RemoveAt(tenets.Count - 1) : tenets).Add(tenet);
+        }
+        return (tenets, kept.Concat(known).Distinct().ToImmutableList());
+    }
+
     /// <summary>New-World 族-16：古龍信仰固定的教義（封閉信仰、限制奴役）與一定有的核心信條（祖先）。</summary>
     public static readonly IReadOnlyList<string> DragonDoctrines = new[] { "RDX_ISOLATIONIST", "RDS_RESTRICT" };
     public const string DragonTenet = "DOC_ANCESTOR";
@@ -352,7 +374,8 @@ public static class DemoFaiths
         Func<int, int?>? liegeOf = null, // 第 08-22g 章：上級（改宗）
         IReadOnlyList<DemoSettlementEvent>? realmEvents = null, // 第 08-94 章：上一週的宣戰、征服（聖地之戰）
         int holyBonus = 0, // 第 08-101 章：烈日時代持有聖地的狂熱加成
-        Func<int, bool>? dragonborn = null) // New-World 族-16：這個聚落的主要文化是不是龍人（新信仰一律是古龍信仰）
+        Func<int, bool>? dragonborn = null, // New-World 族-16：這個聚落的主要文化是不是龍人（新信仰一律是古龍信仰）
+        IReadOnlyList<DemoDecree>? cults = null) // New-World 教-4、教-8：到這一週為止的邪教、肅清詔令（這一週的才執行）
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(report);
@@ -445,11 +468,53 @@ public static class DemoFaiths
             break;
         }
 
+        // New-World 教-4：玩家的邪教成了大教派——另立異端（名字＝教派名、母信仰＝當地主要信仰），信條與教義換成邪神的，母信仰的信徒部分改信。
+        // 教-8：肅清——信這個邪教的人全部改回母信仰。
+        // 被肅清過的地方，邪教不再在那裡吸收無信仰者（只能靠遷徙回來）。
+        var purged = (cults ?? Array.Empty<DemoDecree>()).Where(d => d.Kind == DemoDecreeKind.Purge && d.Week <= week).Select(d => (d.SettlementId, d.Policy)).ToHashSet();
+        foreach (var d in (cults ?? Array.Empty<DemoDecree>()).Where(d => d.Week == week).OrderBy(d => d.Kind))
+        {
+            var s = living.FirstOrDefault(x => x.Id == d.SettlementId);
+            if (s is null)
+                continue;
+            var parts = d.Policy.Split('|');
+            if (d.Kind == DemoDecreeKind.Cult && parts.Length >= 3 && parts[0].Length > 0 && !faiths.Any(f => f.Name == parts[0]))
+            {
+                var parent = Main(s.Id);
+                var id = faiths.Count == 0 ? 1 : faiths.Max(f => f.Id) + 1;
+                var (tenets, doctrines) = Draw(cultureTraits(s.Id), i => Draw(registry, id, 1000 + i));
+                (tenets, doctrines) = Override(tenets, doctrines, parts[1], parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                var cult = new DemoFaith(id, parts[0], s.Id, 0, week, tenets, doctrines, ParentId: parent ?? 0, HolySiteId: HolySiteFor(faiths, sites, map, s));
+                faiths.Add(cult);
+                var before = Of(s.Id);
+                var from = parent ?? 0;
+                var share = before.FirstOrDefault(x => x.CultureId == from)?.Permille ?? 0;
+                var moved = Math.Max(1, share * TempCultConvertPercent / 100);
+                settlements[s.Id] = before.Where(x => x.CultureId != from).Append(new DemoCultureShare(from, share - moved)).Where(x => x.Permille > 0)
+                    .Append(new DemoCultureShare(id, Math.Min(moved, Math.Max(share, 1)))).OrderBy(x => x.CultureId).ToImmutableList();
+                events.Add(new DemoSettlementEvent(week, report.WorldTime, s.Id, s.Name, parent is null ? DemoSettlementEventKind.FaithFounded : DemoSettlementEventKind.FaithSchism, id,
+                    $"{d.Cause}——邪教「{cult.Name}」成了大教派（信條：{string.Join("、", tenets.Select(EntryName))}）", EventId: nextEventId++));
+            }
+            else if (d.Kind == DemoDecreeKind.Purge && faiths.FirstOrDefault(f => f.Name == d.Policy) is { } target
+                && Of(s.Id).FirstOrDefault(x => x.CultureId == target.Id) is { Permille: > 0 } held)
+            {
+                var back = faiths.Any(f => f.Id == target.ParentId) ? target.ParentId : 0;
+                settlements[s.Id] = Of(s.Id).Where(x => x.CultureId != target.Id && x.CultureId != back)
+                    .Append(new DemoCultureShare(back, (Of(s.Id).FirstOrDefault(x => x.CultureId == back)?.Permille ?? 0) + held.Permille))
+                    .OrderBy(x => x.CultureId).ToImmutableList();
+                foreach (var r in reps.Where(kv => kv.Value == target.Id).Select(kv => kv.Key).ToList())
+                    if (representatives.Concat(report.Appointments).Any(x => x.Id == r && x.SettlementId == s.Id))
+                        reps[r] = back;
+                events.Add(new DemoSettlementEvent(week, report.WorldTime, s.Id, s.Name, DemoSettlementEventKind.FaithConverted, back,
+                    $"{d.Cause}——信邪教「{target.Name}」的人被迫改回{(back == 0 ? "無信仰" : $"「{faiths.First(f => f.Id == back).Name}」")}", EventId: nextEventId++));
+            }
+        }
+
         // 改信（只改無信仰者；信仰之間的改宗留給第 11 章）。
         var mains = living.ToDictionary(s => s.Id, s => Main(s.Id));
         foreach (var s in living)
         {
-            var own = faiths.FirstOrDefault(f => f.FounderSettlementId == s.Id && f.ExtinctWeek == 0);
+            var own = faiths.FirstOrDefault(f => f.FounderSettlementId == s.Id && f.ExtinctWeek == 0 && !purged.Contains((s.Id, f.Name))); // New-World 教-8
             DemoFaith? target = own;
             var rate = own is null ? 0 : TempFounderRate * SpreadPercent(own) / 100;
             if (target is null)

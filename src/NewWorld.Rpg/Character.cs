@@ -99,6 +99,12 @@ public sealed class Character
     /// <summary>生-12：出生時挑的特質（加成和專長一樣常駐）。</summary>
     public List<string> Traits { get; } = new();
 
+    /// <summary>教-3：現在所在的邪教（沒有＝null）。</summary>
+    public CultState? Cult { get; set; }
+
+    /// <summary>教-4：這一生寫回世界的邪教名（一生只寫回一次；沒有＝空字串）。</summary>
+    public string CultWritten { get; set; } = "";
+
     /// <summary>參-2：計數（同伴好感、勢力聲望、任務進度）。</summary>
     /// <summary>業-4：這一生達成的偉業（依達成順序）。</summary>
     public List<string> Deeds { get; } = new();

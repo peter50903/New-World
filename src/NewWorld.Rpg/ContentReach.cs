@@ -15,7 +15,7 @@ public static class ContentReach
     /// <summary>程式直接給的記號（不在事件的效果裡）。</summary>
     public static readonly IReadOnlySet<string> CodeFlags = new HashSet<string>(StringComparer.Ordinal)
     {
-        "已婚", "冊封受阻", "開拓中", "通緝令作廢", "繼承者", "有子女", "家族仇敵",
+        "已婚", "冊封受阻", "開拓中", "通緝令作廢", "繼承者", "有子女", "家族仇敵", "叛教者",
     };
 
     /// <summary>程式直接累加的計數（戰鬥、偉業、生平統計）。</summary>

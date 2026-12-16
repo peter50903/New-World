@@ -358,6 +358,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
+                DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -384,6 +385,7 @@ public sealed class PlaytestReport
         _bestScore.Add(Enum.GetValues<Ability>().Max(a => c.EffectiveScore(a, _catalog)));
         _featCounts.Add(c.Feats.Distinct().Count());
         NotePeople(c);
+        NoteCult(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -464,6 +466,34 @@ public sealed class PlaytestReport
             return (0, 0);
         values.Sort();
         return (values[values.Count / 2], values[Math.Min(values.Count - 1, values.Count * 9 / 10)]);
+    }
+
+    /// <summary>教-1～教-8：邪教的統計（從生平讀）。</summary>
+    private int _cultJoined, _cultLed, _cultReal, _cultFake, _cultHunted;
+    private readonly Dictionary<string, int> _cultGods = new(StringComparer.Ordinal);
+    private readonly List<int> _cultFollowers = new(), _cultsDestroyed = new();
+
+    private void NoteCult(Character c)
+    {
+        bool Has(string text) => c.Biography.Any(l => l.Contains(text, StringComparison.Ordinal));
+        if (Has("加入了邪教「") || Has("創立了邪教「"))
+            _cultJoined++;
+        if (Has("創立了邪教「") || Has("的教主。"))
+            _cultLed++;
+        if (Has("真的存在。"))
+            _cultReal++;
+        if (Has("：發現根本沒有"))
+            _cultFake++;
+        foreach (var god in Cults.All.Where(g => c.Biography.Any(l => l.Contains(g.Sect + "」", StringComparison.Ordinal))))
+            Add(_cultGods, god.Cult);
+        if (c.Cult is { Role: "教主" } || c.CultWritten.Length > 0)
+            _cultFollowers.Add(c.Counters.GetValueOrDefault("信徒"));
+        var destroyed = c.Counters.GetValueOrDefault("剿滅邪教");
+        if (destroyed > 0)
+        {
+            _cultHunted++;
+            _cultsDestroyed.Add(destroyed);
+        }
     }
 
     /// <summary>參-17：人物與宿敵的統計。</summary>
@@ -679,6 +709,17 @@ public sealed class PlaytestReport
         L($"- 身邊的人死在宿敵手裡 {_victims} 人；死在宿敵手裡的人生 {Pct(_slainByNemesis)}");
         foreach (var (name, values) in new[] { ("結識的人", _met), ("交手次數", _bouts), ("宿敵最高威勢（有宿敵的人生）", _nemesisPower),
             ("伴侶（有後宮之心的人生）", _partners), ("和幾位伴侶生了孩子（有後宮之心的人生）", _childParents) })
+        {
+            if (values.Count == 0)
+                continue;
+            var sorted = values.OrderBy(x => x).ToList();
+            L($"- 分布・{name}：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 邪教（教-1～教-8）");
+        L($"- 入過邪教的人生 {Pct(_cultJoined)}；當過教主 {Pct(_cultLed)}；揭曉：真有其神 {_cultReal}、一場騙局 {_cultFake}；剿滅過邪教的人生 {Pct(_cultHunted)}");
+        L("- 各邪教（入過的人生）：" + (_cultGods.Count == 0 ? "（沒有）" : string.Join("、", _cultGods.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
+        foreach (var (name, values) in new[] { ("教主死時的信徒", _cultFollowers), ("剿滅的邪教（剿滅過的人生）", _cultsDestroyed) })
         {
             if (values.Count == 0)
                 continue;
