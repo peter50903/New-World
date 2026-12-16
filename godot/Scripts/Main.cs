@@ -1607,6 +1607,7 @@ public partial class Main : Control
             {
                 var options = new NewLifeOptions { Seed = 1, MapSize = DemoMapSize.Small, PrehistoryYears = 10, StartNumber = start };
                 var life = await Task.Run(() => NewLifeStarter.Start(options));
+                _tipsSeen.Clear(); // 介-21：換了人生，第一次玩的提示要重新出現（後面會檢查）
                 Begin(LifeSession.Start(life, options));
                 // 介-27：變化標籤要在人生結束前看（結束後一生窗換成墓碑畫面）。
                 sawTags = false;
