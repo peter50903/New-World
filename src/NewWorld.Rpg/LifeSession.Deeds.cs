@@ -78,6 +78,8 @@ public sealed partial class LifeSession
         new("血族始祖", false, "", s => s.Character.Bloodline == "吸血鬼始祖"), // 血-1
         new("狼王", false, "", s => s.Character.Bloodline == "狼王"),
         new("血族獵人", false, "", s => s.Character.Counters.GetValueOrDefault("獵殺血族") >= Bloodlines.TempHunter), // 血-7
+        new("神醫", true, "成了救人無數的神醫", s => s.Character.Titles.Contains("神醫")), // 疫-6（使用者 2026-12-17：偉人成就）
+        new("劫後餘生", false, "", s => s.Character.Counters.GetValueOrDefault("撐過瘟疫") > 0), // 疫-6
         new("海盜王", true, "成了七海的海盜王", s => s.Character.Titles.Contains("海盜王")), // 海-4
         new("私掠船長", false, "", s => s.Character.Counters.GetValueOrDefault("私掠") >= Seafaring.TempPrivateer), // 海-6
         new("海怪剋星", false, "", s => s.Character.Counters.GetValueOrDefault("討伐海怪") > 0), // 海-7：寫回世界時史書已經記下

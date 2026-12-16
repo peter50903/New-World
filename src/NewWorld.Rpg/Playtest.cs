@@ -366,6 +366,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
                 DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺", DemoDecreeKind.PirateRaid => "海盜劫掠", DemoDecreeKind.SlaySeaMonster => "討伐海怪",
+                DemoDecreeKind.Outbreak => "瘟疫爆發", DemoDecreeKind.PlagueEnd => "遏止瘟疫",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -398,6 +399,7 @@ public sealed class PlaytestReport
         NoteArena(c);
         NoteSea(c);
         NoteShore(s);
+        NotePlague(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -505,6 +507,35 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _shipsAtDeath = new(StringComparer.Ordinal), _pirateRanks = new(StringComparer.Ordinal);
     private int _shipEver, _sunk, _pirates, _marques, _drowned, _seaMonsters, _treasures, _portRaids;
     private readonly List<int> _plunders = new();
+
+    /// <summary>疫-1～疫-6：瘟疫與醫者的統計（從生平與計數讀）。</summary>
+    private readonly Dictionary<string, int> _medicRanks = new(StringComparer.Ordinal);
+    private int _infected, _plagueDeaths, _scarred, _survivors, _outbreaks, _spreaders, _stopped, _medics;
+    private readonly List<int> _cured = new();
+
+    private void NotePlague(Character c)
+    {
+        bool Has(string text) => c.Biography.Any(l => l.Contains(text, StringComparison.Ordinal));
+        if (Has("染上了瘟疫"))
+            _infected++;
+        if (c.CauseOfDeath == "死於瘟疫")
+            _plagueDeaths++;
+        if (c.Disabilities.Contains(Plague.Scar))
+            _scarred++;
+        if (c.Counters.GetValueOrDefault("撐過瘟疫") > 0)
+            _survivors++;
+        _outbreaks += c.Biography.Count(l => l.EndsWith("爆發了瘟疫。", StringComparison.Ordinal));
+        if (c.Counters.GetValueOrDefault("散播瘟疫") > 0)
+            _spreaders++;
+        _stopped += c.Counters.GetValueOrDefault("遏止瘟疫");
+        var cured = c.Counters.GetValueOrDefault("救治");
+        if (c.Flags.Contains("醫者") || cured > 0)
+        {
+            _medics++;
+            _cured.Add(cured);
+            Add(_medicRanks, c.Titles.Contains("神醫") ? "神醫" : Plague.RankOf(cured));
+        }
+    }
 
     private int _bornCoastal, _diedCoastal, _ports = -1, _coastal = -1;
 
@@ -865,6 +896,15 @@ public sealed class PlaytestReport
         {
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 瘟疫與醫者（疫-1～疫-6）");
+        L($"- 染過瘟疫的人生 {Pct(_infected)}；死於瘟疫 {Pct(_plagueDeaths)}；撐過來的 {Pct(_survivors)}；留下病根 {_scarred}；爆發 {_outbreaks} 次、散播過瘟疫的人生 {_spreaders}、遏止 {_stopped} 次");
+        L($"- 當過醫者的人生 {Pct(_medics)}；死時的名號：" + (_medicRanks.Count == 0 ? "（沒有）" : string.Join("、", Plague.Ranks.Select(r => r.Name).Append("神醫").Where(_medicRanks.ContainsKey).Select(k => $"{k} {_medicRanks[k]}"))));
+        if (_cured.Count > 0)
+        {
+            var sorted = _cured.OrderBy(x => x).ToList();
+            L($"- 分布・救治（當過醫者的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／前 1% {At(sorted, 0.99)}／最多 {sorted[^1]}");
         }
         L();
         L("## 海盜與航海（海-1～海-7）");

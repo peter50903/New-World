@@ -1400,6 +1400,13 @@ public partial class Main : Control
             lines.Add("【公會】");
             lines.AddRange(guildLines);
         }
+        // 疫-3、疫-4：染疫與醫者。
+        if (session.PlagueLines().ToList() is { Count: > 0 } plagueLines)
+        {
+            lines.Add("");
+            lines.Add("【瘟疫與醫者】");
+            lines.AddRange(plagueLines);
+        }
         // 海-2、海-4、海-6：船、海盜、私掠許可。
         if (session.SeaLines().ToList() is { Count: > 0 } seaLines)
         {

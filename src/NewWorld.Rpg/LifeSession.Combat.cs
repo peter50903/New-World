@@ -372,7 +372,7 @@ public sealed partial class LifeSession
     {
         if (!Character.Alive || Next(100) >= percent)
             return;
-        var choices = _catalog.Glossary.Keys.Where(k => k.Item1 == "殘疾" && !Character.Disabilities.Contains(k.Item2)).Select(k => k.Item2)
+        var choices = _catalog.Glossary.Keys.Where(k => k.Item1 == "殘疾" && k.Item2 != Plague.Scar && !Character.Disabilities.Contains(k.Item2)).Select(k => k.Item2) // 疫-3：病根不是傷
             .OrderBy(n => n, StringComparer.Ordinal).ToArray();
         if (choices.Length == 0)
             return;

@@ -374,7 +374,13 @@ public enum DemoSettlementEventKind
     PlayerLegend = 70,
 
     /// <summary>New-World 海-5：玩家的海盜劫掠了港口（人數欄＝死亡人數，與天災同一欄週帳；根因）。</summary>
-    PirateRaid = 71
+    PirateRaid = 71,
+
+    /// <summary>New-World 疫-1：瘟疫爆發或傳到這裡（人數欄＝死亡人數，與天災同一欄週帳；根因）。</summary>
+    Plague = 72,
+
+    /// <summary>New-World 疫-1：這裡的瘟疫被遏止（隔離、治好、燒城；人數欄＝0；根因）。</summary>
+    PlagueEnded = 73
 }
 
 /// <summary>
@@ -427,6 +433,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
                 or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain or DemoSettlementEventKind.DragonOccupied // New-World 怪-15～怪-18
                 or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid // New-World 業-9、海-5
+                or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded // New-World 疫-1
                 or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
                 or DemoSettlementEventKind.EmpireFortune // 第 08-107 章
