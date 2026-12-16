@@ -48,6 +48,9 @@ public sealed record LifeSaveData
     public int PlagueSettlement { get; init; }
     public int PlagueDay { get; init; }
 
+    /// <summary>團-1：所屬騎士團的信仰編號（舊存檔沒有＝0）。</summary>
+    public int KnightOrder { get; init; }
+
     /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
     public CultSave? Cult { get; init; }
     public string? CultWritten { get; init; }
@@ -254,6 +257,7 @@ public sealed partial class LifeSession
             Marque = c.Marque,
             PlagueSettlement = c.PlagueSettlement,
             PlagueDay = c.PlagueDay,
+            KnightOrder = c.KnightOrder,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -350,6 +354,7 @@ public sealed partial class LifeSession
         c.Marque = data.Marque;
         c.PlagueSettlement = data.PlagueSettlement;
         c.PlagueDay = data.PlagueDay;
+        c.KnightOrder = data.KnightOrder;
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);

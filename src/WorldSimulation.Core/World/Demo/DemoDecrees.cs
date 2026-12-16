@@ -86,6 +86,9 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
     /// <summary>權-14：求和的方式（<see cref="Policy"/> 欄）。空白＝舊的「求和」：攻方白和平、守方割地。</summary>
     public const string WhitePeace = "白和平", Surrender = "投降", Victory = "勝利議和";
 
+    /// <summary>New-World 團-3：宣戰詔令的 <see cref="Policy"/>＝聖戰——只打主要信仰不同的鄰國；國君多疑就不理會。</summary>
+    public const string HolyWar = "聖戰";
+
     /// <summary>
     /// 權-16：某臣屬某週因玩家的提拔、廢黜、大赦而來的忠誠（<paramref name="realmSeat"/>＝它所屬國度的王座所在）。
     /// </summary>
