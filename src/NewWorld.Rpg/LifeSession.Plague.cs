@@ -5,8 +5,8 @@ namespace NewWorld.Rpg;
 /// <summary>New-World 疫-1～疫-6：瘟疫（寫回世界）、染疫、醫者。</summary>
 public sealed partial class LifeSession
 {
-    /// <summary>疫-2：所在聚落在鬧瘟疫（世界裡的瘟疫，或這一生記下、還沒過去的瘟疫）。</summary>
-    public bool PlagueHere => World.PlagueAt(Here)
+    /// <summary>疫-2：所在聚落半年內鬧過瘟疫、還沒被遏止（世界裡的瘟疫，或這一生記下的瘟疫）。</summary>
+    public bool PlagueHere => World.PlagueSince(Here) is { } since && World.CommittedWeeks - since < Plague.TempRecentWeeks
         || Character.PlagueSettlement == Here && Character.PlagueDay > 0 && WorldDay - Character.PlagueDay < Plague.TempLocalDays;
 
     /// <summary>疫-2：附近（<see cref="DemoPlagues.TempReach"/> 格內）有別的聚落在鬧瘟疫。</summary>
@@ -14,7 +14,8 @@ public sealed partial class LifeSession
     {
         if (World.Sites.Settlements.FirstOrDefault(s => s.Id == Here) is not { } from)
             return false;
-        return World.Sites.Settlements.Any(s => s.Id != Here && !s.IsRuin && DemoKnowledge.Distance(World.Map, from, s) <= DemoPlagues.TempReach && World.PlagueAt(s.Id));
+        return World.Sites.Settlements.Any(s => s.Id != Here && !s.IsRuin && DemoKnowledge.Distance(World.Map, from, s) <= DemoPlagues.TempReach
+            && World.PlagueSince(s.Id) is { } since && World.CommittedWeeks - since < Plague.TempRecentWeeks);
     }
 
     /// <summary>疫-2：條件「瘟疫」的值。</summary>

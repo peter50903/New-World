@@ -1016,8 +1016,11 @@ public sealed partial class DemoObserverWorld
         return _plagueFold;
     }
 
-    /// <summary>New-World 疫-2：這個聚落在最近提交的那一週還在鬧瘟疫。</summary>
+    /// <summary>New-World 疫-1：這個聚落在最近提交的那一週還在鬧瘟疫（會往外傳）。</summary>
     public bool PlagueAt(int settlementId) => PlagueFold().Active(settlementId, CommittedWeeks);
+
+    /// <summary>New-World 疫-2：這個聚落最近一次染上瘟疫的週（之後被遏止、或從沒染過＝null）。</summary>
+    public int? PlagueSince(int settlementId) => PlagueFold().Since(settlementId);
 
     /// <summary>
     /// 第 12-2 章：每個地下城在第 <paramref name="week"/> 週結束時的怪物（由已提交的事件推得、不另存；依地下城出現順序）。

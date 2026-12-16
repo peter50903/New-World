@@ -9,8 +9,11 @@ public static class Plague
     /// <summary>【TEMP】疫-4：醫者的名號與救治門檻（學徒、醫者、名醫）。</summary>
     public static readonly IReadOnlyList<(string Name, int Cured)> Ranks = new[] { ("學徒", 0), ("醫者", 5), ("名醫", 15) };
 
-    /// <summary>【TEMP】疫-4：醫者每段治好一個病人的機會（%）與酬勞；疫-1：凍結的世界裡，這一生記下的瘟疫持續幾天（12 週）。</summary>
-    public const int TempHealPercent = 30, TempHealGold = 5, TempLocalDays = 84;
+    /// <summary>
+    /// 【TEMP】疫-4：醫者每段治好一個病人的機會（%）與酬勞；疫-2：瘟疫過後多久還算「此地在鬧瘟疫」——
+    /// 世界裡染上後幾週、這一生記下的幾天（人生一段是半年，比世界裡鬧的 12 週長，不然後續的事件永遠趕不上）。
+    /// </summary>
+    public const int TempHealPercent = 30, TempHealGold = 5, TempRecentWeeks = 26, TempLocalDays = 182;
 
     /// <summary>疫-3：瘟疫留下的殘疾（不是戰鬥的傷，戰鬥不會落下它）。</summary>
     public const string Scar = "病根";

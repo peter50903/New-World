@@ -48,6 +48,10 @@ public static class DemoPlagues
         public bool Immune(int settlementId, int week)
             => _struck.TryGetValue(settlementId, out var since) && week - since < TempImmuneWeeks;
 
+        /// <summary>這個聚落最近一次染上的週（之後被遏止、或從沒染過＝null）。</summary>
+        public int? Since(int settlementId)
+            => _struck.TryGetValue(settlementId, out var since) && !(_stopped.TryGetValue(settlementId, out var stop) && stop >= since) ? since : null;
+
         /// <summary>第 <paramref name="week"/> 週還在鬧瘟疫的聚落（依編號）。</summary>
         public IReadOnlyList<int> ActiveAt(int week) => _struck.Keys.Where(id => Active(id, week)).Order().ToList();
     }
