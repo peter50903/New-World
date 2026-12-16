@@ -69,6 +69,17 @@ public sealed partial class LifeSession
         }
     }
 
+    /// <summary>海-4：海盜每段有機會出海跑一趟（聲望 +1）；船長每段照船級分紅。</summary>
+    private void SeaTick()
+    {
+        var c = Character;
+        if (!c.Alive || !c.Flags.Contains("海盜"))
+            return;
+        if (Next(100) < Seafaring.TempVoyagePercent)
+            Tally("海盜聲望");
+        c.Gold += Seafaring.Tier(c.Ship) * Seafaring.TempShareGold;
+    }
+
     /// <summary>海-2：船沉了（沒有船＝沒事）。</summary>
     private void Sink(List<string>? result)
     {
