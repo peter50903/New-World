@@ -80,7 +80,7 @@ public sealed partial class LifeSession
         new("血族獵人", false, "", s => s.Character.Counters.GetValueOrDefault("獵殺血族") >= Bloodlines.TempHunter), // 血-7
         new("競技場之王", false, "", s => s.Character.Titles.Contains("競技場之王")), // 鬥-3
         new("以劍贖身", false, "", s => s.Character.Flags.Contains("以劍贖身")), // 鬥-4
-        new("比武冠軍", false, "", s => s.Character.Flags.Contains("比武冠軍")), // 鬥-1
+        new("比武冠軍", false, "", s => s.Character.Flags.Contains("比武冠軍") && s.Character.Counters.GetValueOrDefault("比武勝場") > 0), // 鬥-7：一次檢定的小比武不算
         new("面具騎士", false, "", s => s.Character.Flags.Contains("面具騎士")), // 鬥-6
         new("夜之王", false, "", s => s.Character.Flags.Contains("盜賊首領")), // 會-3
         new("弒君者", false, "", s => s.Character.Counters.GetValueOrDefault("弒君") > 0), // 會-4：寫回世界時史書已經記下「遇刺身亡」
