@@ -6,10 +6,10 @@ namespace NewWorld.Rpg;
 public static class Knights
 {
     /// <summary>
-    /// 【TEMP】團-1：騎士團的階級與團功門檻（侍從、見習騎士、騎士團騎士、隊長；團長由事件奪得）。
+    /// 【TEMP】團-1：騎士團的階級與團功門檻（侍從、見習騎士、騎士團騎士、隊長、大師；團長由事件奪得）。使用者 2026-12-17：大師是所有職業都要經過的一階。
     /// 2026-12-17 試玩（凍結小地圖、史前 150 年，1839 生；門檻 3／8／15、每段任務 20%）：入團的人中位團功 25，死時多半是隊長，大團長 4.6%——升得太快。
     /// </summary>
-    public static readonly IReadOnlyList<(string Name, int Merit)> Ranks = new[] { ("侍從", 0), ("見習騎士", 3), ("騎士團騎士", 10), ("隊長", 20) };
+    public static readonly IReadOnlyList<(string Name, int Merit)> Ranks = new[] { ("侍從", 0), ("見習騎士", 3), ("騎士團騎士", 10), ("隊長", 20), ("大師", 30) };
 
     /// <summary>團-1：團長（標記「騎士團長」，階級 4）。</summary>
     public const string Master = "團長", MasterFlag = "騎士團長";

@@ -94,6 +94,7 @@ public sealed class PlagueTests
         // 疫-4：醫者的名號照救治人數。
         Assert.Equal("學徒", Plague.RankOf(0));
         Assert.Equal("名醫", Plague.RankOf(Plague.Ranks[2].Cured));
+        Assert.Equal("大師", Plague.RankOf(Plague.Ranks[3].Cured));
         s.ApplyForTest("標記:醫者;計數:救治+5");
         Assert.Contains(s.PlagueLines(), l => l.Contains("醫者・醫者", StringComparison.Ordinal));
         s.ApplyForTest("稱號:神醫");

@@ -54,7 +54,8 @@ public sealed class KnightTests
         Assert.Equal("侍從", Knights.RankOf(0, false));
         Assert.Equal("騎士團騎士", Knights.RankOf(Knights.Ranks[2].Merit, false));
         Assert.Equal(Knights.Master, Knights.RankOf(0, true));
-        Assert.Equal(4, Knights.Level(0, true));
+        Assert.Equal(5, Knights.Level(0, true));
+        Assert.Equal("大師", Knights.RankOf(Knights.Ranks[4].Merit, false));
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public sealed class KnightTests
         var (life, world) = LifeSave.Export(s);
         Assert.True(LifeSave.Import(life, world).HoldsForTest("騎士團階級>=2"));
         s.ApplyForTest("標記:騎士團長");
-        Assert.True(s.HoldsForTest("騎士團階級=4"));
+        Assert.True(s.HoldsForTest("騎士團階級=5"));
         Assert.Contains("大團長", s.Character.Deeds);
         // 團-2：違誓就被逐出，不能再加入。
         s.ApplyForTest("違誓");

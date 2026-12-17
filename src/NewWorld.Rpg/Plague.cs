@@ -6,8 +6,8 @@ public static class Plague
     /// <summary>【TEMP】疫-3：染疫每段扣多少健康；每段撐過去的機會（%）；撐過去留下病根的機會（%）；同住的家人每段被傳染而死的機會（%）。</summary>
     public const int TempSickHealth = 15, TempRecoverPercent = 40, TempScarPercent = 30, TempFamilyPercent = 15;
 
-    /// <summary>【TEMP】疫-4：醫者的名號與救治門檻（學徒、醫者、名醫）。</summary>
-    public static readonly IReadOnlyList<(string Name, int Cured)> Ranks = new[] { ("學徒", 0), ("醫者", 5), ("名醫", 15) };
+    /// <summary>【TEMP】疫-4：醫者的名號與救治門檻（學徒、醫者、名醫、大師；使用者 2026-12-17：名X 之後是大師，所有職業都要經過）。</summary>
+    public static readonly IReadOnlyList<(string Name, int Cured)> Ranks = new[] { ("學徒", 0), ("醫者", 5), ("名醫", 15), ("大師", 25) };
 
     /// <summary>
     /// 【TEMP】疫-4：醫者每段治好一個病人的機會（%）與酬勞；疫-2：瘟疫過後多久還算「此地在鬧瘟疫」——

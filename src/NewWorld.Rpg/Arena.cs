@@ -7,10 +7,10 @@ public static class Arena
     public static readonly IReadOnlyList<string> Matches = new[] { "生死", "點到為止", "海戰" };
 
     /// <summary>
-    /// 【TEMP】鬥-3：角鬥士的名號與勝場門檻（新手、老手、名角、冠軍）。
+    /// 【TEMP】鬥-3：角鬥士的名號與勝場門檻（新手、老手、名角、大師、冠軍；使用者 2026-12-17：大師是所有職業都要經過的一階）。
     /// 2026-12-16 試玩（凍結世界 1858 生）：冠軍 10 場時上過競技場的人只有 1% 到得了，競技場之王 0.1%。
     /// </summary>
-    public static readonly IReadOnlyList<(string Name, int Wins)> Ranks = new[] { ("新手", 0), ("老手", 3), ("名角", 6), ("冠軍", 8) };
+    public static readonly IReadOnlyList<(string Name, int Wins)> Ranks = new[] { ("新手", 0), ("老手", 3), ("名角", 6), ("大師", 8), ("冠軍", 12) };
 
     /// <summary>【TEMP】鬥-2：比武大會被打倒時落下殘疾的機會（%）。</summary>
     public const int TempBoutMaimPercent = 30;

@@ -29,7 +29,8 @@ public sealed class ArenaTests
         Assert.Equal("新手", Arena.RankOf(0));
         Assert.Equal("老手", Arena.RankOf(Arena.Ranks[1].Wins));
         Assert.Equal("名角", Arena.RankOf(Arena.Ranks[2].Wins));
-        Assert.Equal("冠軍", Arena.RankOf(Arena.Ranks[3].Wins + 20));
+        Assert.Equal("大師", Arena.RankOf(Arena.Ranks[3].Wins));
+        Assert.Equal("冠軍", Arena.RankOf(Arena.Ranks[4].Wins + 20));
     }
 
     [Fact]
