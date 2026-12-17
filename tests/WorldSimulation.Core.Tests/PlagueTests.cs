@@ -56,6 +56,18 @@ public sealed class PlagueTests
     }
 
     [Fact]
+    public void PlagueHereComesFirstLikeAWorldEvent()
+    {
+        // 疫-2（2026-12-17 試玩：凍結的小地圖 600 生爆發 207 次，〈城裡的瘟疫〉卻只出現 2 次）：
+        // 此地在鬧瘟疫的事件和世界事件一樣優先——平靜的一段（0 個一般事件）也排得進來，一段只帶出一個。
+        var s = Adult();
+        Assert.DoesNotContain(s.QueueForTest(0), e => e.Conditions.Any(c => c.Key == "瘟疫" && c.Value != "無"));
+        s.ApplyForTest("瘟疫爆發");
+        var queued = s.QueueForTest(0);
+        Assert.Single(queued, e => e.Conditions.Any(c => c.Key == "瘟疫" && c.Value != "無"));
+    }
+
+    [Fact]
     public void AnOutbreakReallyKillsAndSpreadsInTheWorld()
     {
         // 疫-1：瘟疫爆發寫回世界——那一週那個聚落記一筆「瘟疫」、有人病死。
