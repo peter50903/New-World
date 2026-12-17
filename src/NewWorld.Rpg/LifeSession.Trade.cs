@@ -316,6 +316,12 @@ public sealed partial class LifeSession
         var c = Character;
         if (!c.Alive)
             return;
+        if (c.House.Length > 0 && Next(100) < Trade.TempBusinessPercent)
+        {
+            Tally("商譽"); // 商-1：商會的人平常做成的生意
+            c.Gold += Trade.TempBusinessGold;
+            Tally("商利", Trade.TempBusinessGold);
+        }
         foreach (var stake in c.Stakes.ToList())
         {
             var (pay, dividend, lost) = Trade.Ventures[stake.Kind];
