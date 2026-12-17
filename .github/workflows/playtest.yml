@@ -26,8 +26,8 @@ on:
         description: 一生結束後接續子女，最多幾代（1＝不接續）
         default: '1'
       parallel:
-        description: 會動的世界同時跑幾個人生（參-23；大地圖一份世界約 2～3 GB）
-        default: '3'
+        description: 會動的世界同時跑幾個人生（參-23；大地圖請用 1，同時 3 個在 CI 上反而更慢）
+        default: '1'
 
 permissions:
   contents: read
