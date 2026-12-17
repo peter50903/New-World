@@ -363,7 +363,7 @@ public sealed class PlaytestReport
             Add(_decrees, d.Kind switch
             {
                 DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
-                DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => "宣戰", DemoDecreeKind.Promote => "提拔",
+                DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => d.Policy == DemoDecree.HolyWar ? "聖戰" : "宣戰", DemoDecreeKind.Promote => "提拔",
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
                 DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺", DemoDecreeKind.PirateRaid => "海盜劫掠", DemoDecreeKind.SlaySeaMonster => "討伐海怪",
                 DemoDecreeKind.Outbreak => "瘟疫爆發", DemoDecreeKind.PlagueEnd => "遏止瘟疫",
@@ -400,6 +400,7 @@ public sealed class PlaytestReport
         NoteSea(c);
         NoteShore(s);
         NotePlague(c);
+        NoteKnights(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -535,6 +536,30 @@ public sealed class PlaytestReport
             _cured.Add(cured);
             Add(_medicRanks, c.Titles.Contains("神醫") ? "神醫" : Plague.RankOf(cured));
         }
+    }
+
+    /// <summary>團-1～團-5：騎士團與聖戰的統計（從生平、標記與計數讀）。</summary>
+    private readonly Dictionary<string, int> _orderRanks = new(StringComparer.Ordinal);
+    private int _knights, _expelled, _purged, _crusaders, _popes;
+    private readonly List<int> _merits = new();
+
+    private void NoteKnights(Character c)
+    {
+        var merit = c.Counters.GetValueOrDefault("團功");
+        if (c.Biography.Any(l => l.Contains("加入了", StringComparison.Ordinal) && l.EndsWith("騎士團。", StringComparison.Ordinal)))
+        {
+            _knights++;
+            _merits.Add(merit);
+            Add(_orderRanks, Knights.RankOf(merit, c.Flags.Contains(Knights.MasterFlag)));
+        }
+        if (c.Flags.Contains("被逐出騎士團"))
+            _expelled++;
+        if (c.Flags.Contains("騎士團遭清算"))
+            _purged++;
+        if (c.Counters.GetValueOrDefault("發起聖戰") > 0)
+            _crusaders++;
+        if (c.Titles.Contains("教宗"))
+            _popes++;
     }
 
     private int _bornCoastal, _diedCoastal, _ports = -1, _coastal = -1;
@@ -896,6 +921,15 @@ public sealed class PlaytestReport
         {
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 騎士團與聖戰（團-1～團-5）");
+        L($"- 入過騎士團的人生 {Pct(_knights)}；被逐出 {Pct(_expelled)}；遭國君清算 {Pct(_purged)}；發起過聖戰 {Pct(_crusaders)}；教宗 {_popes}");
+        L("- 死時的階級：" + (_orderRanks.Count == 0 ? "（沒有）" : string.Join("、", Knights.Ranks.Select(r => r.Name).Append(Knights.Master).Where(_orderRanks.ContainsKey).Select(k => $"{k} {_orderRanks[k]}"))));
+        if (_merits.Count > 0)
+        {
+            var sorted = _merits.OrderBy(x => x).ToList();
+            L($"- 分布・團功（入過騎士團的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
         }
         L();
         L("## 瘟疫與醫者（疫-1～疫-6）");

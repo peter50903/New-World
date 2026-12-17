@@ -702,6 +702,7 @@
 | `src/NewWorld.Rpg/Guilds.cs` | 4 | New-World 會-2、會-3、會-5：公會階級的聲望門檻、成員每段跑腿聲望的機會、首領每段的收入、竊盜初犯的罰金與坐牢扣的健康 |
 | `src/NewWorld.Rpg/Bloodlines.cs` | 1 | New-World 血-2～血-7：被咬吸血鬼老死的除數、血渴門檻與傷害、吸血回復、月圓機會、孩子天生帶著的機會、血族獵人的門檻 |
 | `src/NewWorld.Rpg/Plague.cs` | 3 | New-World 疫-1、疫-3、疫-4：染疫每段扣的健康、撐過去與留下病根的機會、家人被傳染的機會；醫者名號門檻；醫者每段救人的機會與酬勞；凍結世界裡瘟疫持續幾天 |
+| `src/NewWorld.Rpg/Knights.cs` | 2 | New-World 團-1、團-2、團-4：騎士團的階級與團功門檻；上流出身起算的團功、每段出任務的機會、清貧誓言留下的金幣、坐大的團功門檻、國君多疑時每段起疑的機會 |
 | `src/NewWorld.Rpg/Seafaring.cs` | 2 | New-World 海-3～海-8：船級加的成功率、快船逃走的加成、海戰打輸沉船的機會；大副的聲望門檻、私掠船長要劫掠幾次、海盜每段出海的機會與船長的分紅 |
 | `src/NewWorld.Rpg/Arena.cs` | 2 | New-World 鬥-2、鬥-3：角鬥士名號的勝場門檻（老手、名角、冠軍）、比武大會被打倒時落下殘疾的機會 |
 | `src/NewWorld.Rpg/LifeSession.Cults.cs` | 1 | New-World 教-8：當地邪教的門檻（說明） |

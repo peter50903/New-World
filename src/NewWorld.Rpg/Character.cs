@@ -145,6 +145,9 @@ public sealed class Character
     public int PlagueSettlement { get; set; }
     public int PlagueDay { get; set; }
 
+    /// <summary>團-1：所屬騎士團的信仰編號（不在騎士團裡＝0）。</summary>
+    public int KnightOrder { get; set; }
+
     /// <summary>態-12：目前身分，出生時等於出身，之後會隨人生改變。</summary>
     public string Rank { get; set; } = "";
 

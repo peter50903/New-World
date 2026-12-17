@@ -474,10 +474,15 @@ public static partial class DemoRealms
             var king = Top(d.SettlementId, lieges);
             if (fighting.Contains(king) || busy.Contains(king) || Struggling(king))
                 continue;
+            // New-World 團-3：聖戰——只打主要信仰不同的鄰國；國君多疑（不為信仰開戰）就不理會，本國沒有信仰也打不了。
+            var holyCall = d.Policy == DemoDecree.HolyWar;
+            var ownFaith = ctx.Faith(king);
+            if (holyCall && (ownFaith is null || DemoTraits.Has(ctx.Leader?.Invoke(fold.Seat(king))?.Traits ?? DemoTrait.None, DemoTrait.Cynical)))
+                continue;
             var members = living.Where(id => tops[id] == king).ToList();
             var choice = living.Where(t => tops[t] != king && !busy.Contains(t) && !busy.Contains(tops[t])
                     && !fold.Wars.Values.Any(w => w.AttackerId == tops[t] && w.DefenderId == king)
-                    && fold.StruggleOf(t) is null)
+                    && fold.StruggleOf(t) is null && (!holyCall || ctx.Faith(t) is { } targetFaith && targetFaith != ownFaith))
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
                 .OrderBy(x => x.Distance).ThenBy(x => x.Target).Select(x => ((int, int)?)(x.Target, x.Defender)).FirstOrDefault();
             if (choice is not { } c)
@@ -485,7 +490,8 @@ public static partial class DemoRealms
             var attack = RealmArmy(king, lieges, living, ctx.Residents);
             var army = RealmArmy(c.Item2, lieges, living, ctx.Residents);
             var goal = c.Item1 == c.Item2 ? $"要征服整個{name(c.Item2)}" : $"要奪取{name(c.Item2)}的{name(c.Item1)}";
-            add(king, DemoSettlementEventKind.WarDeclared, c.Item1, $"{d.Cause}：{name(king)}向{name(c.Item2)}宣戰，{goal}（兵力 {attack} 對 {army}）");
+            var verb = holyCall ? "以信仰之名發動聖戰" : "宣戰";
+            add(king, DemoSettlementEventKind.WarDeclared, c.Item1, $"{d.Cause}：{name(king)}向{name(c.Item2)}{verb}，{goal}（兵力 {attack} 對 {army}）");
             fighting.Add(king);
             fighting.Add(c.Item2);
         }

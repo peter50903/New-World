@@ -610,6 +610,7 @@ public sealed partial class LifeSession
         BloodTick(result); // 血-3、血-4
         SeaTick(); // 海-4：海盜跑船
         PlagueTick(result); // 疫-3、疫-4
+        KnightTick(result); // 團-1、團-2、團-4
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -673,7 +674,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" && c.Value != "無" || c.Key is "血脈名" or "船級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -982,6 +983,9 @@ public sealed partial class LifeSession
             case "瘟疫爆發" or "散播瘟疫" or "遏止瘟疫" or "染疫" or "治好瘟疫":
                 ApplyPlague(effect, result); // 疫-1、疫-3
                 break;
+            case "加入騎士團" or "離開騎士團" or "違誓" or "發起聖戰":
+                ApplyKnights(effect, result); // 團-1～團-3
+                break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
                 break;
@@ -1184,6 +1188,12 @@ public sealed partial class LifeSession
             var any = condition.Value.Split('|').Any(side => Temperament.Has(c, side));
             return condition.Op == "=" ? any : !any;
         }
+        // 團-2：誓言=守貞|清貧＝你的騎士團要立其中任一條誓言。
+        if (condition.Key == "誓言")
+        {
+            var vowed = condition.Value.Split('|').Any(MyVows.Contains);
+            return condition.Op == "=" ? vowed : !vowed;
+        }
         if (condition.Key == "機率")
             return Next(100) < int.Parse(condition.Value, System.Globalization.CultureInfo.InvariantCulture);
         int? number = condition.Key switch
@@ -1206,6 +1216,7 @@ public sealed partial class LifeSession
             "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3
             "殘疾" => c.Disabilities.Count,
             "船級" => Seafaring.Tier(c.Ship), // 海-2
+            "騎士團階級" => OrderLevel, // 團-1
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
             "臣屬" => RealmTop is { } vassalTop ? World.VassalLoyalties(vassalTop).Count : 0,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
@@ -1244,6 +1255,9 @@ public sealed partial class LifeSession
             "私掠" => MarqueText, // 海-6
             "航線封鎖" => BlockedLane() is null ? "否" : "是", // 海-7
             "瘟疫" => PlagueText, // 疫-2
+            "騎士團" => c.KnightOrder == 0 ? "無" : "任何", // 團-1
+            "當地騎士團" => World.Culture.Faith.MainFaithOf(Here) is null ? "無" : "有", // 團-1：所在地有信仰才有騎士團
+            "國君" => KingText, // 團-4
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
@@ -1386,6 +1400,9 @@ public sealed partial class LifeSession
         if (text.Contains('{'))
             text = text.Replace("{邪神}", c.Cult is { } cult ? LifeText.Mark("邪神", cult.God.God) : "邪神").Replace("{教派}", c.Cult?.Name ?? "邪教")
                 .Replace("{當地邪教}", text.Contains("{當地邪教}", StringComparison.Ordinal) ? LocalCult()?.Faith ?? "邪教" : "");
+        // 團-1：{騎士團}＝你的騎士團（不在騎士團裡＝所在地信仰的騎士團）。
+        if (text.Contains("{騎士團}", StringComparison.Ordinal))
+            text = text.Replace("{騎士團}", OrderText);
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }
@@ -1540,7 +1557,7 @@ public sealed partial class LifeSession
     /// <summary>權-14：宣戰詔令有沒有真的開打（那一週沒有宣戰紀錄＝找不到能打的鄰國，世界記號「出兵未成」）。</summary>
     private void CheckWar()
     {
-        if (!Character.Flags.Contains("出兵中") || World.Decrees.LastOrDefault(d => d.Kind == DemoDecreeKind.War && d.Person == Character.Name) is not { } decree
+        if (!Character.Flags.Contains("出兵中") || World.Decrees.LastOrDefault(d => d.Kind == DemoDecreeKind.War && d.Policy != DemoDecree.HolyWar && d.Person == Character.Name) is not { } decree
             || decree.Week > World.CommittedWeeks)
             return;
         Character.Flags.Remove("出兵中");

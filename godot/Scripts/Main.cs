@@ -1407,6 +1407,13 @@ public partial class Main : Control
             lines.Add("【瘟疫與醫者】");
             lines.AddRange(plagueLines);
         }
+        // 團-1、團-2：騎士團、階級與誓言。
+        if (session.KnightLines().ToList() is { Count: > 0 } knightLines)
+        {
+            lines.Add("");
+            lines.Add("【騎士團】");
+            lines.AddRange(knightLines);
+        }
         // 海-2、海-4、海-6：船、海盜、私掠許可。
         if (session.SeaLines().ToList() is { Count: > 0 } seaLines)
         {
