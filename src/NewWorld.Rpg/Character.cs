@@ -161,6 +161,12 @@ public sealed class Character
     public List<TradeLoan> Loans { get; } = new();
     public List<int> Branches { get; } = new();
 
+    /// <summary>謀-1：宮廷的職位（不在宮廷＝空）；謀-2：陰謀的目標、對象所在（聚落）、對象（沒有陰謀＝空）。</summary>
+    public string Court { get; set; } = "";
+    public string Scheme { get; set; } = "";
+    public int SchemeSeat { get; set; }
+    public string SchemeVictim { get; set; } = "";
+
     /// <summary>商-5：這一生記下的囤糧（哪個聚落、從世界的第幾天起；沒有＝0）。</summary>
     public int HoardSettlement { get; set; }
     public int HoardDay { get; set; }

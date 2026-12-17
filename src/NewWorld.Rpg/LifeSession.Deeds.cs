@@ -87,6 +87,9 @@ public sealed partial class LifeSession
         new("王室債主", false, "", s => s.Character.Counters.GetValueOrDefault("王室還款") > 0),
         new("商路開拓者", false, "", s => s.Character.Counters.GetValueOrDefault("分號") >= Trade.TempBranches),
         new("商業之王", true, "成了富可敵國的商業之王", s => s.Character.Titles.Contains("商業之王")),
+        new("幕後之手", false, "", s => s.Character.Counters.GetValueOrDefault("扶植傀儡") > 0), // 謀-5
+        new("毒師", false, "", s => s.Character.Counters.GetValueOrDefault("毒殺") >= Court.TempPoisoner),
+        new("識破陰謀", false, "", s => s.Character.Counters.GetValueOrDefault("揪出主使") > 0),
         new("海盜王", true, "成了七海的海盜王", s => s.Character.Titles.Contains("海盜王")), // 海-4
         new("私掠船長", false, "", s => s.Character.Counters.GetValueOrDefault("私掠") >= Seafaring.TempPrivateer), // 海-6
         new("海怪剋星", false, "", s => s.Character.Counters.GetValueOrDefault("討伐海怪") > 0), // 海-7：寫回世界時史書已經記下

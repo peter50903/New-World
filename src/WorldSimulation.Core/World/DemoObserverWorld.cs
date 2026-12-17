@@ -1484,12 +1484,18 @@ public sealed partial class DemoObserverWorld
                         EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
                     monsterEvents = monsterEvents.Concat(new[] { stopped }).ToList();
                 }
-                // New-World 商-4、商-6：玩家借給國王的軍費、開的分號（史書記下；聚落已不在就不記）。
-                foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind is DemoDecreeKind.WarChest or DemoDecreeKind.TradePost))
+                // New-World 商-4、商-6：玩家借給國王的軍費、開的分號；謀-3：毒殺王后、王儲（史書記下；聚落已不在就不記）。
+                foreach (var d in _decrees.Where(d => d.Week == report.Week
+                    && d.Kind is DemoDecreeKind.WarChest or DemoDecreeKind.TradePost or DemoDecreeKind.PoisonConsort or DemoDecreeKind.PoisonHeir))
                 {
                     if (lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId) is not { IsRuin: false } at)
                         continue;
-                    var kind = d.Kind == DemoDecreeKind.WarChest ? DemoSettlementEventKind.WarChestLent : DemoSettlementEventKind.TradePostOpened;
+                    var kind = d.Kind switch
+                    {
+                        DemoDecreeKind.WarChest => DemoSettlementEventKind.WarChestLent,
+                        DemoDecreeKind.TradePost => DemoSettlementEventKind.TradePostOpened,
+                        _ => DemoSettlementEventKind.CourtPoisoning,
+                    };
                     var merchant = new DemoSettlementEvent(report.Week, report.WorldTime, d.SettlementId, at.Name, kind, 0, d.Cause,
                         EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
                     monsterEvents = monsterEvents.Concat(new[] { merchant }).ToList();
