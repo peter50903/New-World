@@ -5,7 +5,7 @@ using WorldSimulation.Core.World.Demo;
 namespace WorldSimulation.ObserverCli;
 
 /// <summary>
-/// 參-11：自動試玩。用法：--playtest [--lives N] [--seed S] [--map small|large|vast] [--years N] [--out 報告.md]
+/// 參-11：自動試玩。用法：--playtest [--lives N] [--seed S] [--map small|large|vast] [--years N] [--parallel N] [--out 報告.md]
 /// 印出一行摘要；有 --out 就寫出完整報告（Markdown）。有崩潰時結束碼 1。
 /// </summary>
 public static class PlaytestCommand
@@ -49,17 +49,22 @@ public static class PlaytestCommand
                     options = options with { Generations = generations };
                     i++;
                     break;
+                case "--parallel" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parallel) && parallel is >= 1 and <= 16: // 參-23
+                    options = options with { Parallel = parallel };
+                    i++;
+                    break;
                 case "--out" when value is not null:
                     outPath = value;
                     i++;
                     break;
                 default:
-                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--generations 1～50] [--out 報告.md]");
+                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--generations 1～50] [--parallel 1～16] [--out 報告.md]");
                     return 2;
             }
         }
         var report = Playtest.Run(options, progress: i =>
         {
+            // 參-23：平行跑時 i＝跑完的人生數；一個一個跑時＝開始第 i 個之前已跑完的數。
             if (i > 0 && (options.Live ? i % 5 == 0 : i % 100 == 0))
                 output.WriteLine($"……已模擬 {i} 個人生");
         });

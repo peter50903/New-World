@@ -44,4 +44,16 @@ public sealed class PlaytestTests
         Assert.Contains("即位", md, StringComparison.Ordinal);
         Assert.Contains("卡住 0", report.Summary, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ParallelLivePlaytestMatchesSequential()
+    {
+        // 參-23：會動的世界同時跑好幾個人生（各自一份世界），報告依人生順序合併，和一個一個跑的逐字相同。
+        var options = new PlaytestOptions { Lives = 5, Seed = 5, PrehistoryYears = 30, Live = true, Rulers = true, LivePeriods = 6, Generations = 2 };
+        var sequential = Playtest.Run(options);
+        var parallel = Playtest.Run(options with { Parallel = 3 });
+        Assert.Empty(sequential.Crashes);
+        Assert.Equal(sequential.Summary, parallel.Summary);
+        Assert.Equal(sequential.ToMarkdown(), parallel.ToMarkdown());
+    }
 }

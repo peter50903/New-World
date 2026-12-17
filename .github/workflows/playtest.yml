@@ -25,6 +25,9 @@ on:
       generations:
         description: 一生結束後接續子女，最多幾代（1＝不接續）
         default: '1'
+      parallel:
+        description: 會動的世界同時跑幾個人生（參-23；大地圖一份世界約 2～3 GB）
+        default: '3'
 
 permissions:
   contents: read
@@ -47,11 +50,12 @@ jobs:
           YEARS: ${{ github.event.inputs.years }}
           PERIODS: ${{ github.event.inputs.periods }}
           GENERATIONS: ${{ github.event.inputs.generations }}
+          PARALLEL: ${{ github.event.inputs.parallel }}
         run: |
           set -euo pipefail
           dotnet build src/WorldSimulation.ObserverCli --configuration Release > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
-          [[ "$YEARS" =~ ^[0-9]{1,4}$ && "$PERIODS" =~ ^[0-9]{1,4}$ && "$GENERATIONS" =~ ^[0-9]{1,2}$ ]] || { echo "years／periods／generations 要是數字"; exit 2; }
-          case "$LIVE" in none) extra="";; live) extra="--live --periods $PERIODS";; rulers) extra="--live --rulers --periods $PERIODS";; *) echo "live 要是 none／live／rulers"; exit 2;; esac
+          [[ "$YEARS" =~ ^[0-9]{1,4}$ && "$PERIODS" =~ ^[0-9]{1,4}$ && "$GENERATIONS" =~ ^[0-9]{1,2}$ && "$PARALLEL" =~ ^[0-9]{1,2}$ ]] || { echo "years／periods／generations／parallel 要是數字"; exit 2; }
+          case "$LIVE" in none) extra="";; live) extra="--live --periods $PERIODS --parallel $PARALLEL";; rulers) extra="--live --rulers --periods $PERIODS --parallel $PARALLEL";; *) echo "live 要是 none／live／rulers"; exit 2;; esac
           status=0
           dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
             --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --map ${{ github.event.inputs.map }} --years "$YEARS" --generations "$GENERATIONS" $extra --out playtest.md | tee /tmp/playtest.txt || status=$?
