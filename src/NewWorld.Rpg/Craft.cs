@@ -13,8 +13,11 @@ public static class Craft
 
     public static IReadOnlyList<string> Kinds { get; } = new[] { "武器", "護甲", "飾品", "藥水" };
 
-    /// <summary>【TEMP】匠-2：名號與作品門檻（學徒、工匠、名匠、大師；神匠＝打出神器的大師）。</summary>
-    public static readonly IReadOnlyList<(string Name, int Works)> Ranks = new[] { ("學徒", 0), ("工匠", 3), ("名匠", 8), ("大師", 15) };
+    /// <summary>
+    /// 【TEMP】匠-2：名號與作品門檻（學徒、工匠、名匠、大師；神匠＝打出神器的大師）。
+    /// 2026-12-17 試玩（凍結小地圖、前史 150 年，1849 生；門檻 3／8／15、每段委託 25%）：當過匠人的人死時 280／337 是大師、神匠 2.2%——升得太快。
+    /// </summary>
+    public static readonly IReadOnlyList<(string Name, int Works)> Ranks = new[] { ("學徒", 0), ("工匠", 5), ("名匠", 15), ("大師", 30) };
 
     public const string Divine = "神匠";
 
@@ -38,7 +41,7 @@ public static class Craft
     /// <summary>
     /// 【TEMP】匠-2：匠人每段接到委託的機會（%）、每階多拿的錢；匠-4：附魔的機會（%，名匠、大師、神匠）、附魔加的技能點。
     /// </summary>
-    public const int TempCommissionPercent = 25, TempCommissionGold = 5, TempEnchantBonus = 5;
+    public const int TempCommissionPercent = 10, TempCommissionGold = 5, TempEnchantBonus = 5;
 
     public static readonly IReadOnlyList<int> EnchantPercents = new[] { 0, 0, 15, 25, 40 };
 
