@@ -114,6 +114,9 @@ public sealed class TradeTests
         Assert.Equal(Trade.TempOwe + Trade.TempOwe * Trade.TempInterestPercent / 100, s.Character.Counters["債務"]);
         s.ApplyForTest("還債");
         Assert.Equal(0, s.Character.Counters["債務"]);
+        s.ApplyForTest("借債;標記:破產;免債");
+        Assert.False(s.Character.Counters.ContainsKey("債務"));
+        Assert.False(s.HoldsForTest("標記:破產"));
         // 商-7：抄家只留一成。
         s.Character.Gold = 1000;
         s.ApplyForTest("投資:商隊;抄家");

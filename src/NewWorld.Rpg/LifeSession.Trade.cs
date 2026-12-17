@@ -211,6 +211,11 @@ public sealed partial class LifeSession
                 result.Add($"你還清了 {debt} 金幣的債。");
                 break;
             }
+            case "免債":
+                // 商-7：債一筆勾銷（逃債、以身抵債、債主開恩）。
+                c.Counters.Remove("債務");
+                c.Flags.Remove("破產");
+                break;
             case "抄家":
                 c.Gold = c.Gold * Trade.TempKeepTenths / 10;
                 c.Stakes.Clear();

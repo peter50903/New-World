@@ -988,7 +988,7 @@ public sealed partial class LifeSession
                 ApplyKnights(effect, result); // 團-1～團-3
                 break;
             case "加入商會" or "創立商會" or "離開商會" or "進貨" or "出貨" or "跑商" or "失去貨物" or "投資" or "撤資" or "放貸" or "囤糧" or "開分號"
-                or "借債" or "還債" or "抄家":
+                or "借債" or "還債" or "免債" or "抄家":
                 ApplyTrade(effect, result); // 商-1～商-7
                 break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
