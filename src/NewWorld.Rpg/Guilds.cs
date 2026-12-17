@@ -10,7 +10,7 @@ public static class Guilds
     /// 【TEMP】會-2：階級門檻（聲望 0、4、12、24）。
     /// 2026-12-16 試玩（凍結世界 1905 生）：門檻 5、15、30 時入過盜賊公會的人死時七成還是學徒，夜之王、弒君者各 0.2%。
     /// </summary>
-    public static readonly IReadOnlyList<int> TempRankFame = new[] { 0, 4, 12, 24 };
+    public static readonly IReadOnlyList<int> TempRankFame = new[] { 0, 4, 12, 24, 40 };
 
     /// <summary>【TEMP】會-3：首領每段的收入（盜賊收保護費、刺客收委託抽成）。</summary>
     public const int TempThiefIncome = 20, TempAssassinIncome = 15;
@@ -23,8 +23,8 @@ public static class Guilds
 
     public static readonly IReadOnlyList<Guild> All = new[]
     {
-        new Guild("盜賊公會", "盜賊公會", "盜賊聲望", "盜賊首領", new[] { "學徒", "扒手", "夜行者", "大盜" }, "夜之王", TempThiefIncome),
-        new Guild("刺客公會", "刺客公會", "刺客聲望", "刺客首領", new[] { "新血", "影刃", "無聲者", "黑刃" }, "黑手", TempAssassinIncome),
+        new Guild("盜賊公會", "盜賊公會", "盜賊聲望", "盜賊首領", new[] { "學徒", "扒手", "夜行者", "大盜", "大師" }, "夜之王", TempThiefIncome),
+        new Guild("刺客公會", "刺客公會", "刺客聲望", "刺客首領", new[] { "新血", "影刃", "無聲者", "黑刃", "大師" }, "黑手", TempAssassinIncome),
     };
 
     /// <summary>會-2：照聲望的階級（首領另計）。</summary>

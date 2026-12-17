@@ -22,12 +22,13 @@ public static class Seafaring
     public const int TempTierBonus = 5, TempSwiftBonus = 15, TempSinkPercent = 50;
 
     /// <summary>
-    /// 【TEMP】海-4：大副的海盜聲望門檻；海-8：私掠船長要拿著許可劫掠幾次；
+    /// 【TEMP】海-4：大副、大師的海盜聲望門檻（大師在最後）；海-8：私掠船長要拿著許可劫掠幾次；
     /// 海盜每段（半年）出海跑一趟、聲望 +1 的機會（%）；有自己的船時每段的分紅＝船級 × 這麼多金幣。
     /// 2026-12-17 試玩（凍結的大地圖 1904 生）：只靠事件時當過海盜的人劫掠最多 2 次，海盜王、私掠船長都是 0。
     /// </summary>
-    public const int TempMateFame = 4, TempPrivateer = 3, TempVoyagePercent = 25, TempShareGold = 5;
+    public const int TempMateFame = 4, TempPrivateer = 3, TempVoyagePercent = 25, TempShareGold = 5, TempMasterFame = 10;
 
     /// <summary>海-4：海盜的名號。</summary>
-    public static string RankOf(bool king, bool captain, int fame) => king ? "海盜王" : captain ? "船長" : fame >= TempMateFame ? "大副" : "水手";
+    public static string RankOf(bool king, bool captain, int fame)
+        => king ? "海盜王" : captain ? "船長" : fame >= TempMasterFame ? "大師" : fame >= TempMateFame ? "大副" : "水手"; // 使用者 2026-12-17：大師是所有職業都要經過的一階（船上的大師＝領航的老手）
 }

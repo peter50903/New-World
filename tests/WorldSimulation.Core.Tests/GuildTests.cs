@@ -24,7 +24,7 @@ public sealed class GuildTests
     public void RanksFollowFameAndTheLeaderRules()
     {
         var thieves = Guilds.All[0];
-        Assert.Equal(new[] { "學徒", "學徒", "扒手", "夜行者", "大盜", "大盜" },
+        Assert.Equal(new[] { "學徒", "學徒", "扒手", "夜行者", "大盜", "大師" },
             new[] { -3, 0, 5, 15, 30, 99 }.Select(f => Guilds.RankOf(thieves, f)));
         var s = Adult();
         Assert.Empty(s.GuildLines());

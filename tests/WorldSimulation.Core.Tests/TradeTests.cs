@@ -37,7 +37,8 @@ public sealed class TradeTests
         Assert.Equal("布朗家商號", Trade.HouseOf("艾莉絲·布朗"));
         Assert.Equal("學徒", Trade.RankOf(0, false));
         Assert.Equal("代理人", Trade.RankOf(Trade.Ranks[2].Fame, false));
-        Assert.Equal(3, Trade.Level(0, true));
+        Assert.Equal(4, Trade.Level(0, true));
+        Assert.Equal("大師", Trade.RankOf(Trade.Ranks[3].Fame, false));
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public sealed class TradeTests
         var (life, world) = LifeSave.Export(s);
         Assert.True(LifeSave.Import(life, world).HoldsForTest("商會階級=1"));
         s.ApplyForTest("創立商會");
-        Assert.True(s.HoldsForTest("商會階級=3"));
+        Assert.True(s.HoldsForTest("商會階級=4"));
         Assert.Contains("商會會長", s.Character.Deeds);
         s.ApplyForTest("離開商會");
         Assert.True(s.HoldsForTest("商會=無"));
