@@ -44,6 +44,12 @@ public static class Trade
     /// <summary>【TEMP】商-4：每段賴帳的機會（%）——國君狡詐、守信、其他；貴族。</summary>
     public const int TempDeceitfulDefault = 20, TempHonestDefault = 0, TempKingDefault = 5, TempNobleDefault = 8;
 
+    /// <summary>
+    /// 【TEMP】商-1：商會的人每段做成一筆生意的機會（%）與分到的錢（商譽 +1）。
+    /// 2026-12-17 試玩（凍結小地圖、前史 150 年，1826 生）：商譽只靠跑商與事件，入商會的人死時幾乎都還是學徒、沒有人當上會長。
+    /// </summary>
+    public const int TempBusinessPercent = 25, TempBusinessGold = 10;
+
     /// <summary>【TEMP】商-8：「商路開拓者」要開幾間分號。</summary>
     public const int TempBranches = 3;
 
