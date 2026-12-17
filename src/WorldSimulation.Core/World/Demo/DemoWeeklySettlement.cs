@@ -380,7 +380,16 @@ public enum DemoSettlementEventKind
     Plague = 72,
 
     /// <summary>New-World 疫-1：這裡的瘟疫被遏止（隔離、治好、燒城；人數欄＝0；根因）。</summary>
-    PlagueEnded = 73
+    PlagueEnded = 73,
+
+    /// <summary>New-World 商-5：有人囤糧，這裡鬧饑荒（人數欄＝死亡人數，與天災同一欄週帳；根因）。</summary>
+    Hoarding = 74,
+
+    /// <summary>New-World 商-6：有人在這裡開了分號，這裡成了市集（人數欄＝0；根因）。</summary>
+    TradePostOpened = 75,
+
+    /// <summary>New-World 商-4：有人借錢給這個國度的國王當軍費（記在王座所在；人數欄＝0；根因）。</summary>
+    WarChestLent = 76
 }
 
 /// <summary>
@@ -434,6 +443,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain or DemoSettlementEventKind.DragonOccupied // New-World 怪-15～怪-18
                 or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid // New-World 業-9、海-5
                 or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded // New-World 疫-1
+                or DemoSettlementEventKind.Hoarding or DemoSettlementEventKind.TradePostOpened or DemoSettlementEventKind.WarChestLent // New-World 商-4～商-6
                 or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
                 or DemoSettlementEventKind.EmpireFortune // 第 08-107 章

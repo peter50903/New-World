@@ -251,6 +251,7 @@ public static class DemoCenturyRun
                         case DemoSettlementEventKind.DragonRaid: // New-World 怪-16
                         case DemoSettlementEventKind.PirateRaid: // New-World 海-5
                         case DemoSettlementEventKind.Plague: // New-World 疫-1
+                        case DemoSettlementEventKind.Hoarding: // New-World 商-5
                         case DemoSettlementEventKind.SecessionBattle: // 第 08-19b 章
                         case DemoSettlementEventKind.ConquestBattle: // 第 08-19e 章
                         case DemoSettlementEventKind.BeastAttack: // 第 12-1 章 C2

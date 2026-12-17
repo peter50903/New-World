@@ -94,7 +94,10 @@ public static class DemoEventTypes
         [DemoSettlementEventKind.PlayerLegend] = new("TEMP_EV_PLAYER_LEGEND", "傳奇事蹟", CauseRootCategory.Culture), // New-World 業-9
         [DemoSettlementEventKind.PirateRaid] = new("TEMP_EV_PIRATE_RAID", "海盜劫掠", CauseRootCategory.Disaster), // New-World 海-5
         [DemoSettlementEventKind.Plague] = new("TEMP_EV_PLAGUE", "瘟疫", CauseRootCategory.Disaster), // New-World 疫-1
-        [DemoSettlementEventKind.PlagueEnded] = new("TEMP_EV_PLAGUE_ENDED", "遏止瘟疫", CauseRootCategory.Disaster)
+        [DemoSettlementEventKind.PlagueEnded] = new("TEMP_EV_PLAGUE_ENDED", "遏止瘟疫", CauseRootCategory.Disaster),
+        [DemoSettlementEventKind.Hoarding] = new("TEMP_EV_HOARDING", "囤糧饑荒", CauseRootCategory.Disaster), // New-World 商-5
+        [DemoSettlementEventKind.TradePostOpened] = new("TEMP_EV_TRADE_POST", "開設分號", CauseRootCategory.Culture), // New-World 商-6
+        [DemoSettlementEventKind.WarChestLent] = new("TEMP_EV_WAR_CHEST", "借出軍費", CauseRootCategory.Culture) // New-World 商-4
     };
 
     private static readonly HashSet<string> Known = ByKind.Values.Select(e => e.TypeId).ToHashSet(StringComparer.Ordinal);

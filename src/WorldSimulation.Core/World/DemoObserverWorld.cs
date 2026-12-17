@@ -1296,6 +1296,10 @@ public sealed partial class DemoObserverWorld
             var plagues = DemoPlagues.Strikes(raidWeek, _sites, id => _population.GetValueOrDefault(id), PlagueFold(), _decrees, strikes.Keys.ToHashSet(), _rng);
             if (plagues.Count > 0)
                 strikes = strikes.Concat(plagues).ToDictionary(kv => kv.Key, kv => kv.Value);
+            // New-World 商-5：玩家囤糧，那個聚落鬧饑荒（前面幾種優先；與天災同一欄週帳）。
+            var hoards = DemoTrade.Hoarding(raidWeek, _decrees, id => _population.GetValueOrDefault(id), strikes.Keys.ToHashSet());
+            if (hoards.Count > 0)
+                strikes = strikes.Concat(hoards).ToDictionary(kv => kv.Key, kv => kv.Value);
             DemoPerf.Mark("細項：佔地");
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
             if (_demography is not null && _knowledge.Era != DemoEra.Hope)
@@ -1308,7 +1312,9 @@ public sealed partial class DemoObserverWorld
                     Defense, // 第 08-34 章：城牆
                     Hegemon() ?? 0, // 第 08-98 章：征服時代的霸主
                     PolicyAt(checked(CommittedWeeks + 1)) is { } levyPolicy // New-World 權-13：兵役國策
-                        ? liege => DemoPolicies.LevyPercent(levyPolicy(DemoRealms.Top(liege, Realms().Liege), DemoPolicies.Levy)) : null);
+                        ? liege => DemoPolicies.LevyPercent(levyPolicy(DemoRealms.Top(liege, Realms().Liege), DemoPolicies.Levy)) : null,
+                    _decrees.Any(d => d.Kind == DemoDecreeKind.WarChest) // New-World 商-4：玩家借給國王的軍費
+                        ? top => DemoTrade.Funded(_decrees, top, checked(CommittedWeeks + 1), id => DemoRealms.Top(id, Realms().Liege)) : null);
                 if (battles.Count > 0)
                     strikes = strikes.Concat(battles).ToDictionary(kv => kv.Key, kv => kv.Value);
             }
@@ -1317,6 +1323,7 @@ public sealed partial class DemoObserverWorld
             var lieges = _demography is null || _knowledge.Era == DemoEra.Hope ? null : new Dictionary<int, int>(Realms().Liege);
             // New-World 第 02-3 步（效能）：本週的環境減產與世界時代每週算一次（原本每個來源各算一次；結果相同）。
             var environmentPercent = DemoEnvironment.SourcePercentForWeek(_wildlife.Spells, checked(CommittedWeeks + 1));
+            var tradePosts = DemoTrade.TradePosts(_decrees, checked(CommittedWeeks + 1)); // New-World 商-6
             var ageThisWeek = AgeAtWeek(checked(CommittedWeeks + 1));
             var outcome = DemoWeeklySettlement.Settle(
                 checked(CommittedWeeks + 1), commit.DueTime, Map, _sites,
@@ -1349,7 +1356,8 @@ public sealed partial class DemoObserverWorld
                 // 第 08-23 章：市集＝城鎮以上、會以物易物或貨幣；會以物易物的村莊把餘糧賣給附近的市集（希望時代沒有）。
                 isMarket: _demography is null || _knowledge.Era == DemoEra.Hope ? null
                     : id => ChronicleOf(id).Tier >= DemoSettlementTier.Town
-                        && (_knowledge.Knows(id, DemoTechnology.Of(DemoFoodTrade.BarterTech)) || _knowledge.Knows(id, DemoTechnology.Of(DemoFoodTrade.CurrencyTech))),
+                        && (_knowledge.Knows(id, DemoTechnology.Of(DemoFoodTrade.BarterTech)) || _knowledge.Knows(id, DemoTechnology.Of(DemoFoodTrade.CurrencyTech)))
+                        || tradePosts.Contains(id), // New-World 商-6：玩家開了分號的聚落也是市集
                 barters: _demography is null ? null : id => _knowledge.Knows(id, DemoTechnology.Of(DemoFoodTrade.BarterTech)),
                 seaMarkets: SeaTrade(nestsNow), // 第 08-42 章：海運（本週開始時的航線）
                 sailReach: id => IsPort(id) ? DemoSeaLanes.TempPortVoyageReach : CanSail(id) ? DemoSeaLanes.TempBoatVoyageReach : 0, // 第 08-44 章：航海殖民
@@ -1475,6 +1483,16 @@ public sealed partial class DemoObserverWorld
                         DemoSettlementEventKind.PlagueEnded, 0, d.Cause,
                         EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
                     monsterEvents = monsterEvents.Concat(new[] { stopped }).ToList();
+                }
+                // New-World 商-4、商-6：玩家借給國王的軍費、開的分號（史書記下；聚落已不在就不記）。
+                foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind is DemoDecreeKind.WarChest or DemoDecreeKind.TradePost))
+                {
+                    if (lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId) is not { IsRuin: false } at)
+                        continue;
+                    var kind = d.Kind == DemoDecreeKind.WarChest ? DemoSettlementEventKind.WarChestLent : DemoSettlementEventKind.TradePostOpened;
+                    var merchant = new DemoSettlementEvent(report.Week, report.WorldTime, d.SettlementId, at.Name, kind, 0, d.Cause,
+                        EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
+                    monsterEvents = monsterEvents.Concat(new[] { merchant }).ToList();
                 }
                 // New-World 業-9：玩家的傳奇事蹟與生平（接在魔王國之後；聚落已不在就記在最近的有人聚落）。
                 foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.Legend))

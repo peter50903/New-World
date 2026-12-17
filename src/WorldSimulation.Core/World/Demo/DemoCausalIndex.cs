@@ -395,6 +395,11 @@ public sealed class DemoCausalIndex
                 return parent is null && e.Count >= 0 ? null : "瘟疫是根因，事件人數欄是死亡人數";
             case DemoSettlementEventKind.PlagueEnded:
                 return parent is null && e.Count == 0 ? null : "遏止瘟疫是根因，事件人數欄是 0";
+            case DemoSettlementEventKind.Hoarding: // New-World 商-5
+                return parent is null && e.Count >= 0 ? null : "囤糧饑荒是根因，事件人數欄是死亡人數";
+            case DemoSettlementEventKind.TradePostOpened: // New-World 商-6
+            case DemoSettlementEventKind.WarChestLent: // New-World 商-4
+                return parent is null && e.Count == 0 ? null : "商會的作為是根因，事件人數欄是 0";
             case DemoSettlementEventKind.DragonLairFounded: // New-World 怪-15、怪-17、怪-18
             case DemoSettlementEventKind.DragonSlain:
             case DemoSettlementEventKind.DragonOccupied:

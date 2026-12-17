@@ -240,6 +240,9 @@ public static class DemoWorldChronicle
                 case DemoSettlementEventKind.PirateRaid:
                 case DemoSettlementEventKind.Plague:
                 case DemoSettlementEventKind.PlagueEnded:
+                case DemoSettlementEventKind.Hoarding: // New-World 商-4～商-6：囤糧饑荒、開設分號、借出軍費也寫進史書
+                case DemoSettlementEventKind.TradePostOpened:
+                case DemoSettlementEventKind.WarChestLent:
                     // New-World 業-9：玩家的傳奇事蹟與生平是重大事件（進史書）；海-5：海盜劫掠港口也是（使用者 2026-12-16：史書記下一筆）。
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Representative, e.EventId,
                         Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));

@@ -611,6 +611,7 @@ public sealed partial class LifeSession
         SeaTick(); // 海-4：海盜跑船
         PlagueTick(result); // 疫-3、疫-4
         KnightTick(result); // 團-1、團-2、團-4
+        TradeTick(result); // 商-3、商-4、商-7
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -674,7 +675,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -986,6 +987,10 @@ public sealed partial class LifeSession
             case "加入騎士團" or "離開騎士團" or "違誓" or "發起聖戰":
                 ApplyKnights(effect, result); // 團-1～團-3
                 break;
+            case "加入商會" or "創立商會" or "離開商會" or "進貨" or "出貨" or "跑商" or "失去貨物" or "投資" or "撤資" or "放貸" or "囤糧" or "開分號"
+                or "借債" or "還債" or "免債" or "抄家":
+                ApplyTrade(effect, result); // 商-1～商-7
+                break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
                 break;
@@ -1188,6 +1193,12 @@ public sealed partial class LifeSession
             var any = condition.Value.Split('|').Any(side => Temperament.Has(c, side));
             return condition.Op == "=" ? any : !any;
         }
+        // 商-7：國君性格=狡詐|暴虐＝所在國度的國君有其中任一種性格。
+        if (condition.Key == "國君性格")
+        {
+            var has = RulerHas(condition.Value);
+            return condition.Op == "=" ? has : !has;
+        }
         // 團-2：誓言=守貞|清貧＝你的騎士團要立其中任一條誓言。
         if (condition.Key == "誓言")
         {
@@ -1217,6 +1228,7 @@ public sealed partial class LifeSession
             "殘疾" => c.Disabilities.Count,
             "船級" => Seafaring.Tier(c.Ship), // 海-2
             "騎士團階級" => OrderLevel, // 團-1
+            "商會階級" => HouseLevel, // 商-1
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
             "臣屬" => RealmTop is { } vassalTop ? World.VassalLoyalties(vassalTop).Count : 0,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
@@ -1258,6 +1270,9 @@ public sealed partial class LifeSession
             "騎士團" => c.KnightOrder == 0 ? "無" : "任何", // 團-1
             "當地騎士團" => World.Culture.Faith.MainFaithOf(Here) is null ? "無" : "有", // 團-1：所在地有信仰才有騎士團
             "國君" => KingText, // 團-4
+            "商會" => c.House.Length == 0 ? "無" : "任何", // 商-1
+            "貨物" => c.Cargo.Length == 0 ? "無" : c.Cargo, // 商-2
+            "行情" => MoodText,
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
@@ -1272,7 +1287,7 @@ public sealed partial class LifeSession
         if (text is not null)
         {
             var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|');
-            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
+            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" or "貨物" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
             return condition.Op == "=" ? match : !match;
         }
         return condition.Key switch
@@ -1403,6 +1418,8 @@ public sealed partial class LifeSession
         // 團-1：{騎士團}＝你的騎士團（不在騎士團裡＝所在地信仰的騎士團）。
         if (text.Contains("{騎士團}", StringComparison.Ordinal))
             text = text.Replace("{騎士團}", OrderText);
+        if (text.Contains("{商會}", StringComparison.Ordinal))
+            text = text.Replace("{商會}", HouseText); // 商-1
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }

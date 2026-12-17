@@ -367,6 +367,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
                 DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺", DemoDecreeKind.PirateRaid => "海盜劫掠", DemoDecreeKind.SlaySeaMonster => "討伐海怪",
                 DemoDecreeKind.Outbreak => "瘟疫爆發", DemoDecreeKind.PlagueEnd => "遏止瘟疫",
+                DemoDecreeKind.WarChest => "軍費", DemoDecreeKind.Hoard => "囤糧", DemoDecreeKind.TradePost => "商路",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -401,6 +402,7 @@ public sealed class PlaytestReport
         NoteShore(s);
         NotePlague(c);
         NoteKnights(c);
+        NoteTrade(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -536,6 +538,44 @@ public sealed class PlaytestReport
             _cured.Add(cured);
             Add(_medicRanks, c.Titles.Contains("神醫") ? "神醫" : Plague.RankOf(cured));
         }
+    }
+
+    /// <summary>商-1～商-8：商會與貿易的統計（從生平、標記與計數讀）。</summary>
+    private readonly Dictionary<string, int> _houseRanks = new(StringComparer.Ordinal);
+    private int _merchants, _founders, _traders, _lenders, _badDebts, _repaid, _hoarders, _branches, _bankrupt, _seized, _investors;
+    private readonly List<int> _profits = new();
+
+    private void NoteTrade(Character c)
+    {
+        var joined = c.Biography.Any(l => l.Contains("：加入了", StringComparison.Ordinal) && l.EndsWith("商會。", StringComparison.Ordinal));
+        var founded = c.Biography.Any(l => l.Contains("：開了", StringComparison.Ordinal) && l.EndsWith("家商號。", StringComparison.Ordinal));
+        if (joined || founded)
+        {
+            _merchants++;
+            Add(_houseRanks, c.House.Length == 0 ? "離開了" : Trade.RankOf(c.Counters.GetValueOrDefault("商譽"), c.Flags.Contains(Trade.MasterFlag)));
+        }
+        if (founded)
+            _founders++;
+        if (c.Counters.GetValueOrDefault("商利") is > 0 and var profit)
+        {
+            _traders++;
+            _profits.Add(profit);
+        }
+        if (c.Biography.Any(l => l.Contains("：借給", StringComparison.Ordinal)))
+            _lenders++;
+        if (c.Counters.GetValueOrDefault("呆帳") > 0)
+            _badDebts++;
+        if (c.Counters.GetValueOrDefault("王室還款") > 0)
+            _repaid++;
+        if (c.Counters.GetValueOrDefault("囤糧") > 0)
+            _hoarders++;
+        _branches += c.Counters.GetValueOrDefault("分號");
+        if (c.Flags.Contains("破產"))
+            _bankrupt++;
+        if (c.Flags.Contains("遭抄家"))
+            _seized++;
+        if (c.Counters.GetValueOrDefault("投資") > 0)
+            _investors++;
     }
 
     /// <summary>團-1～團-5：騎士團與聖戰的統計（從生平、標記與計數讀）。</summary>
@@ -921,6 +961,15 @@ public sealed class PlaytestReport
         {
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 商會與貿易（商-1～商-8）");
+        L($"- 進過商會的人生 {Pct(_merchants)}（自己開商號 {_founders}）；賺過商利的人生 {Pct(_traders)}；放過貸 {Pct(_lenders)}、遇過賴帳 {Pct(_badDebts)}、國王還過錢 {Pct(_repaid)}；入股過 {Pct(_investors)}；囤過糧 {Pct(_hoarders)}；開了 {_branches} 間分號；破產 {Pct(_bankrupt)}；被盯上家產 {Pct(_seized)}");
+        L("- 死時的商會階級：" + (_houseRanks.Count == 0 ? "（沒有）" : string.Join("、", Trade.Ranks.Select(r => r.Name).Append(Trade.Master).Append("離開了").Where(_houseRanks.ContainsKey).Select(k => $"{k} {_houseRanks[k]}"))));
+        if (_profits.Count > 0)
+        {
+            var sorted = _profits.OrderBy(x => x).ToList();
+            L($"- 分布・商利（賺過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
         }
         L();
         L("## 騎士團與聖戰（團-1～團-5）");

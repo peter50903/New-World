@@ -51,6 +51,17 @@ public sealed record LifeSaveData
     /// <summary>團-1：所屬騎士團的信仰編號（舊存檔沒有＝0）。</summary>
     public int KnightOrder { get; init; }
 
+    /// <summary>商-1～商-6：商會、貨物、投資、放貸、分號、囤糧（舊存檔沒有＝沒有）。</summary>
+    public string? House { get; init; }
+    public string? Cargo { get; init; }
+    public int CargoUnits { get; init; }
+    public long CargoCost { get; init; }
+    public TradeStake[] Stakes { get; init; } = Array.Empty<TradeStake>();
+    public TradeLoan[] Loans { get; init; } = Array.Empty<TradeLoan>();
+    public int[] Branches { get; init; } = Array.Empty<int>();
+    public int HoardSettlement { get; init; }
+    public int HoardDay { get; init; }
+
     /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
     public CultSave? Cult { get; init; }
     public string? CultWritten { get; init; }
@@ -258,6 +269,15 @@ public sealed partial class LifeSession
             PlagueSettlement = c.PlagueSettlement,
             PlagueDay = c.PlagueDay,
             KnightOrder = c.KnightOrder,
+            House = c.House,
+            Cargo = c.Cargo,
+            CargoUnits = c.CargoUnits,
+            CargoCost = c.CargoCost,
+            Stakes = c.Stakes.ToArray(),
+            Loans = c.Loans.ToArray(),
+            Branches = c.Branches.ToArray(),
+            HoardSettlement = c.HoardSettlement,
+            HoardDay = c.HoardDay,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -355,6 +375,15 @@ public sealed partial class LifeSession
         c.PlagueSettlement = data.PlagueSettlement;
         c.PlagueDay = data.PlagueDay;
         c.KnightOrder = data.KnightOrder;
+        c.House = data.House ?? "";
+        c.Cargo = data.Cargo is { } cargo && Trade.Goods.ContainsKey(cargo) ? cargo : "";
+        c.CargoUnits = c.Cargo.Length == 0 ? 0 : data.CargoUnits;
+        c.CargoCost = c.Cargo.Length == 0 ? 0 : data.CargoCost;
+        c.Stakes.AddRange(data.Stakes ?? Array.Empty<TradeStake>());
+        c.Loans.AddRange(data.Loans ?? Array.Empty<TradeLoan>());
+        c.Branches.AddRange(data.Branches ?? Array.Empty<int>());
+        c.HoardSettlement = data.HoardSettlement;
+        c.HoardDay = data.HoardDay;
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);
