@@ -280,7 +280,7 @@ public static partial class DemoRealms
     /// <summary>本週征服戰爭的交戰（攻方首都與戰爭目標；開戰的下一週起）。</summary>
     private static void ConquestBattles(int week, Fold fold, DemoWorldSites sites, Func<int, long> residents, IReadOnlySet<int> taken, RngRegistry rng,
         Dictionary<int, DemoDisasterStrike> strikes, Func<int, DemoTrait>? temper = null, DemoHexWorld? map = null, Func<int, string?>? heroOf = null,
-        Func<int, DemoDefense>? defense = null, int hegemon = 0)
+        Func<int, DemoDefense>? defense = null, int hegemon = 0, Func<int, bool>? funded = null)
     {
         if (fold.Wars.Count == 0)
             return;
@@ -324,6 +324,13 @@ public static partial class DemoRealms
                 attackBoost = attackBoost * DemoUnification.TempHegemonBattlePercent / 100;
             if (hegemon != 0 && Top(besieged, fold.Liege) == hegemon)
                 defendBoost = defendBoost * DemoUnification.TempHegemonBattlePercent / 100;
+            // New-World 商-4：玩家借的軍費讓那個國度打仗時死傷加重。
+            var attackFunded = funded?.Invoke(w.AttackerId) == true;
+            var defendFunded = funded?.Invoke(Top(besieged, fold.Liege)) == true;
+            if (attackFunded)
+                attackBoost = attackBoost * DemoTrade.TempWarChestPercent / 100;
+            if (defendFunded)
+                defendBoost = defendBoost * DemoTrade.TempWarChestPercent / 100;
             // 第 08-34 章：戰爭目標的城牆讓攻方造成的死傷變少。
             var walls = defense?.Invoke(besieged) ?? new DemoDefense(0, false, 100, 0, 0, null);
             if (walls.Wall is not null)
@@ -334,11 +341,13 @@ public static partial class DemoRealms
             if (!taken.Contains(besieged) && !strikes.ContainsKey(besieged) && residents(besieged) > 0)
                 strikes[besieged] = new DemoDisasterStrike(besieged, DemoSettlementEventKind.ConquestBattle,
                     Deaths(attack * DemoTraits.BattlePercent(temper?.Invoke(fold.Seat(w.AttackerId)) ?? DemoTrait.None) / 100 * terrain / 100 * attackBoost / 100, residents(besieged), 6),
-                    $"征服戰爭：抵抗{Name(w.AttackerId)}的大軍" + (attackHero is null ? "" : $"，敵方英雄{attackHero}率軍") + (defendHero is null ? "" : $"，英雄{defendHero}領軍守城") + note);
+                    $"征服戰爭：抵抗{Name(w.AttackerId)}的大軍" + (attackHero is null ? "" : $"，敵方英雄{attackHero}率軍") + (defendHero is null ? "" : $"，英雄{defendHero}領軍守城")
+                    + (attackFunded ? "，敵軍軍費充足" : "") + note);
             if (!taken.Contains(w.AttackerId) && !strikes.ContainsKey(w.AttackerId) && residents(w.AttackerId) > 0)
                 strikes[w.AttackerId] = new DemoDisasterStrike(w.AttackerId, DemoSettlementEventKind.ConquestBattle,
                     Deaths(defend * DemoTraits.BattlePercent(temper?.Invoke(fold.Seat(w.DefenderId)) ?? DemoTrait.None) / 100 * defendBoost / 100, residents(w.AttackerId), 7),
-                    $"出兵征討{Name(besieged)}" + (attackHero is null ? "" : $"，英雄{attackHero}率軍") + (defendHero is null ? "" : $"，遭遇敵方英雄{defendHero}守城"));
+                    $"出兵征討{Name(besieged)}" + (attackHero is null ? "" : $"，英雄{attackHero}率軍") + (defendHero is null ? "" : $"，遭遇敵方英雄{defendHero}守城")
+                    + (defendFunded ? "，守軍軍費充足" : ""));
         }
     }
 

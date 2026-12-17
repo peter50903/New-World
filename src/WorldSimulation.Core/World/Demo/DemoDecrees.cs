@@ -64,7 +64,16 @@ public enum DemoDecreeKind
     Outbreak = 19,
 
     /// <summary>New-World 疫-1：遏止瘟疫——那個聚落的瘟疫到此為止（隔離、治好、燒城），不再往外傳。</summary>
-    PlagueEnd = 20
+    PlagueEnd = 20,
+
+    /// <summary>New-World 商-4：軍費——玩家借錢給國王（聚落欄＝王座所在）；那個國度一段時間打仗時死傷加重（<see cref="DemoTrade"/>）。</summary>
+    WarChest = 21,
+
+    /// <summary>New-World 商-5：囤糧——玩家把那個聚落的糧食收購一空，那裡下一週鬧饑荒（<see cref="DemoTrade"/>）。</summary>
+    Hoard = 22,
+
+    /// <summary>New-World 商-6：商路——玩家在那個聚落開分號，那裡從此算市集（<see cref="DemoTrade"/>）。</summary>
+    TradePost = 23
 }
 
 /// <summary>

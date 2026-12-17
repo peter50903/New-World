@@ -369,7 +369,8 @@ public static partial class DemoRealms
         Func<int, string?>? heroOf = null, // 第 08-22f 章：聚落在世的英雄（名字；沒有＝null）帶兵
         Func<int, DemoDefense>? defense = null, // 第 08-34 章：戰爭目標的城牆讓攻方死傷變少
         int hegemon = 0, // 第 08-98 章：征服時代的霸主（交戰死傷加成；0＝沒有）
-        Func<int, int>? levyPercent = null) // New-World 權-13：上級的王軍兵力（%）
+        Func<int, int>? levyPercent = null, // New-World 權-13：上級的王軍兵力（%）
+        Func<int, bool>? funded = null) // New-World 商-4：國度（頂層聚落）有玩家借的軍費
     {
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(sites);
@@ -389,7 +390,7 @@ public static partial class DemoRealms
                 strikes[s.LiegeId] = new DemoDisasterStrike(s.LiegeId, DemoSettlementEventKind.SecessionBattle,
                     Deaths(rebels * DemoTraits.BattlePercent(temper?.Invoke(s.VassalId) ?? DemoTrait.None) / 100, residents(s.LiegeId), 3), s.Civil ? $"出兵討伐作亂的{Name(s.VassalId)}" : $"出兵鎮壓叛離的{Name(s.VassalId)}");
         }
-        ConquestBattles(week, fold, sites, residents, taken, rng, strikes, temper, map, heroOf, defense, hegemon); // 第 08-19e 章
+        ConquestBattles(week, fold, sites, residents, taken, rng, strikes, temper, map, heroOf, defense, hegemon, funded); // 第 08-19e 章
         return strikes;
     }
 

@@ -1407,6 +1407,13 @@ public partial class Main : Control
             lines.Add("【瘟疫與醫者】");
             lines.AddRange(plagueLines);
         }
+        // 商-1～商-7：商會、貨物、投資、放貸、欠債。
+        if (session.TradeLines().ToList() is { Count: > 0 } tradeLines)
+        {
+            lines.Add("");
+            lines.Add("【商會】");
+            lines.AddRange(tradeLines);
+        }
         // 團-1、團-2：騎士團、階級與誓言。
         if (session.KnightLines().ToList() is { Count: > 0 } knightLines)
         {

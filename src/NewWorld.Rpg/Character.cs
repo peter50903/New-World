@@ -148,6 +148,23 @@ public sealed class Character
     /// <summary>團-1：所屬騎士團的信仰編號（不在騎士團裡＝0）。</summary>
     public int KnightOrder { get; set; }
 
+    /// <summary>商-1：所屬的商會（不在商會裡＝空）。</summary>
+    public string House { get; set; } = "";
+
+    /// <summary>商-2：身上的貨（哪一種、幾擔、本錢；沒有貨＝空）。</summary>
+    public string Cargo { get; set; } = "";
+    public int CargoUnits { get; set; }
+    public long CargoCost { get; set; }
+
+    /// <summary>商-3：投資；商-4：放貸；商-6：開了分號的聚落。</summary>
+    public List<TradeStake> Stakes { get; } = new();
+    public List<TradeLoan> Loans { get; } = new();
+    public List<int> Branches { get; } = new();
+
+    /// <summary>商-5：這一生記下的囤糧（哪個聚落、從世界的第幾天起；沒有＝0）。</summary>
+    public int HoardSettlement { get; set; }
+    public int HoardDay { get; set; }
+
     /// <summary>態-12：目前身分，出生時等於出身，之後會隨人生改變。</summary>
     public string Rank { get; set; } = "";
 
