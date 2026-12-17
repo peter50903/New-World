@@ -636,20 +636,22 @@ public sealed partial class LifeSession
         var candidates = possible.Where(Fated).ToList(); // 時-20：人生的機緣
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
-        var worldEvents = candidates.Where(e => e.Conditions.Any(c => c.Key == "世界") && PoolOf(e.Id) == e.Id && !Resting(e)).ToList();
+        // 疫-2：此地或附近在鬧瘟疫（寫回世界的局勢）也和世界事件一樣優先。
+        var worldEvents = candidates.Where(e => WorldDriven(e) && PoolOf(e.Id) == e.Id && !Resting(e)).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
             var pick = Weighted(worldEvents);
             worldEvents.Remove(pick);
             _pending.Enqueue(pick);
-            // 時-15：同一種世界局勢這一段只帶出一個事件。
+            // 時-15：同一種世界局勢這一段只帶出一個事件（鬧瘟疫也算一種）。
             var flags = pick.Conditions.Where(c => c.Key == "世界").Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
-            worldEvents.RemoveAll(e => e.Conditions.Any(c => c.Key == "世界" && flags.Contains(c.Value)));
+            var plague = PlagueDriven(pick);
+            worldEvents.RemoveAll(e => e.Conditions.Any(c => c.Key == "世界" && flags.Contains(c.Value)) || plague && PlagueDriven(e));
         }
-        var rest = candidates.Where(e => e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id).ToList();
+        var rest = candidates.Where(e => !WorldDriven(e) || PoolOf(e.Id) != e.Id).ToList();
         // 時-20：排不滿就讓這輩子遇不到的事件補上（節奏不變）。
         if (rest.Count < count)
-            rest.AddRange(possible.Where(e => !Fated(e) && (e.Conditions.All(c => c.Key != "世界") || PoolOf(e.Id) != e.Id)));
+            rest.AddRange(possible.Where(e => !Fated(e) && (!WorldDriven(e) || PoolOf(e.Id) != e.Id)));
         // 時-18：路線事件（權重 50 以上）條件一成立，就高機率先排進這一段。
         var routes = rest.Where(e => e.Weight >= RouteWeight).ToList();
         // 時-21：平靜的一段（0 個一般事件）路線事件照樣排得進來。
@@ -668,6 +670,12 @@ public sealed partial class LifeSession
         }
         _worldFlags.Clear();
     }
+
+    /// <summary>疫-2：此地或附近在鬧瘟疫才有的事件（瘟疫寫回世界，是一種世界局勢）。</summary>
+    private static bool PlagueDriven(LifeEvent e) => e.Conditions.Any(c => c.Key == "瘟疫" && c.Value != "無");
+
+    /// <summary>時-15、疫-2：世界局勢帶出的事件（世界記號，或此地、附近在鬧瘟疫），每段優先排進來。</summary>
+    private static bool WorldDriven(LifeEvent e) => e.Conditions.Any(c => c.Key == "世界") || PlagueDriven(e);
 
     /// <summary>【TEMP】時-20：每個人生裡，一個事件「這輩子遇不到」的機率（百分比）。</summary>
     public const int TempFateClosedPercent = 40;
@@ -741,6 +749,16 @@ public sealed partial class LifeSession
 
     /// <summary>測試用：條件成不成立。</summary>
     internal bool HoldsForTest(string condition) => Holds(LifeCondition.Parse(condition, "測試"));
+
+    /// <summary>測試用：照成年後的一段排事件（<paramref name="count"/> 個一般事件），回傳排進來的事件後清空。</summary>
+    internal IReadOnlyList<LifeEvent> QueueForTest(int count)
+    {
+        _pending.Clear();
+        QueueEvents("成年", count);
+        var queued = _pending.ToList();
+        _pending.Clear();
+        return queued;
+    }
 
     /// <summary>目前畫面上的事件選項（和 <see cref="Prompt"/> 的選擇同順序）；選人生重心時是空的。</summary>
     /// <summary>參-16：現在畫面上的事件（試玩追蹤偉業、道具的來源用；人生重心、結算＝null）。</summary>
