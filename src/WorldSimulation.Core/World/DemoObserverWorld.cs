@@ -1486,7 +1486,8 @@ public sealed partial class DemoObserverWorld
                 }
                 // New-World 商-4、商-6：玩家借給國王的軍費、開的分號；謀-3：毒殺王后、王儲（史書記下；聚落已不在就不記）。
                 foreach (var d in _decrees.Where(d => d.Week == report.Week
-                    && d.Kind is DemoDecreeKind.WarChest or DemoDecreeKind.TradePost or DemoDecreeKind.PoisonConsort or DemoDecreeKind.PoisonHeir))
+                    && d.Kind is DemoDecreeKind.WarChest or DemoDecreeKind.TradePost or DemoDecreeKind.PoisonConsort or DemoDecreeKind.PoisonHeir
+                        or DemoDecreeKind.Relic))
                 {
                     if (lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId) is not { IsRuin: false } at)
                         continue;
@@ -1494,6 +1495,7 @@ public sealed partial class DemoObserverWorld
                     {
                         DemoDecreeKind.WarChest => DemoSettlementEventKind.WarChestLent,
                         DemoDecreeKind.TradePost => DemoSettlementEventKind.TradePostOpened,
+                        DemoDecreeKind.Relic => DemoSettlementEventKind.RelicForged, // New-World 匠-5
                         _ => DemoSettlementEventKind.CourtPoisoning,
                     };
                     var merchant = new DemoSettlementEvent(report.Week, report.WorldTime, d.SettlementId, at.Name, kind, 0, d.Cause,

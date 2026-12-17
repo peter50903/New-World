@@ -207,6 +207,7 @@ public sealed partial class LifeSession
                 c.Items.Add(item);
                 s.Wear(item, ignored);
             }
+            s.InheritRelics(p); // 匠-5
             foreach (var id in parent._ruledAtDeath.Where(id => Places.Living(s.World, id)))
                 s.Crown(id);
         }

@@ -370,6 +370,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.WarChest => "軍費", DemoDecreeKind.Hoard => "囤糧", DemoDecreeKind.TradePost => "商路",
                 DemoDecreeKind.Poison => "毒殺", DemoDecreeKind.PoisonConsort => "毒殺王后", DemoDecreeKind.PoisonHeir => "毒殺王儲",
                 DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡",
+                DemoDecreeKind.Relic => "傳說武具", DemoDecreeKind.RelicClaimed => "拿走傳說武具", DemoDecreeKind.RelicReleased => "傳說武具留在世上",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -406,6 +407,7 @@ public sealed class PlaytestReport
         NoteKnights(c);
         NoteTrade(c);
         NoteCourt(c);
+        NoteCraft(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -541,6 +543,23 @@ public sealed class PlaytestReport
             _cured.Add(cured);
             Add(_medicRanks, c.Titles.Contains("神醫") ? "神醫" : Plague.RankOf(cured));
         }
+    }
+
+    /// <summary>匠-1～匠-6：匠人的統計（從行當、計數、稱號與傳說武具讀）。</summary>
+    private readonly Dictionary<string, int> _crafts = new(StringComparer.Ordinal), _craftRanks = new(StringComparer.Ordinal);
+    private int _relics, _enchanted;
+    private readonly List<int> _works = new();
+
+    private void NoteCraft(Character c)
+    {
+        if (c.Craft.Length == 0)
+            return;
+        Add(_crafts, c.Craft);
+        var works = c.Counters.GetValueOrDefault("作品");
+        _works.Add(works);
+        Add(_craftRanks, Craft.RankOf(works, c.Titles.Contains(Craft.Divine)));
+        _relics += c.Counters.GetValueOrDefault("傳說之作");
+        _enchanted += c.Enchants.Count;
     }
 
     /// <summary>謀-1～謀-5：宮廷陰謀與毒殺的統計（從生平、標記與計數讀）。</summary>
@@ -992,6 +1011,16 @@ public sealed class PlaytestReport
         {
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
+        }
+        L();
+        L("## 匠人（匠-1～匠-6）");
+        L($"- 當過匠人的人生 {Pct(_works.Count)}：" + (_crafts.Count == 0 ? "（沒有）" : string.Join("、", Craft.TradeNames.Where(_crafts.ContainsKey).Select(k => $"{k} {_crafts[k]}")))
+            + $"；打出的傳說武具 {_relics} 件、附魔的道具 {_enchanted} 件");
+        L("- 死時的名號：" + (_craftRanks.Count == 0 ? "（沒有）" : string.Join("、", Craft.Ranks.Select(r => r.Name).Append(Craft.Divine).Where(_craftRanks.ContainsKey).Select(k => $"{k} {_craftRanks[k]}"))));
+        if (_works.Count > 0)
+        {
+            var sorted = _works.OrderBy(x => x).ToList();
+            L($"- 分布・作品（當過匠人的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
         }
         L();
         L("## 宮廷陰謀與毒殺（謀-1～謀-5）");

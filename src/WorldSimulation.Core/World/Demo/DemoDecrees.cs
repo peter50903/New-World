@@ -88,7 +88,16 @@ public enum DemoDecreeKind
     Incite = 27,
 
     /// <summary>New-World 謀-3：扶植傀儡——那個聚落的領袖被迫讓位給 <see cref="DemoDecree.Person"/>（性格軟弱的傀儡）。</summary>
-    Puppet = 28
+    Puppet = 28,
+
+    /// <summary>New-World 匠-5：打造傳說武具（聚落欄＝打造的地方；<see cref="DemoDecree.Policy"/>＝「道具名|武具名」；史書記下）。</summary>
+    Relic = 29,
+
+    /// <summary>New-World 匠-5：有人拿走了留在世上的傳說武具（或繼承人接手）。</summary>
+    RelicClaimed = 30,
+
+    /// <summary>New-World 匠-5：持有傳說武具的人死了，武具留在世上。</summary>
+    RelicReleased = 31
 }
 
 /// <summary>
