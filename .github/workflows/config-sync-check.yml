@@ -36,3 +36,5 @@ jobs:
         run: python3 tools/temp_inventory.py --selftest
       - name: TEMP 盤點（docs/TEMP_待裁決清單.md 須列出所有含 TEMP 的程式檔）
         run: python3 tools/temp_inventory.py --check
+      - name: 遊戲內容檢查（參-22：系列登錄、編號、名詞、可達性、禁用詞、docs/catalog 同步）
+        run: python3 tools/content.py check
