@@ -35,8 +35,8 @@ public sealed class TradeTests
         Assert.Equal("差", Trade.Mood(60));
         Assert.Equal(Trade.Goods["糧食"] * 3, Trade.Price("糧食", calm with { Famine = true }));
         Assert.Equal("布朗家商號", Trade.HouseOf("艾莉絲·布朗"));
-        Assert.Equal("夥計", Trade.RankOf(0, false));
-        Assert.Equal("掌櫃", Trade.RankOf(Trade.Ranks[2].Fame, false));
+        Assert.Equal("學徒", Trade.RankOf(0, false));
+        Assert.Equal("代理人", Trade.RankOf(Trade.Ranks[2].Fame, false));
         Assert.Equal(3, Trade.Level(0, true));
     }
 
@@ -51,7 +51,7 @@ public sealed class TradeTests
         Assert.True(s.HoldsForTest("商會階級=0"));
         s.ApplyForTest($"計數:商譽+{Trade.Ranks[1].Fame}");
         Assert.True(s.HoldsForTest("商會階級=1"));
-        Assert.Contains(s.TradeLines(), l => l.Contains("帳房", StringComparison.Ordinal));
+        Assert.Contains(s.TradeLines(), l => l.Contains("書記", StringComparison.Ordinal));
         // 商-1：存檔帶著商會。
         var (life, world) = LifeSave.Export(s);
         Assert.True(LifeSave.Import(life, world).HoldsForTest("商會階級=1"));

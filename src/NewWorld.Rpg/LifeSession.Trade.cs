@@ -70,7 +70,7 @@ public sealed partial class LifeSession
                     break;
                 c.House = $"{HereName}商會";
                 c.Biography.Add($"{Age} 歲：加入了{c.House}。");
-                result.Add($"你進了{c.House}當夥計。");
+                result.Add($"你進了{c.House}當學徒。");
                 break;
             case "創立商會":
                 c.House = Trade.HouseOf(c.Name);
