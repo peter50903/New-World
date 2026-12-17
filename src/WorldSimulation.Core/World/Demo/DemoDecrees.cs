@@ -73,7 +73,22 @@ public enum DemoDecreeKind
     Hoard = 22,
 
     /// <summary>New-World 商-6：商路——玩家在那個聚落開分號，那裡從此算市集（<see cref="DemoTrade"/>）。</summary>
-    TradePost = 23
+    TradePost = 23,
+
+    /// <summary>New-World 謀-3：毒殺——那個聚落的領袖中毒身亡，照當地繼承法另立。</summary>
+    Poison = 24,
+
+    /// <summary>New-World 謀-3：毒殺王后——史書記下（聚落欄＝王座所在）。</summary>
+    PoisonConsort = 25,
+
+    /// <summary>New-World 謀-3：毒殺王儲——史書記下；那個聚落（王座所在）在這位國君之後繼位時，原本最該繼位的子女不在了。</summary>
+    PoisonHeir = 26,
+
+    /// <summary>New-World 謀-3：挑撥叛變——那個臣屬一段時間忠誠扣分（<see cref="DemoDecree.TempIncitedLoyalty"/>）。</summary>
+    Incite = 27,
+
+    /// <summary>New-World 謀-3：扶植傀儡——那個聚落的領袖被迫讓位給 <see cref="DemoDecree.Person"/>（性格軟弱的傀儡）。</summary>
+    Puppet = 28
 }
 
 /// <summary>
@@ -91,6 +106,9 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
     /// <summary>【TEMP】權-16：提拔、廢黜、大赦對忠誠的影響與持續週數。</summary>
     public const int TempPromoteLoyalty = 15, TempDeposedLoyalty = -20, TempDeposeFearLoyalty = -5, TempAmnestyLoyalty = 5,
         TempLongWeeks = 52, TempShortWeeks = 26;
+
+    /// <summary>【TEMP】New-World 謀-3：受人挑撥的臣屬忠誠扣多少（<see cref="TempLongWeeks"/> 週內）。</summary>
+    public const int TempIncitedLoyalty = -30;
 
     /// <summary>權-14：求和的方式（<see cref="Policy"/> 欄）。空白＝舊的「求和」：攻方白和平、守方割地。</summary>
     public const string WhitePeace = "白和平", Surrender = "投降", Victory = "勝利議和";
@@ -114,6 +132,8 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
                 yield return new("國王任意廢黜貴族", TempDeposeFearLoyalty);
             else if (d.Kind == DemoDecreeKind.Amnesty && d.SettlementId == realmSeat && age < TempShortWeeks)
                 yield return new("大赦天下", TempAmnestyLoyalty);
+            else if (d.Kind == DemoDecreeKind.Incite && d.SettlementId == vassal && age < TempLongWeeks)
+                yield return new("受人挑撥", TempIncitedLoyalty); // New-World 謀-3
         }
     }
 

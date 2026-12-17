@@ -612,6 +612,7 @@ public sealed partial class LifeSession
         PlagueTick(result); // 疫-3、疫-4
         KnightTick(result); // 團-1、團-2、團-4
         TradeTick(result); // 商-3、商-4、商-7
+        CourtTick(result); // 謀-2、謀-4
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -675,7 +676,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -991,6 +992,9 @@ public sealed partial class LifeSession
                 or "借債" or "還債" or "免債" or "抄家":
                 ApplyTrade(effect, result); // 商-1～商-7
                 break;
+            case "進宮" or "離開宮廷" or "密謀" or "拉攏同謀" or "放棄陰謀" or "動手" or "陰謀敗露" or "中毒":
+                ApplyCourt(effect, result); // 謀-1～謀-4
+                break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
                 break;
@@ -1273,6 +1277,8 @@ public sealed partial class LifeSession
             "商會" => c.House.Length == 0 ? "無" : "任何", // 商-1
             "貨物" => c.Cargo.Length == 0 ? "無" : c.Cargo, // 商-2
             "行情" => MoodText,
+            "宮廷" => c.Court.Length == 0 ? "無" : c.Court, // 謀-1
+            "陰謀" => c.Scheme.Length == 0 ? "無" : c.Scheme, // 謀-2
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
@@ -1287,7 +1293,7 @@ public sealed partial class LifeSession
         if (text is not null)
         {
             var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|');
-            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" or "貨物" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
+            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" or "貨物" or "宮廷" or "陰謀" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
             return condition.Op == "=" ? match : !match;
         }
         return condition.Key switch

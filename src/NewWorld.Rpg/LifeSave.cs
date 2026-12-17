@@ -62,6 +62,12 @@ public sealed record LifeSaveData
     public int HoardSettlement { get; init; }
     public int HoardDay { get; init; }
 
+    /// <summary>謀-1、謀-2：宮廷的職位與陰謀（舊存檔沒有＝沒有）。</summary>
+    public string? Court { get; init; }
+    public string? Scheme { get; init; }
+    public int SchemeSeat { get; init; }
+    public string? SchemeVictim { get; init; }
+
     /// <summary>教-3、教-4：邪教（舊存檔沒有＝不在邪教裡）。</summary>
     public CultSave? Cult { get; init; }
     public string? CultWritten { get; init; }
@@ -278,6 +284,10 @@ public sealed partial class LifeSession
             Branches = c.Branches.ToArray(),
             HoardSettlement = c.HoardSettlement,
             HoardDay = c.HoardDay,
+            Court = c.Court,
+            Scheme = c.Scheme,
+            SchemeSeat = c.SchemeSeat,
+            SchemeVictim = c.SchemeVictim,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
             Deeds = c.Deeds.ToArray(),
@@ -384,6 +394,10 @@ public sealed partial class LifeSession
         c.Branches.AddRange(data.Branches ?? Array.Empty<int>());
         c.HoardSettlement = data.HoardSettlement;
         c.HoardDay = data.HoardDay;
+        c.Court = data.Court is { } post && Court.Posts.Contains(post) ? post : "";
+        c.Scheme = data.Scheme is { } scheme && Court.Targets.Contains(scheme) ? scheme : "";
+        c.SchemeSeat = c.Scheme.Length == 0 ? 0 : data.SchemeSeat;
+        c.SchemeVictim = c.Scheme.Length == 0 ? "" : data.SchemeVictim ?? "";
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
         c.Deeds.AddRange(data.Deeds);

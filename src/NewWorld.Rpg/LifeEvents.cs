@@ -8,7 +8,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "未成年子女", "殘疾", "船級", "騎士團階級", "商會階級" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親", "邪教", "邪教身分", "邪神", "邪神暗", "當地邪教", "血脈", "血脈名", "港口", "船", "私掠", "航線封鎖", "瘟疫", "騎士團", "當地騎士團", "誓言", "國君", "商會", "貨物", "行情", "國君性格" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親", "邪教", "邪教身分", "邪神", "邪神暗", "當地邪教", "血脈", "血脈名", "港口", "船", "私掠", "航線封鎖", "瘟疫", "騎士團", "當地騎士團", "誓言", "國君", "商會", "貨物", "行情", "國君性格", "宮廷", "陰謀" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -118,6 +118,8 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                     "貨物" => Trade.GoodNames.Append("任何").Append("無").ToArray(), // 商-2
                     "行情" => new[] { "好", "平", "差" },
                     "國君性格" => LifeSession.RulerTraitNames.ToArray(), // 商-7
+                    "宮廷" => Court.Posts.Append("任何").Append("無").ToArray(), // 謀-1
+                    "陰謀" => Court.Targets.Append("任何").Append("無").ToArray(), // 謀-2
                     _ => null,
                 };
                 if (cultValues is not null && value.Split('|').FirstOrDefault(v => !cultValues.Contains(v)) is { } badCult)
@@ -186,7 +188,8 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
         if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚" or "對方已婚" or "姦情敗露"
             or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜" or "解除詛咒" or "吸血" or "失控傷人"
             or "沉船" or "私掠許可" or "招安" or "討伐海怪" or "瘟疫爆發" or "散播瘟疫" or "遏止瘟疫" or "染疫" or "治好瘟疫" or "加入騎士團" or "離開騎士團" or "違誓" or "發起聖戰"
-            or "加入商會" or "創立商會" or "離開商會" or "出貨" or "跑商" or "失去貨物" or "撤資" or "囤糧" or "開分號" or "借債" or "還債" or "免債" or "抄家")
+            or "加入商會" or "創立商會" or "離開商會" or "出貨" or "跑商" or "失去貨物" or "撤資" or "囤糧" or "開分號" or "借債" or "還債" or "免債" or "抄家"
+            or "離開宮廷" or "拉攏同謀" or "放棄陰謀" or "動手" or "陰謀敗露" or "中毒")
             return new LifeEffect(text, "", 0);
         // 人-1、人-2：結識:關係[:名字[:男|女]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
         if (text.StartsWith("結識:", StringComparison.Ordinal) && text.Length > 3)
@@ -213,7 +216,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
         }
         // 會-4：刺殺:領主|國君；會-5：落網:竊盜|刺殺|海盜；血-1：轉化:吸血鬼|狼人|頂點；海-5：劫掠:商船|港口。
         foreach (var (prefix, allowed) in new[] { ("刺殺:", Guilds.Targets), ("落網:", Guilds.Crimes), ("轉化:", (IReadOnlyList<string>)new[] { "吸血鬼", "狼人", "頂點" }),
-            ("劫掠:", Seafaring.Prey), ("進貨:", Trade.GoodNames), ("投資:", Trade.Ventures.Keys.ToArray()), ("放貸:", new[] { "國王", "貴族" }) })
+            ("劫掠:", Seafaring.Prey), ("進貨:", Trade.GoodNames), ("投資:", Trade.Ventures.Keys.ToArray()), ("放貸:", new[] { "國王", "貴族" }), ("進宮:", Court.Posts), ("密謀:", Court.Targets) })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal))
                 continue;

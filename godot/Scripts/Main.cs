@@ -1407,6 +1407,13 @@ public partial class Main : Control
             lines.Add("【瘟疫與醫者】");
             lines.AddRange(plagueLines);
         }
+        // 謀-1、謀-2：宮廷與陰謀。
+        if (session.CourtLines().ToList() is { Count: > 0 } courtLines)
+        {
+            lines.Add("");
+            lines.Add("【宮廷】");
+            lines.AddRange(courtLines);
+        }
         // 商-1～商-7：商會、貨物、投資、放貸、欠債。
         if (session.TradeLines().ToList() is { Count: > 0 } tradeLines)
         {

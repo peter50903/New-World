@@ -368,6 +368,8 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺", DemoDecreeKind.PirateRaid => "海盜劫掠", DemoDecreeKind.SlaySeaMonster => "討伐海怪",
                 DemoDecreeKind.Outbreak => "瘟疫爆發", DemoDecreeKind.PlagueEnd => "遏止瘟疫",
                 DemoDecreeKind.WarChest => "軍費", DemoDecreeKind.Hoard => "囤糧", DemoDecreeKind.TradePost => "商路",
+                DemoDecreeKind.Poison => "毒殺", DemoDecreeKind.PoisonConsort => "毒殺王后", DemoDecreeKind.PoisonHeir => "毒殺王儲",
+                DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
@@ -403,6 +405,7 @@ public sealed class PlaytestReport
         NotePlague(c);
         NoteKnights(c);
         NoteTrade(c);
+        NoteCourt(c);
         FinishFeel(s);
         _ = policy;
     }
@@ -538,6 +541,34 @@ public sealed class PlaytestReport
             _cured.Add(cured);
             Add(_medicRanks, c.Titles.Contains("神醫") ? "神醫" : Plague.RankOf(cured));
         }
+    }
+
+    /// <summary>謀-1～謀-5：宮廷陰謀與毒殺的統計（從生平、標記與計數讀）。</summary>
+    private readonly Dictionary<string, int> _schemes = new(StringComparer.Ordinal), _strikes = new(StringComparer.Ordinal);
+    private int _courtiers, _plotters, _exposed, _hunted, _poisoned, _poisoners;
+
+    private void NoteCourt(Character c)
+    {
+        if (c.Biography.Any(l => l.Contains("：進了", StringComparison.Ordinal) && l.Contains("的宮廷", StringComparison.Ordinal)))
+            _courtiers++;
+        var plotted = c.Biography.Where(l => l.Contains("：開始密謀", StringComparison.Ordinal)).ToList();
+        if (plotted.Count > 0)
+            _plotters++;
+        foreach (var line in plotted)
+            Add(_schemes, line[(line.IndexOf("開始密謀", StringComparison.Ordinal) + 4)..].TrimEnd('。'));
+        foreach (var line in c.Biography.Where(l => l.Contains("得手（", StringComparison.Ordinal)))
+        {
+            var start = line.IndexOf('：') + 1;
+            Add(_strikes, line[start..line.IndexOf("得手", StringComparison.Ordinal)]);
+        }
+        if (c.Biography.Any(l => l.Contains("的陰謀敗露了", StringComparison.Ordinal) || l.Contains("的陰謀走漏了風聲", StringComparison.Ordinal)))
+            _exposed++;
+        if (c.Flags.Contains("有人要毒你"))
+            _hunted++;
+        if (c.CauseOfDeath == "中毒身亡")
+            _poisoned++;
+        if (c.Counters.GetValueOrDefault("毒殺") >= Court.TempPoisoner)
+            _poisoners++;
     }
 
     /// <summary>商-1～商-8：商會與貿易的統計（從生平、標記與計數讀）。</summary>
@@ -962,6 +993,11 @@ public sealed class PlaytestReport
             var sorted = _bloodHunts.OrderBy(x => x).ToList();
             L($"- 分布・獵殺血族（獵過的人生）：中位 {At(sorted, 0.5)}／前 20% {At(sorted, 0.8)}／前 5% {At(sorted, 0.95)}／最多 {sorted[^1]}");
         }
+        L();
+        L("## 宮廷陰謀與毒殺（謀-1～謀-5）");
+        L($"- 進過宮廷的人生 {Pct(_courtiers)}；密謀過 {Pct(_plotters)}；陰謀敗露 {Pct(_exposed)}；被人盯上要毒死 {Pct(_hunted)}；中毒身亡 {Pct(_poisoned)}；毒師 {_poisoners}");
+        L("- 密謀的目標：" + (_schemes.Count == 0 ? "（沒有）" : string.Join("、", Court.Targets.Where(_schemes.ContainsKey).Select(k => $"{k} {_schemes[k]}"))));
+        L("- 得手：" + (_strikes.Count == 0 ? "（沒有）" : string.Join("、", Court.Targets.Where(_strikes.ContainsKey).Select(k => $"{k} {_strikes[k]}"))));
         L();
         L("## 商會與貿易（商-1～商-8）");
         L($"- 進過商會的人生 {Pct(_merchants)}（自己開商號 {_founders}）；賺過商利的人生 {Pct(_traders)}；放過貸 {Pct(_lenders)}、遇過賴帳 {Pct(_badDebts)}、國王還過錢 {Pct(_repaid)}；入股過 {Pct(_investors)}；囤過糧 {Pct(_hoarders)}；開了 {_branches} 間分號；破產 {Pct(_bankrupt)}；被盯上家產 {Pct(_seized)}");

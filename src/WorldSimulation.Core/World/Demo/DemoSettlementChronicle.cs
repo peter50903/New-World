@@ -113,6 +113,7 @@ public sealed record DemoSettlementChronicle(
             or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid // New-World 業-9、海-5
             or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded // New-World 疫-1
             or DemoSettlementEventKind.Hoarding or DemoSettlementEventKind.TradePostOpened or DemoSettlementEventKind.WarChestLent // New-World 商-4～商-6
+            or DemoSettlementEventKind.CourtPoisoning // New-World 謀-3
             or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
             or DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
             or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
@@ -140,7 +141,8 @@ public sealed record DemoSettlementChronicle(
                     or DemoSettlementEventKind.DragonLairFounded or DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonSlain
                     or DemoSettlementEventKind.DragonOccupied or DemoSettlementEventKind.PlayerLegend or DemoSettlementEventKind.PirateRaid
                     or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded
-                    or DemoSettlementEventKind.Hoarding or DemoSettlementEventKind.TradePostOpened or DemoSettlementEventKind.WarChestLent => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96、08-98 章；New-World 怪-15～怪-18
+                    or DemoSettlementEventKind.Hoarding or DemoSettlementEventKind.TradePostOpened or DemoSettlementEventKind.WarChestLent
+                    or DemoSettlementEventKind.CourtPoisoning => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96、08-98 章；New-World 怪-15～怪-18
                 DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
                     or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
                     or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded
