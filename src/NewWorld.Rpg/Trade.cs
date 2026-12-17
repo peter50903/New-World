@@ -9,8 +9,8 @@ public sealed record TradeLoan(string Debtor, int Realm, long Ruler, long Amount
 /// <summary>New-World 商-1～商-7：商會的階級、貨物與行情、投資、放貸、債務。</summary>
 public static class Trade
 {
-    /// <summary>【TEMP】商-1：商會的階級與商譽門檻（學徒、書記、代理人、大師；會長由事件奪得或自己開商會；使用者 2026-12-17：大師是所有職業都要經過的一階）。</summary>
-    public static readonly IReadOnlyList<(string Name, int Fame)> Ranks = new[] { ("學徒", 0), ("書記", 5), ("代理人", 15), ("大師", 25) };
+    /// <summary>商-1、職-6：商會的階級與商譽門檻（學徒、書記、代理人、大師；會長由事件奪得或自己開商會；數值在 professions.csv）。</summary>
+    public static readonly IReadOnlyList<(string Name, int Fame)> Ranks = Professions.Ladder("商會").Select(r => (Name: r.Name, Fame: r.Threshold)).ToArray();
 
     /// <summary>商-1：會長（標記「商會會長」，階級 3）。</summary>
     public const string Master = "會長", MasterFlag = "商會會長";

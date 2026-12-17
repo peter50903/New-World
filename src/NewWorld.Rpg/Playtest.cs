@@ -1059,7 +1059,7 @@ public sealed class PlaytestReport
         L($"- 出生在靠海聚落的人生 {Pct(_bornCoastal)}、死時在靠海聚落 {Pct(_diedCoastal)}；世界裡（第一個人生死時）有港口的聚落 {_ports}、靠海的聚落 {_coastal}");
         L($"- 有過船的人生 {Pct(_shipEver)}；沉過的船 {_sunk}；葬身大海 {Pct(_drowned)}；當過海盜 {Pct(_pirates)}；拿過私掠許可 {Pct(_marques)}；劫掠港口 {_portRaids} 次；討伐過海怪 {_seaMonsters}；尋得寶藏 {_treasures}");
         L("- 死時的船：" + (_shipsAtDeath.Count == 0 ? "（沒有）" : string.Join("、", _shipsAtDeath.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))));
-        L("- 死時的海盜名號：" + (_pirateRanks.Count == 0 ? "（沒有）" : string.Join("、", new[] { "水手", "大副", "大師", "船長", "海盜王" }.Where(_pirateRanks.ContainsKey).Select(k => $"{k} {_pirateRanks[k]}"))));
+        L("- 死時的海盜名號：" + (_pirateRanks.Count == 0 ? "（沒有）" : string.Join("、", Professions.Ladder("海盜").Select(r => r.Name).Concat(Professions.Specials("海盜")).Where(_pirateRanks.ContainsKey).Select(k => $"{k} {_pirateRanks[k]}"))));
         if (_plunders.Count > 0)
         {
             var sorted = _plunders.OrderBy(x => x).ToList();
