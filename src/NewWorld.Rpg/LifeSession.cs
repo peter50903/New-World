@@ -613,6 +613,7 @@ public sealed partial class LifeSession
         KnightTick(result); // 團-1、團-2、團-4
         TradeTick(result); // 商-3、商-4、商-7
         CourtTick(result); // 謀-2、謀-4
+        CraftTick(); // 匠-2
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -676,7 +677,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -992,6 +993,9 @@ public sealed partial class LifeSession
                 or "借債" or "還債" or "免債" or "抄家":
                 ApplyTrade(effect, result); // 商-1～商-7
                 break;
+            case "學藝" or "打造" or "打壞" or "尋得傳說武具":
+                ApplyCraft(effect, result); // 匠-1～匠-5
+                break;
             case "進宮" or "離開宮廷" or "密謀" or "拉攏同謀" or "放棄陰謀" or "動手" or "陰謀敗露" or "中毒":
                 ApplyCourt(effect, result); // 謀-1～謀-4
                 break;
@@ -1233,6 +1237,7 @@ public sealed partial class LifeSession
             "船級" => Seafaring.Tier(c.Ship), // 海-2
             "騎士團階級" => OrderLevel, // 團-1
             "商會階級" => HouseLevel, // 商-1
+            "匠人階級" => CraftLevel, // 匠-2
             "戰況" => RealmTop is { } scoreTop && World.WarOf(scoreTop) is { } war ? war.Score : 0,
             "臣屬" => RealmTop is { } vassalTop ? World.VassalLoyalties(vassalTop).Count : 0,
             _ when condition.Key.StartsWith("計數:", StringComparison.Ordinal) => c.Counters.GetValueOrDefault(condition.Key[3..]),
@@ -1279,6 +1284,8 @@ public sealed partial class LifeSession
             "行情" => MoodText,
             "宮廷" => c.Court.Length == 0 ? "無" : c.Court, // 謀-1
             "陰謀" => c.Scheme.Length == 0 ? "無" : c.Scheme, // 謀-2
+            "匠人" => c.Craft.Length == 0 ? "無" : c.Craft, // 匠-1
+            "傳說武具" => FreeRelics.Count > 0 ? "有" : "無", // 匠-5
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
@@ -1293,7 +1300,7 @@ public sealed partial class LifeSession
         if (text is not null)
         {
             var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|');
-            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" or "貨物" or "宮廷" or "陰謀" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
+            var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" or "貨物" or "宮廷" or "陰謀" or "匠人" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
             return condition.Op == "=" ? match : !match;
         }
         return condition.Key switch
@@ -1632,6 +1639,7 @@ public sealed partial class LifeSession
     private void Pass()
     {
         WriteLegend(); // 業-9
+        ReleaseRelics(); // 匠-5
         _ruledAtDeath = RuledSettlements;
         foreach (var id in RuledSettlements)
             World.IssueDecree(DemoDecreeKind.Passing, id, $"{Character.Name}辭世", Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));

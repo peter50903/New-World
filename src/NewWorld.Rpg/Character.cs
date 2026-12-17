@@ -161,6 +161,11 @@ public sealed class Character
     public List<TradeLoan> Loans { get; } = new();
     public List<int> Branches { get; } = new();
 
+    /// <summary>匠-1：行當（不是匠人＝空）；匠-4：附魔（道具 → 加的技能）；匠-5：傳說武具的名字（道具 → 名字）。</summary>
+    public string Craft { get; set; } = "";
+    public Dictionary<string, string> Enchants { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> Relics { get; } = new(StringComparer.Ordinal);
+
     /// <summary>謀-1：宮廷的職位（不在宮廷＝空）；謀-2：陰謀的目標、對象所在（聚落）、對象（沒有陰謀＝空）。</summary>
     public string Court { get; set; } = "";
     public string Scheme { get; set; } = "";
@@ -219,7 +224,9 @@ public sealed class Character
             => names.Distinct().Sum(n => catalog.Glossary.TryGetValue((category, n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
         // 人-13：效忠的人，強項成了你的助力。
         var sworn = People.Count(p => p.Alive && p.Relation == "效忠" && Nemesis.SkillOf(p.Strength) == key) * Nemesis.TempSwornBonus;
-        return Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + Sum("血脈", new[] { Bloodline }) + Sum("船", new[] { Ship }) + sworn;
+        // 匠-4：附魔的武具，穿戴時多一項技能。
+        var enchanted = ActiveItems(catalog).Distinct().Count(n => Enchants.TryGetValue(n, out var skill) && skill == key) * NewWorld.Rpg.Craft.TempEnchantBonus;
+        return enchanted + Sum("道具", ActiveItems(catalog)) + Sum("專長", Feats) + Sum("特質", Traits) + Sum("部屬", Followers) + Sum("稱號", Titles) + Sum("殘疾", Disabilities) + Sum("血脈", new[] { Bloodline }) + Sum("船", new[] { Ship }) + sworn;
     }
 
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>

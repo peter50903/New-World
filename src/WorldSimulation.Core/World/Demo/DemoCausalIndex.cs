@@ -400,7 +400,8 @@ public sealed class DemoCausalIndex
             case DemoSettlementEventKind.TradePostOpened: // New-World 商-6
             case DemoSettlementEventKind.WarChestLent: // New-World 商-4
             case DemoSettlementEventKind.CourtPoisoning: // New-World 謀-3
-                return parent is null && e.Count == 0 ? null : "商會與宮廷的作為是根因，事件人數欄是 0";
+            case DemoSettlementEventKind.RelicForged: // New-World 匠-5
+                return parent is null && e.Count == 0 ? null : "商會、宮廷與匠人的作為是根因，事件人數欄是 0";
             case DemoSettlementEventKind.DragonLairFounded: // New-World 怪-15、怪-17、怪-18
             case DemoSettlementEventKind.DragonSlain:
             case DemoSettlementEventKind.DragonOccupied:

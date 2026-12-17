@@ -392,7 +392,10 @@ public enum DemoSettlementEventKind
     WarChestLent = 76,
 
     /// <summary>New-World 謀-3：宮廷裡的毒殺——王后或王儲中毒身亡（記在王座所在；人數欄＝0；根因）。</summary>
-    CourtPoisoning = 77
+    CourtPoisoning = 77,
+
+    /// <summary>New-World 匠-5：名匠打造了傳說武具（人數欄＝0；根因）。</summary>
+    RelicForged = 78
 }
 
 /// <summary>
@@ -448,6 +451,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.Plague or DemoSettlementEventKind.PlagueEnded // New-World 疫-1
                 or DemoSettlementEventKind.Hoarding or DemoSettlementEventKind.TradePostOpened or DemoSettlementEventKind.WarChestLent // New-World 商-4～商-6
                 or DemoSettlementEventKind.CourtPoisoning // New-World 謀-3
+                or DemoSettlementEventKind.RelicForged // New-World 匠-5
                 or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
                 or DemoSettlementEventKind.EmpireFortune // 第 08-107 章

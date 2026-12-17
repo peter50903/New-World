@@ -1407,6 +1407,13 @@ public partial class Main : Control
             lines.Add("【瘟疫與醫者】");
             lines.AddRange(plagueLines);
         }
+        // 匠-1～匠-5：行當、名號、傳說武具、附魔。
+        if (session.CraftLines().ToList() is { Count: > 0 } craftLines)
+        {
+            lines.Add("");
+            lines.Add("【匠人】");
+            lines.AddRange(craftLines);
+        }
         // 謀-1、謀-2：宮廷與陰謀。
         if (session.CourtLines().ToList() is { Count: > 0 } courtLines)
         {

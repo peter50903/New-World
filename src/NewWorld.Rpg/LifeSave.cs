@@ -62,6 +62,11 @@ public sealed record LifeSaveData
     public int HoardSettlement { get; init; }
     public int HoardDay { get; init; }
 
+    /// <summary>匠-1、匠-4、匠-5：行當、附魔（「道具|技能」）、傳說武具（「道具|名字」）（舊存檔沒有＝沒有）。</summary>
+    public string? Craft { get; init; }
+    public string[] Enchants { get; init; } = Array.Empty<string>();
+    public string[] Relics { get; init; } = Array.Empty<string>();
+
     /// <summary>謀-1、謀-2：宮廷的職位與陰謀（舊存檔沒有＝沒有）。</summary>
     public string? Court { get; init; }
     public string? Scheme { get; init; }
@@ -284,6 +289,9 @@ public sealed partial class LifeSession
             Branches = c.Branches.ToArray(),
             HoardSettlement = c.HoardSettlement,
             HoardDay = c.HoardDay,
+            Craft = c.Craft,
+            Enchants = c.Enchants.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}|{kv.Value}").ToArray(),
+            Relics = c.Relics.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}|{kv.Value}").ToArray(),
             Court = c.Court,
             Scheme = c.Scheme,
             SchemeSeat = c.SchemeSeat,
@@ -394,6 +402,11 @@ public sealed partial class LifeSession
         c.Branches.AddRange(data.Branches ?? Array.Empty<int>());
         c.HoardSettlement = data.HoardSettlement;
         c.HoardDay = data.HoardDay;
+        c.Craft = data.Craft is { } trade && NewWorld.Rpg.Craft.Trades.ContainsKey(trade) ? trade : "";
+        foreach (var pair in (data.Enchants ?? Array.Empty<string>()).Select(x => x.Split('|')).Where(x => x.Length == 2))
+            c.Enchants[pair[0]] = pair[1];
+        foreach (var pair in (data.Relics ?? Array.Empty<string>()).Select(x => x.Split('|')).Where(x => x.Length == 2))
+            c.Relics[pair[0]] = pair[1];
         c.Court = data.Court is { } post && Court.Posts.Contains(post) ? post : "";
         c.Scheme = data.Scheme is { } scheme && Court.Targets.Contains(scheme) ? scheme : "";
         c.SchemeSeat = c.Scheme.Length == 0 ? 0 : data.SchemeSeat;

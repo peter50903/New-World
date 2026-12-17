@@ -90,6 +90,9 @@ public sealed partial class LifeSession
         new("幕後之手", false, "", s => s.Character.Counters.GetValueOrDefault("扶植傀儡") > 0), // 謀-5
         new("毒師", false, "", s => s.Character.Counters.GetValueOrDefault("毒殺") >= Court.TempPoisoner),
         new("識破陰謀", false, "", s => s.Character.Counters.GetValueOrDefault("揪出主使") > 0),
+        new("一代名匠", false, "", s => s.CraftLevel >= Craft.Ranks.Count - 1), // 匠-6
+        new("傳說之作", false, "", s => s.Character.Counters.GetValueOrDefault("傳說之作") > 0),
+        new("神匠", true, "成了打出神器的神匠", s => s.Character.Titles.Contains(Craft.Divine)),
         new("海盜王", true, "成了七海的海盜王", s => s.Character.Titles.Contains("海盜王")), // 海-4
         new("私掠船長", false, "", s => s.Character.Counters.GetValueOrDefault("私掠") >= Seafaring.TempPrivateer), // 海-6
         new("海怪剋星", false, "", s => s.Character.Counters.GetValueOrDefault("討伐海怪") > 0), // 海-7：寫回世界時史書已經記下
