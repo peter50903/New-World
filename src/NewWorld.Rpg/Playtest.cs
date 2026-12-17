@@ -59,6 +59,9 @@ public sealed record PlaytestOptions
     /// <summary>參-14：一生結束後接續子女，最多幾代（1＝不接續）。</summary>
     public int Generations { get; init; } = 1;
 
+    /// <summary>參-23：會動的世界裡同時跑幾個人生（各自一份世界；報告和一個一個跑的相同）。凍結世界一律一個一個跑。</summary>
+    public int Parallel { get; init; } = 1;
+
     /// <summary>罕見的世界大事：一生多半遇不到一次。</summary>
     public static readonly IReadOnlySet<string> RareWorldFlags = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -86,97 +89,140 @@ public static class Playtest
         var report = new PlaytestReport(options, catalog, living);
         // 參-11：會動的世界——每個人生讀出同一個世界的一份副本（存檔一次、讀檔多次）。
         var baseSave = options.Live ? world.ExportTempSave() : null;
-        for (var i = 0; i < options.Lives; i++)
+        // 參-23：會動的世界可以同時跑好幾個人生（各自一份世界），報告依人生順序合併，和一個一個跑的逐字相同。
+        var workers = options.Live ? Math.Clamp(options.Parallel, 1, options.Lives) : 1;
+        if (workers == 1)
         {
-            if (baseSave is not null)
-                world = DemoObserverWorld.ImportPreverifiedTempSave(baseSave);
-            progress?.Invoke(i);
-            var policy = (Policy)(i % 3);
-            var random = new Dice(options.Seed, i);
-            // 六族輪流；這個世界住不到的種族，就照常出生後把種族改掉（外族待遇看當地）。
-            var race = races[i / 3 % races.Count];
-            var life = start with { StartNumber = (ulong)i + 1, Race = living.Contains(race) ? race : null };
-            LifeSession session;
+            for (var i = 0; i < options.Lives; i++)
+            {
+                var lineWorld = baseSave is not null ? DemoObserverWorld.ImportPreverifiedTempSave(baseSave) : world;
+                progress?.Invoke(i);
+                RunLine(i, options, catalog, start, races, living, lineWorld, report);
+            }
+            return report;
+        }
+        var parts = new PlaytestReport[options.Lives];
+        var next = -1;
+        var finished = 0;
+        Exception? failure = null;
+        var threads = Enumerable.Range(0, workers).Select(_ => new Thread(() =>
+        {
             try
             {
-                var born = NewLifeStarter.Born(world, life);
-                if (born.Player.Race != race)
-                    born = born with { Player = born.Player with { Race = race } };
-                session = LifeSession.Start(born, life, catalog);
+                for (int i; Volatile.Read(ref failure) is null && (i = Interlocked.Increment(ref next)) < options.Lives;)
+                {
+                    var part = new PlaytestReport(options, catalog, living);
+                    RunLine(i, options, catalog, start, races, living, DemoObserverWorld.ImportPreverifiedTempSave(baseSave!), part);
+                    parts[i] = part;
+                    lock (parts)
+                        progress?.Invoke(++finished);
+                }
+            }
+            catch (Exception e)
+            {
+                Interlocked.CompareExchange(ref failure, e, null);
+            }
+        }, TempWorkerStackBytes)).ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        foreach (var part in parts)
+            report.MergeFrom(part);
+        return report;
+    }
+
+    /// <summary>【TEMP】參-23：平行跑人生的執行緒堆疊（和主執行緒一樣寬裕）。</summary>
+    private const int TempWorkerStackBytes = 16 * 1024 * 1024;
+
+    /// <summary>參-11、參-14：一條人生線——出生、一代一代玩到結束，全部記進 <paramref name="report"/>。</summary>
+    private static void RunLine(int i, PlaytestOptions options, LifeCatalog catalog, NewLifeOptions start, IReadOnlyList<string> races,
+        List<string> living, DemoObserverWorld world, PlaytestReport report)
+    {
+        var policy = (Policy)(i % 3);
+        var random = new Dice(options.Seed, i);
+        // 六族輪流；這個世界住不到的種族，就照常出生後把種族改掉（外族待遇看當地）。
+        var race = races[i / 3 % races.Count];
+        var life = start with { StartNumber = (ulong)i + 1, Race = living.Contains(race) ? race : null };
+        LifeSession session;
+        try
+        {
+            var born = NewLifeStarter.Born(world, life);
+            if (born.Player.Race != race)
+                born = born with { Player = born.Player with { Race = race } };
+            session = LifeSession.Start(born, life, catalog);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            report.Crash(i, "出生", e);
+            return;
+        }
+        // 參-14：一生結束後接續子女，最多 Generations 代。
+        for (var generation = 1; ; generation++)
+        {
+            session.FrozenWorld = !options.Live;
+            if (!options.Live)
+                session.ExtraWorldFlags = () => LifeSession.WorldFlags
+                    .Where(f => random.Next(100000) < options.PermilleOf(f) * 100).ToArray();
+            var presented = new HashSet<string>(StringComparer.Ordinal);
+            session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
+            session.OnResolve = report.Resolved;
+            session.OnWorldFlags = report.WorldFlagsSeen;
+            ChildInfo? next = null;
+            try
+            {
+                var crowned = generation > 1;
+                var adultPeriods = 0;
+                var lastAge = session.Age;
+                while (!session.Ended && session.ChoicesMade < options.MaxChoices)
+                {
+                    if (options.Rulers && !crowned && session.Age >= session.AdultYears)
+                    {
+                        session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
+                        crowned = true;
+                    }
+                    if (session.Ageless && session.Age >= PlaytestReport.AgelessYears)
+                        break; // 血-2、物-4：不老的人生（純血、始祖、真神）活到這裡就收尾，不算卡住
+                    if (session.Age != lastAge && session.Age >= session.AdultYears)
+                    {
+                        lastAge = session.Age;
+                        if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
+                            break;
+                    }
+                    report.Chose(session); // 參-19：這個選擇是什麼
+                    var pick = Pick(session, policy, random);
+                    // 參-16：這個選擇帶來的偉業與道具記在哪個事件、哪個選項上。
+                    var source = session.PresentedEvent is { } shown
+                        ? $"{shown.Id}〈{shown.Title}〉「{LifeText.Plain(session.Prompt.Choices[pick].Text)}」"
+                        : $"（{session.Prompt.Title}）";
+                    var deedsBefore = session.Character.Deeds.Count;
+                    var itemsBefore = session.Character.Items.ToHashSet(StringComparer.Ordinal);
+                    session.Choose(pick);
+                    report.Gained(source, session.Character.Deeds.Skip(deedsBefore),
+                        session.Character.Items.Where(i => !itemsBefore.Contains(i)).Distinct(StringComparer.Ordinal));
+                }
+                next = session.Ended && generation < options.Generations ? session.LawHeir ?? session.LivingChildren.FirstOrDefault() : null;
+                report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices,
+                    generation: generation, lastOfLine: next is null, seen: presented);
+            }
+            catch (Exception e)
+            {
+                report.Crash(i, $"第 {generation} 代 {session.Age} 歲、第 {session.ChoicesMade} 個選擇（{session.Prompt.Title}）", e);
+            }
+            if (next is null)
+                break;
+            try
+            {
+                var heir = next == session.LawHeir;
+                session = LifeSession.ContinueAs(session, next);
+                report.Continued(session, heir);
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException)
             {
-                report.Crash(i, "出生", e);
-                continue;
-            }
-            // 參-14：一生結束後接續子女，最多 Generations 代。
-            for (var generation = 1; ; generation++)
-            {
-                session.FrozenWorld = !options.Live;
-                if (!options.Live)
-                    session.ExtraWorldFlags = () => LifeSession.WorldFlags
-                        .Where(f => random.Next(100000) < options.PermilleOf(f) * 100).ToArray();
-                var presented = new HashSet<string>(StringComparer.Ordinal);
-                session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
-                session.OnResolve = report.Resolved;
-                session.OnWorldFlags = report.WorldFlagsSeen;
-                ChildInfo? next = null;
-                try
-                {
-                    var crowned = generation > 1;
-                    var adultPeriods = 0;
-                    var lastAge = session.Age;
-                    while (!session.Ended && session.ChoicesMade < options.MaxChoices)
-                    {
-                        if (options.Rulers && !crowned && session.Age >= session.AdultYears)
-                        {
-                            session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
-                            crowned = true;
-                        }
-                        if (session.Ageless && session.Age >= PlaytestReport.AgelessYears)
-                            break; // 血-2、物-4：不老的人生（純血、始祖、真神）活到這裡就收尾，不算卡住
-                        if (session.Age != lastAge && session.Age >= session.AdultYears)
-                        {
-                            lastAge = session.Age;
-                            if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
-                                break;
-                        }
-                        report.Chose(session); // 參-19：這個選擇是什麼
-                        var pick = Pick(session, policy, random);
-                        // 參-16：這個選擇帶來的偉業與道具記在哪個事件、哪個選項上。
-                        var source = session.PresentedEvent is { } shown
-                            ? $"{shown.Id}〈{shown.Title}〉「{LifeText.Plain(session.Prompt.Choices[pick].Text)}」"
-                            : $"（{session.Prompt.Title}）";
-                        var deedsBefore = session.Character.Deeds.Count;
-                        var itemsBefore = session.Character.Items.ToHashSet(StringComparer.Ordinal);
-                        session.Choose(pick);
-                        report.Gained(source, session.Character.Deeds.Skip(deedsBefore),
-                            session.Character.Items.Where(i => !itemsBefore.Contains(i)).Distinct(StringComparer.Ordinal));
-                    }
-                    next = session.Ended && generation < options.Generations ? session.LawHeir ?? session.LivingChildren.FirstOrDefault() : null;
-                    report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices,
-                        generation: generation, lastOfLine: next is null, seen: presented);
-                }
-                catch (Exception e)
-                {
-                    report.Crash(i, $"第 {generation} 代 {session.Age} 歲、第 {session.ChoicesMade} 個選擇（{session.Prompt.Title}）", e);
-                }
-                if (next is null)
-                    break;
-                try
-                {
-                    var heir = next == session.LawHeir;
-                    session = LifeSession.ContinueAs(session, next);
-                    report.Continued(session, heir);
-                }
-                catch (Exception e) when (e is InvalidOperationException or ArgumentException)
-                {
-                    report.Crash(i, $"第 {generation + 1} 代接續", e);
-                    break;
-                }
+                report.Crash(i, $"第 {generation + 1} 代接續", e);
+                break;
             }
         }
-        return report;
     }
 
     internal enum Policy { Random, Good, Evil }
@@ -253,6 +299,73 @@ public sealed class PlaytestReport
 
     public int Lives { get; private set; }
     public IReadOnlyList<string> Crashes => _crashes;
+
+    /// <summary>參-23：設定本身與只在一個人生裡暫存的欄位（每生結束就清空），合併時略過。</summary>
+    private static readonly HashSet<string> MergeSkip = new(StringComparer.Ordinal)
+    {
+        nameof(_options), nameof(_catalog), nameof(_races), nameof(_lastCounted), nameof(_lifeKinds), nameof(_lifeTimes), nameof(_lifeFlags),
+    };
+
+    /// <summary>參-23：世界本身的數字（第一個人生死時量的），合併時取第一個量到的。</summary>
+    private static readonly HashSet<string> MergeFirst = new(StringComparer.Ordinal) { nameof(_ports), nameof(_coastal) };
+
+    /// <summary>參-23：取最大值的統計。</summary>
+    private static readonly HashSet<string> MergeMax = new(StringComparer.Ordinal) { nameof(_flagMax) };
+
+    /// <summary>
+    /// 參-23：把後面人生的報告併進來（依人生順序呼叫，結果與一個一個跑的相同）：計數相加、清單接在後面、集合取聯集，
+    /// <see cref="MergeMax"/> 取最大、<see cref="MergeFirst"/> 取第一個量到的。新增的欄位型別不認得就丟例外，不會悄悄漏掉。
+    /// </summary>
+    internal void MergeFrom(PlaytestReport other)
+    {
+        foreach (var field in typeof(PlaytestReport).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+        {
+            if (MergeSkip.Contains(field.Name))
+                continue;
+            var mine = field.GetValue(this);
+            var theirs = field.GetValue(other);
+            if (MergeFirst.Contains(field.Name))
+            {
+                if ((int)mine! < 0)
+                    field.SetValue(this, theirs);
+            }
+            else if (mine is int a && theirs is int b)
+                field.SetValue(this, a + b);
+            else if (mine is long la && theirs is long lb)
+                field.SetValue(this, la + lb);
+            else
+                MergeInto(mine, theirs, MergeMax.Contains(field.Name), field.Name);
+        }
+    }
+
+    private static object? MergeValue(object? mine, object? theirs, bool max, string name) => (mine, theirs) switch
+    {
+        (null, _) => theirs,
+        (int a, int b) => max ? Math.Max(a, b) : a + b,
+        (long a, long b) => max ? Math.Max(a, b) : a + b,
+        (ValueTuple<int, int> a, ValueTuple<int, int> b) => (a.Item1 + b.Item1, a.Item2 + b.Item2),
+        _ => MergeInto(mine, theirs, max, name),
+    };
+
+    private static object MergeInto(object? mine, object? theirs, bool max, string name)
+    {
+        switch (mine)
+        {
+            case System.Collections.IDictionary target when theirs is System.Collections.IDictionary source:
+                foreach (System.Collections.DictionaryEntry kv in source)
+                    target[kv.Key] = MergeValue(target.Contains(kv.Key) ? target[kv.Key] : null, kv.Value, max, name);
+                return target;
+            case System.Collections.IList target when theirs is System.Collections.IList source:
+                foreach (var item in source)
+                    target.Add(item);
+                return target;
+            case HashSet<string> target when theirs is HashSet<string> source:
+                target.UnionWith(source);
+                return target;
+            default:
+                throw new NotSupportedException($"參-23：試玩報告的欄位 {name}（{mine?.GetType().Name}）不知道怎麼合併。");
+        }
+    }
 
     /// <summary>從來沒出現過的事件。</summary>
     public IReadOnlyList<LifeEvent> NeverSeen => _catalog.Events.Where(e => !_eventLives.ContainsKey(e.Id)).ToList();
