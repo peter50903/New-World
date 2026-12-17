@@ -9,6 +9,9 @@
   <ItemGroup>
     <!-- 企劃書的數值與清單（config/rpg/*.csv）內嵌在組件裡，命令列、測試與 Godot 讀同一份。 -->
     <EmbeddedResource Include="..\..\config\rpg\*.csv" LogicalName="rpg.%(Filename)%(Extension)" />
+    <!-- 參-21：事件依系列分資料夾（events/系列/*.csv）、名詞依類別分檔（glossary/類別.csv）。 -->
+    <EmbeddedResource Include="..\..\config\rpg\events\**\*.csv" LogicalName="rpg.events/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\config\rpg\glossary\*.csv" LogicalName="rpg.glossary/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

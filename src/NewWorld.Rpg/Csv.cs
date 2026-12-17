@@ -14,6 +14,32 @@ internal static class Csv
         return Read(reader.ReadToEnd(), fileName);
     }
 
+    /// <summary>
+    /// 參-21：讀一個資料夾裡的表並依路徑順序合併——<c>ReadTree("events", "events.csv")</c> 讀 config/rpg/events/*/events.csv，
+    /// <c>ReadTree("glossary")</c> 讀 config/rpg/glossary/*.csv。
+    /// </summary>
+    public static IReadOnlyList<Dictionary<string, string>> ReadTree(string folder, string? fileName = null)
+    {
+        var assembly = typeof(Csv).Assembly;
+        var prefix = $"rpg.{folder}/";
+        var names = assembly.GetManifestResourceNames()
+            .Select(n => (Resource: n, Path: n.Replace('\\', '/')))
+            .Where(n => n.Path.StartsWith(prefix, StringComparison.Ordinal)
+                && (fileName is null || n.Path.EndsWith("/" + fileName, StringComparison.Ordinal)))
+            .OrderBy(n => n.Path, StringComparer.Ordinal)
+            .ToList();
+        if (names.Count == 0)
+            throw new InvalidOperationException($"找不到設定表 config/rpg/{folder}/{(fileName is null ? "" : "*/" + fileName)}。");
+        var rows = new List<Dictionary<string, string>>();
+        foreach (var (resource, path) in names)
+        {
+            using var stream = assembly.GetManifestResourceStream(resource)!;
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            rows.AddRange(Read(reader.ReadToEnd(), "config/rpg/" + path["rpg.".Length..]));
+        }
+        return rows;
+    }
+
     public static IReadOnlyList<Dictionary<string, string>> Read(string text, string name)
     {
         var rows = Parse(text);

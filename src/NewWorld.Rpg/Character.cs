@@ -112,7 +112,7 @@ public sealed class Character
     /// <summary>業-4：這一生達成的偉業（依達成順序）。</summary>
     public List<string> Deeds { get; } = new();
 
-    /// <summary>戰-10：殘疾（glossary.csv「殘疾」類；先得到的在前）。</summary>
+    /// <summary>戰-10：殘疾（glossary/殘疾.csv；先得到的在前）。</summary>
     public List<string> Disabilities { get; } = new();
 
     /// <summary>承-3：具名的子女（照世界的時間長大）。</summary>

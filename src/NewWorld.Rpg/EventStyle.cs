@@ -13,8 +13,8 @@ public static class EventStyle
     /// <summary>內建事件庫的風格問題，格式「事件編號：詞」。</summary>
     public static IReadOnlyList<string> BuiltInProblems()
     {
-        var rows = Csv.ReadEmbedded("events.csv").Select(r => (Id: r["編號"], Row: r))
-            .Concat(Csv.ReadEmbedded("event_options.csv").Select(r => (Id: r["事件"], Row: r)));
+        var rows = Csv.ReadTree("events", "events.csv").Select(r => (Id: r["編號"], Row: r))
+            .Concat(Csv.ReadTree("events", "event_options.csv").Select(r => (Id: r["事件"], Row: r)));
         return rows.SelectMany(x => Banned.Value
                 .Where(b => string.Join("，", x.Row.Values).Contains(b.Word, StringComparison.Ordinal))
                 .Select(b => $"{x.Id}：{b.Word}"))
