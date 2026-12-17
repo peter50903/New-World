@@ -8,10 +8,15 @@ namespace WorldSimulation.Core.Tests;
 /// <summary>New-World 團-1～團-5：騎士團、誓言、聖戰、清算。</summary>
 public sealed class KnightTests
 {
+    /// <summary>信仰要長一點的前史才會出現（20 年的世界裡聚落都還沒有信仰；種子 7 是試玩用的世界）；同一個世界給這幾個測試共用。</summary>
+    private static readonly NewLifeOptions Old = new() { Seed = 7, MapSize = DemoMapSize.Small, PrehistoryYears = 150 };
+
+    private static readonly Lazy<NewLife> OldWorld = new(() => NewLifeStarter.Start(Old));
+
     private static LifeSession Adult(ulong start)
     {
-        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
-        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var options = Old with { StartNumber = start };
+        var s = LifeSession.Start(NewLifeStarter.Born(OldWorld.Value.World, options), options);
         var son = new ChildInfo { Name = "成年子·團", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 8) * 365 };
         s.Character.Children.Add(son);
         s.ApplyForTest("死亡:測試");
@@ -24,7 +29,7 @@ public sealed class KnightTests
     /// <summary>找一個所在地有信仰（有騎士團）、還沒成婚的成年人生。</summary>
     private static LifeSession Squire()
     {
-        foreach (var start in new ulong[] { 3, 5, 8, 11, 13 })
+        foreach (var start in new ulong[] { 3, 5, 8, 11, 13, 17, 19, 23, 29, 31 })
         {
             var s = Adult(start);
             if (s.World.Culture.Faith.MainFaithOf(s.Here) is null || s.Character.Flags.Contains("已婚"))
