@@ -14,10 +14,10 @@ public static class Craft
     public static IReadOnlyList<string> Kinds { get; } = new[] { "武器", "護甲", "飾品", "藥水" };
 
     /// <summary>
-    /// 【TEMP】匠-2：名號與作品門檻（學徒、工匠、名匠、大師；神匠＝打出神器的大師）。
+    /// 匠-2、職-6：名號與作品門檻（學徒、工匠、名匠、大師；神匠＝打出神器的大師；數值在 professions.csv）。
     /// 2026-12-17 試玩（凍結小地圖、前史 150 年，1849 生；門檻 3／8／15、每段委託 25%）：當過匠人的人死時 280／337 是大師、神匠 2.2%——升得太快。
     /// </summary>
-    public static readonly IReadOnlyList<(string Name, int Works)> Ranks = new[] { ("學徒", 0), ("工匠", 5), ("名匠", 15), ("大師", 30) };
+    public static readonly IReadOnlyList<(string Name, int Works)> Ranks = Professions.Ladder("匠人").Select(r => (Name: r.Name, Works: r.Threshold)).ToArray();
 
     public const string Divine = "神匠";
 

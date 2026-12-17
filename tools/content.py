@@ -504,6 +504,11 @@ def problems(c):
                 out.append(f"{f}:{line}：{where} 要「{kind}:{name}」，沒有任何事件給")
             elif kind == "標記" and givers == {eid} and ("#" not in where or c.events[eid].get("只發生一次") == "是"):
                 out.append(f"{f}:{line}：{where} 要的「標記:{name}」只有同一個事件給")
+    # 職-6：職業看的計數要是事件或程式用到的計數。
+    known = {n for (k, n) in c.index if k == "計數"} | set(c.code_counters or [])
+    for p in c.professions:
+        if p.get("計數") and p["計數"] not in known:
+            out.append(f"{loc(p)}：{p['職業']} 的計數「{p['計數']}」沒有任何事件或程式用到")
     # 參-7 禁用詞（同 EventStyle：事件與選項的每一欄）。
     words = [b["詞"] for b in c.banned]
     for eid, e in c.events.items():
