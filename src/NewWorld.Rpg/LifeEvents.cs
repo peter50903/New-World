@@ -366,7 +366,7 @@ public sealed record GlossaryEntry(string Category, string Name, string Descript
 /// <summary>人生重心（企劃書 時-5、時-13）。</summary>
 public sealed record LifeFocus(string Name, string Description, int IncomeMin, int IncomeMax, string Ranks = "");
 
-/// <summary>事件牌庫與人生重心（config/rpg/events.csv、event_options.csv、focus.csv）。載入時驗證所有條件、效果、技能與檢定。</summary>
+/// <summary>事件牌庫與人生重心（config/rpg/events/系列/events.csv、event_options.csv，focus.csv）。載入時驗證所有條件、效果、技能與檢定。</summary>
 public sealed class LifeCatalog
 {
     public static readonly string[] Stages = { "幼年", "少年", "成年", "少年起" };
@@ -401,7 +401,11 @@ public sealed class LifeCatalog
     internal LifeCatalog WithEvents(IEnumerable<LifeEvent> extra) => new(Events.Concat(extra).ToList(), Focuses, Glossary);
 
     private static readonly Lazy<LifeCatalog> Loaded = new(() => Load(
-        Csv.ReadEmbedded("events.csv").Concat(Csv.ReadEmbedded("encounters.csv")).ToList(), Csv.ReadEmbedded("event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadEmbedded("glossary.csv")));
+        BuiltInEvents(), Csv.ReadTree("events", "event_options.csv"), Csv.ReadEmbedded("focus.csv"), Csv.ReadTree("glossary")));
+
+    /// <summary>參-21：內建事件＝各系列資料夾的 events.csv 與 encounters.csv。</summary>
+    private static List<Dictionary<string, string>> BuiltInEvents()
+        => Csv.ReadTree("events", "events.csv").Concat(Csv.ReadTree("events", "encounters.csv")).ToList();
 
     /// <summary>介-8：名詞說明；人物、地點等沒有登錄的回傳 null。</summary>
     public string? Describe(string category, string name)
@@ -437,10 +441,10 @@ public sealed class LifeCatalog
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(options);
-        var allEvents = Csv.ReadEmbedded("events.csv").Concat(Csv.ReadEmbedded("encounters.csv")).Concat(events.SelectMany(e => Csv.Read(e.Text, e.Name))).ToList();
-        var allOptions = Csv.ReadEmbedded("event_options.csv").Concat(options.SelectMany(o => Csv.Read(o.Text, o.Name))).ToList();
+        var allEvents = BuiltInEvents().Concat(events.SelectMany(e => Csv.Read(e.Text, e.Name))).ToList();
+        var allOptions = Csv.ReadTree("events", "event_options.csv").Concat(options.SelectMany(o => Csv.Read(o.Text, o.Name))).ToList();
         // 參-6：草稿提案的新道具、新專長（glossary_proposal*.csv）一起驗證。
-        var allGlossary = Csv.ReadEmbedded("glossary.csv").Concat((glossary ?? Array.Empty<(string, string)>()).SelectMany(g => Csv.Read(g.Text, g.Name))).ToList();
+        var allGlossary = Csv.ReadTree("glossary").Concat((glossary ?? Array.Empty<(string, string)>()).SelectMany(g => Csv.Read(g.Text, g.Name))).ToList();
         return Load(allEvents, allOptions, Csv.ReadEmbedded("focus.csv"), allGlossary);
     }
 
@@ -488,7 +492,7 @@ public sealed class LifeCatalog
         var terms = new Dictionary<(string, string), GlossaryEntry>();
         foreach (var g in glossary)
         {
-            var where = $"glossary.csv {g["類別"]}:{g["名稱"]}";
+            var where = $"glossary/{g["類別"]}.csv {g["名稱"]}";
             if (!LifeText.Categories.Contains(g["類別"]))
                 throw new InvalidDataException($"{where}：類別須是 {string.Join("、", LifeText.Categories)}。");
             var bonuses = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -533,20 +537,20 @@ public sealed class LifeCatalog
         }
         foreach (var skill in Rules.Skills)
             if (!terms.ContainsKey(("技能", skill.Name)))
-                throw new InvalidDataException($"glossary.csv 缺少技能「{skill.Name}」的說明。");
+                throw new InvalidDataException($"glossary/技能.csv 缺少技能「{skill.Name}」的說明。");
         foreach (var a in Enum.GetValues<Ability>())
             if (!terms.ContainsKey(("屬性", Rules.Name(a))))
-                throw new InvalidDataException($"glossary.csv 缺少屬性「{Rules.Name(a)}」的說明。");
+                throw new InvalidDataException($"glossary/屬性.csv 缺少屬性「{Rules.Name(a)}」的說明。");
         void CheckTerms(string text, string where)
         {
             foreach (var (category, name) in LifeText.Terms(text))
                 if (category is "道具" or "專長" or "技能" or "屬性" or "部屬" or "稱號" or "殘疾" or "特質" && !terms.ContainsKey((category, name)))
-                    throw new InvalidDataException($"{where}：標註的{category}「{name}」不在 glossary.csv。");
+                    throw new InvalidDataException($"{where}：標註的{category}「{name}」不在 glossary/{category}.csv。");
         }
         var focusList = focuses.Select(f => new LifeFocus(f["名稱"], f["說明"], Int(f["收入下限"], "focus.csv"), Int(f["收入上限"], "focus.csv"),
             f.GetValueOrDefault("適用身分", ""))).ToArray();
         var focusNames = focusList.Select(f => f.Name).ToHashSet();
-        // 選項裡提到的道具、稱號、部屬、專長都要在 glossary.csv（手寫與遭遇產生的選項都檢查）。
+        // 選項裡提到的道具、稱號、部屬、專長都要在 glossary/（手寫與遭遇產生的選項都檢查）。
         LifeEventOption Checked(LifeEventOption option, string where)
         {
             foreach (var text in new[] { option.Text, option.SuccessText, option.FailureText })
@@ -554,30 +558,30 @@ public sealed class LifeCatalog
             foreach (var item in option.Success.Concat(option.Failure).Where(x => x.Key is "道具" or "失去道具" or "解咒").Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key is "道具" or "無道具").Select(c => c.Value)))
                 if (!terms.ContainsKey(("道具", item)))
-                    throw new InvalidDataException($"{where}：道具「{item}」不在 glossary.csv。");
-            // 職-5：稱號要在 glossary.csv（類別 稱號）。
+                    throw new InvalidDataException($"{where}：道具「{item}」不在 glossary/道具.csv。");
+            // 職-5：稱號要在 glossary/稱號.csv。
             foreach (var t in option.Success.Concat(option.Failure).Where(x => x.Key is "稱號" or "失去稱號").Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key is "稱號" or "無稱號").Select(c => c.Value)))
                 if (!terms.ContainsKey(("稱號", t)))
-                    throw new InvalidDataException($"{where}：稱號「{t}」不在 glossary.csv。");
-            // 態-16：部屬要在 glossary.csv（類別 部屬）。
+                    throw new InvalidDataException($"{where}：稱號「{t}」不在 glossary/稱號.csv。");
+            // 態-16：部屬要在 glossary/部屬.csv。
             foreach (var follower in option.Success.Concat(option.Failure).Where(x => x.Key is "部屬" or "失去部屬").Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key is "部屬" or "無部屬").Select(c => c.Value)))
                 if (!terms.ContainsKey(("部屬", follower)))
-                    throw new InvalidDataException($"{where}：部屬「{follower}」不在 glossary.csv。");
-            // 戰-10：殘疾要在 glossary.csv（類別 殘疾）。
+                    throw new InvalidDataException($"{where}：部屬「{follower}」不在 glossary/部屬.csv。");
+            // 戰-10：殘疾要在 glossary/殘疾.csv。
             foreach (var d in option.Success.Concat(option.Failure).Where(x => x.Key is "殘疾" or "治癒" && x.Target.Length > 0).Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key == "有殘疾").Select(c => c.Value)))
                 if (!terms.ContainsKey(("殘疾", d)))
-                    throw new InvalidDataException($"{where}：殘疾「{d}」不在 glossary.csv。");
+                    throw new InvalidDataException($"{where}：殘疾「{d}」不在 glossary/殘疾.csv。");
             foreach (var feat in option.Success.Concat(option.Failure).Where(x => x.Key == "專長").Select(x => x.Target)
                 .Concat(option.Conditions.Where(c => c.Key is "專長" or "無專長").Select(c => c.Value)))
                 if (!terms.ContainsKey(("專長", feat)))
-                    throw new InvalidDataException($"{where}：專長「{feat}」不在 glossary.csv。");
-            // 生-12：特質要在 glossary.csv（類別 特質）。
+                    throw new InvalidDataException($"{where}：專長「{feat}」不在 glossary/專長.csv。");
+            // 生-12：特質要在 glossary/特質.csv。
             foreach (var trait in option.Conditions.Where(c => c.Key is "特質" or "無特質").Select(c => c.Value))
                 if (!terms.ContainsKey(("特質", trait)))
-                    throw new InvalidDataException($"{where}：特質「{trait}」不在 glossary.csv。");
+                    throw new InvalidDataException($"{where}：特質「{trait}」不在 glossary/特質.csv。");
             return option;
         }
         var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>
@@ -593,7 +597,7 @@ public sealed class LifeCatalog
                 LifeEffect.ParseList(o["成功效果"], where), o["成功文字"], LifeEffect.ParseList(o["失敗效果"], where), o["失敗文字"]);
             return Checked(option, where);
         }).OrderBy(x => x.No).ToArray());
-        var targets = Csv.ReadEmbedded("event_targets.csv").ToDictionary(r => r["事件"], StringComparer.Ordinal);
+        var targets = Csv.ReadTree("events", "event_targets.csv").ToDictionary(r => r["事件"], StringComparer.Ordinal);
         foreach (var id in targets.Keys.Where(id => events.All(e => e["編號"] != id)))
             throw new InvalidDataException($"event_targets.csv：事件「{id}」不存在。");
         // 行-2、行-3：每種對象都要能產生合法的行為選項。

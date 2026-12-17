@@ -219,7 +219,9 @@ def main():
     g.add_argument("--dir")
     ap.add_argument("--card")
     a = ap.parse_args()
-    events, options = read(CONFIG / "events.csv"), read(CONFIG / "event_options.csv")
+    # 參-21：事件依系列分資料夾（config/rpg/events/系列/）。
+    events = [r for f in sorted((CONFIG / "events").glob("*/events.csv")) for r in read(f)]
+    options = [r for f in sorted((CONFIG / "events").glob("*/event_options.csv")) for r in read(f)]
     if a.dir:
         d = pathlib.Path(a.dir)
         new_e = [r for f in sorted(d.glob("events_*.csv")) for r in read(f)]

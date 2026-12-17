@@ -4,7 +4,7 @@
 
 ```
 這個 repo 是文字冒險人生 RPG「New-World」。請先完整閱讀 docs/design/15-1_事件撰寫規格書.md，接下來所有內容都必須嚴格遵守它的格式、原則與風格。
-撰寫前請看過現有內容，避免重複編號與重複題材：config/rpg/events.csv、config/rpg/event_options.csv、config/rpg/glossary.csv、config/rpg/focus.csv、config/rpg/style_banned.csv。
+撰寫前請看過現有內容，避免重複編號與重複題材：config/rpg/events/系列/（events.csv、event_options.csv）、config/rpg/glossary/類別.csv、config/rpg/focus.csv、config/rpg/style_banned.csv。
 
 【風格，最重要】
 世界是中世紀歐洲式的魔法奇幻：騎士、領主、城堡、神殿、修道院、公會、法師塔、酒館、旅店、精靈、矮人、龍與魔物。
