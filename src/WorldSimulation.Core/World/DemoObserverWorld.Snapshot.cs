@@ -465,7 +465,7 @@ public sealed partial class DemoObserverWorld
             var includeOrigin = DemoCatchmentSourceKinds.IncludesOrigin(source.Kind);
             foreach (var share in source.Shares)
             {
-                var place = sites.Settlements.FirstOrDefault(s => s.Id == share.SettlementId);
+                var place = sites.SettlementById(share.SettlementId);
                 if (place is null || !DemoHexFoodCatchment.IsInReach(origin, map.GetCell(place.Column, place.Row), includeOrigin))
                     Reject($"第 {w} 週來源 #{source.SourceId} 分給了範圍外的聚落 #{share.SettlementId}");
             }
@@ -483,7 +483,7 @@ public sealed partial class DemoObserverWorld
         var survival = DemoSurvivalTempSettings.Current;
         foreach (var ledger in report.Settlements)
         {
-            var place = sites.Settlements.Single(s => s.Id == ledger.SettlementId);
+            var place = (sites.SettlementById(ledger.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{ledger.SettlementId}。"));
             var people = ledger.PopulationOpening;
             var adults = Math.Min(people, ledger.AdultWorkersOpening < 0 ? people : ledger.AdultWorkersOpening);
             var (carriers, served) = DemoMigrationRoutes.WaterPlan(map, new DemoCellRef(place.Column, place.Row),
@@ -622,7 +622,7 @@ public sealed partial class DemoObserverWorld
         var lastWeek = 1;
         foreach (var founded in settlements.Skip(count).Select(s => s with { RuinedWeek = 0 }))
         {
-            var from = sites.Settlements.FirstOrDefault(s => s.Id == founded.FoundedFromSettlementId);
+            var from = sites.SettlementById(founded.FoundedFromSettlementId);
             if (!founded.IsFounded || founded.FoundedWeek < lastWeek || founded.FoundedWeek > weekCount
                 || string.IsNullOrWhiteSpace(founded.Name) || founded.FoundedByBatchId < 1
                 || from is null || from.FoundedWeek >= founded.FoundedWeek
@@ -649,7 +649,7 @@ public sealed partial class DemoObserverWorld
         {
             if (ruin.RuinedWeek > weekCount || ruin.RuinedWeek <= ruin.FoundedWeek)
                 Reject($"聚落 #{ruin.Id} 的遺跡週次不合法");
-            if (!sites.Settlements.First(s => s.Id == ruin.Id).IsRuin) // 第 12-2i 章：重建前已套用的遺跡不再套用
+            if (!(sites.SettlementById(ruin.Id) ?? throw new InvalidOperationException($"找不到聚落 #{ruin.Id}。")).IsRuin) // 第 12-2i 章：重建前已套用的遺跡不再套用
                 sites = sites.WithRuin(ruin.Id, ruin.RuinedWeek);
         }
         return sites;
@@ -659,7 +659,7 @@ public sealed partial class DemoObserverWorld
     {
         foreach (var e in report.Events)
         {
-            var settlement = sites.Settlements.FirstOrDefault(s => s.Id == e.SettlementId);
+            var settlement = sites.SettlementById(e.SettlementId);
             if (e.Week != report.Week || e.WorldTime != report.WorldTime || settlement is null
                 || settlement.FoundedWeek > report.Week || e.SettlementName != settlement.Name
                 || !Enum.IsDefined(e.Kind) || e.Count < 0 || e.MigrationBatchId < 0
@@ -700,14 +700,14 @@ public sealed partial class DemoObserverWorld
         {
             var ledger = transit[batch.Id];
             var path = batch.Path;
-            var from = sites.Settlements.Single(s => s.Id == batch.FromSettlementId);
+            var from = (sites.SettlementById(batch.FromSettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{batch.FromSettlementId}。"));
             if (path.IsDefault || path.Length < 2 || path.Any(c => !map.Contains(c.Column, c.Row))
                 || path.Zip(path.Skip(1)).Any(p => !DemoSeaLanes.Passable(map, p.First, p.Second)) // 第 06 章 a 節：每步都要有陸路路線段；第 08-44 章：或渡海
                 || path[0] != new DemoCellRef(from.Column, from.Row))
                 Reject($"途中隊伍 #{batch.Id} 的路線不合法");
 
             var destination = path[path.Length - 1];
-            var to = sites.Settlements.FirstOrDefault(s => s.Id == batch.ToSettlementId);
+            var to = sites.SettlementById(batch.ToSettlementId);
             var destinationOk = batch.Founding
                 ? batch.ToSettlementId == 0 && batch.NewsWeek == 0
                     && batch.ToName == $"新聚落預定地{destination}"

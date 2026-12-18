@@ -309,7 +309,7 @@ public sealed class DemoWorldSites
     /// <summary>第 07 章 c 節：聚落於第 <paramref name="week"/> 週末成為遺跡。</summary>
     internal DemoWorldSites WithRuin(int settlementId, int week)
     {
-        var target = Settlements.SingleOrDefault(s => s.Id == settlementId)
+        var target = SettlementById(settlementId)
             ?? throw new InvalidOperationException("Unknown settlement for ruin.");
         if (target.IsRuin || week < 1 || week <= target.FoundedWeek)
             throw new InvalidOperationException("A settlement can become a ruin only once, after it was founded.");
@@ -389,18 +389,39 @@ public sealed class DemoWorldSites
     /// <summary>第 12-2i 章：這個聚落重建在哪個遺跡上（同一格、在它建立之前成為遺跡的最後一個；不是重建＝null）。</summary>
     public DemoSettlement? RebuiltOn(int settlementId)
     {
-        var settlement = Settlements.FirstOrDefault(s => s.Id == settlementId);
+        var settlement = SettlementById(settlementId);
         if (settlement is null || !settlement.IsFounded)
             return null;
         return Settlements.LastOrDefault(s => s.Id != settlement.Id && s.Column == settlement.Column && s.Row == settlement.Row
             && s.IsRuin && s.RuinedWeek < settlement.FoundedWeek);
     }
 
+    private Dictionary<int, DemoSettlement>? _byId;
+    private ILookup<int, DemoResourcePoint>? _pointsOf;
+    private ILookup<int, DemoPopGroup>? _groupsOf;
+
+    /// <summary>
+    /// New-World 第 46 步（效能）：依編號找聚落（同一個編號取清單裡的第一個，和 <c>Settlements.FirstOrDefault(s =&gt; s.Id == id)</c> 相同）。
+    /// 第一次查詢時建索引；本物件不可變，索引不會過期。
+    /// </summary>
+    public DemoSettlement? SettlementById(int id)
+    {
+        if (_byId is null)
+        {
+            var index = new Dictionary<int, DemoSettlement>(Settlements.Count);
+            foreach (var s in Settlements)
+                index.TryAdd(s.Id, s);
+            _byId = index;
+        }
+        return _byId.GetValueOrDefault(id);
+    }
+
+    /// <summary>New-World 第 46 步（效能）：依聚落分組的索引（組內照清單順序，和逐一篩選的結果相同）。</summary>
     public IReadOnlyList<DemoResourcePoint> ResourcePointsOf(int settlementId)
-        => Array.AsReadOnly(ResourcePoints.Where(r => r.SettlementId == settlementId).ToArray());
+        => Array.AsReadOnly((_pointsOf ??= ResourcePoints.ToLookup(r => r.SettlementId))[settlementId].ToArray());
 
     public IReadOnlyList<DemoPopGroup> PopGroupsOf(int settlementId)
-        => Array.AsReadOnly(PopGroups.Where(p => p.SettlementId == settlementId).ToArray());
+        => Array.AsReadOnly((_groupsOf ??= PopGroups.ToLookup(p => p.SettlementId))[settlementId].ToArray());
 
     private static DemoResourceKind KindFor(DemoTerrain terrain, bool foragingOnly = false) => terrain switch
     {

@@ -100,7 +100,7 @@ public static class DemoBeliefDetail
             .OrderByDescending(x => x.People).ThenBy(x => x.Place.Id).ToList();
 
     private static string Name(DemoObserverWorld world, int settlementId)
-        => world.Sites.Settlements.FirstOrDefault(s => s.Id == settlementId)?.Name ?? "某聚落";
+        => world.Sites.SettlementById(settlementId)?.Name ?? "某聚落";
 
     private static List<string> Spread(DemoObserverWorld world, List<(DemoSettlement Place, long People, int Permille)> members, Func<int, int?> mainOf, int id,
         string noun)

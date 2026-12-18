@@ -195,7 +195,7 @@ public sealed class DemoChangeTracker
 
     private string DescribeRuin(DemoObserverWorld world, int settlementId, int year)
     {
-        var site = world.Sites.Settlements.First(s => s.Id == settlementId);
+        var site = (world.Sites.SettlementById(settlementId) ?? throw new InvalidOperationException($"找不到聚落 #{settlementId}。"));
         var years = _flows.GetValueOrDefault(settlementId)?.Where(kv => kv.Key > year - 10).Select(kv => kv.Value).ToList() ?? new List<YearFlow>();
         long Sum(Func<YearFlow, long> f) => years.Sum(f);
         var founded = site.IsFounded ? DemoSettlementHistory.YearOfDay(checked(site.FoundedWeek * 7)) : 0;

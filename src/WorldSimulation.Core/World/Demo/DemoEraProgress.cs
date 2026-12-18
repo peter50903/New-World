@@ -26,7 +26,7 @@ public sealed record DemoEraProgress(DemoEra Current, DemoEra? Next, int Percent
         ArgumentNullException.ThrowIfNull(world);
         var era = world.Era;
         var alive = world.Sites.Settlements.Where(s => !s.IsRuin).ToList();
-        string Name(int id) => world.Sites.Settlements.FirstOrDefault(s => s.Id == id) is { } s ? DemoSettlementHistory.TitledName(s, world.ChronicleOf(id).Tier) : $"#{id}";
+        string Name(int id) => world.Sites.SettlementById(id) is { } s ? DemoSettlementHistory.TitledName(s, world.ChronicleOf(id).Tier) : $"#{id}";
         switch (era)
         {
             case DemoEra.Hope:
@@ -103,7 +103,7 @@ public sealed record DemoEraProgress(DemoEra Current, DemoEra? Next, int Percent
         if (Next is not { } next)
             return new[] { "文明里程碑：已全部達成（第一個王國已經成立）" };
         var lines = new List<string> { $"下一個文明里程碑：{DemoKnowledge.MilestoneName(next)}（{Percent}%）" };
-        if (Leader != 0 && world.Sites.Settlements.FirstOrDefault(s => s.Id == Leader) is { } s)
+        if (Leader != 0 && world.Sites.SettlementById(Leader) is { } s)
             lines.Add($"最接近的聚落：{DemoSettlementHistory.TitledName(s, world.ChronicleOf(s.Id).Tier)}");
         lines.AddRange(Conditions.Select(c => $"{(c.Percent >= 100 ? "✔" : "・")} {c.Name}（{c.Detail}）"));
         return lines;

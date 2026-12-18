@@ -110,7 +110,7 @@ public static partial class DemoRealms
         ArgumentNullException.ThrowIfNull(tier);
         if (fold.Liege.ContainsKey(top) || !fold.Liege.Values.Contains(top) || tier(top) < TempKingdomTier)
             return null;
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         var seat = fold.Seat(top);
         if (leader(seat) is not { } king)
             return null;

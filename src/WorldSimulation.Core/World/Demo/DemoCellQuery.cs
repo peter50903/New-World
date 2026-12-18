@@ -146,7 +146,7 @@ public static class DemoCellQuery
             if (settlement.IsFounded)
             {
                 // V0-06B：遷徙者建立的聚落（人口只來自開拓隊）。
-                var source = world.Sites.Settlements.FirstOrDefault(s => s.Id == settlement.FoundedFromSettlementId);
+                var source = world.Sites.SettlementById(settlement.FoundedFromSettlementId);
                 lines.Add($"第 {settlement.FoundedWeek} 週由遷徙隊伍 #{settlement.FoundedByBatchId} 建立；" +
                     $"來源聚落：{source?.Name ?? "未知"}（人口全部來自開拓隊，不憑空）");
             }

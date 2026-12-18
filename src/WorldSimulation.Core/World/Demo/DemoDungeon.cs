@@ -194,7 +194,7 @@ public static class DemoDungeons
         var passed = Enumerable.Range(0, RollsPerYear(map)).Where(slot => (int)(Draw(rng, year, slot, 0) % 100UL) < chance).ToList();
         if (passed.Count == 0)
             return Array.Empty<DemoSettlementEvent>();
-        var living = livingIds.OrderBy(i => i).Select(i => sites.Settlements.First(s => s.Id == i)).ToList();
+        var living = livingIds.OrderBy(i => i).Select(i => (sites.SettlementById(i) ?? throw new InvalidOperationException($"找不到聚落 #{i}。"))).ToList();
         if (living.Count == 0)
             return Array.Empty<DemoSettlementEvent>();
         var taken = existing.Select(d => d.Cell).ToList();

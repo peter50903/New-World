@@ -1472,7 +1472,7 @@ internal static class DemoWeeklySettlement
                 FoodIncome: incomeOf.GetValueOrDefault(settlement.Id))); // 第 08-23 章
         }
 
-        if (arrivals.Keys.Any(id => weekSites.Settlements.All(s => s.Id != id)))
+        if (arrivals.Keys.Any(id => weekSites.SettlementById(id) is null)) // New-World 第 46 步（效能）：用編號索引
             throw new InvalidOperationException("A migration batch arrived at an unknown settlement.");
 
         // 第 08-19g 章（使用者 2026-11-15：上級聚集地可以向下級聚集地徵收糧食稅）：期末存糧超過留底的部分，繳一成給直屬上級。
@@ -1486,7 +1486,7 @@ internal static class DemoWeeklySettlement
         var ruinRule = DemoSettlementTempSettings.Current;
         foreach (var ledger in ledgers)
         {
-            var place = weekSites.Settlements.Single(s => s.Id == ledger.SettlementId);
+            var place = (weekSites.SettlementById(ledger.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{ledger.SettlementId}。"));
             if (place.IsRuin || !ruinRule.EmptyLongEnough(place.Id, week, ledger.PopulationClosing, publishedWeeks)
                 || nextMigrations.Any(b => b.ToSettlementId == place.Id))
                 continue;
@@ -1544,7 +1544,8 @@ internal static class DemoWeeklySettlement
         }
         var shares = sources.SelectMany(x => x.Shares).GroupBy(x => x.SettlementId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Food));
-        if (shares.Keys.Any(id => report.Settlements.All(l => l.SettlementId != id)))
+        var reported = report.Settlements.Select(l => l.SettlementId).ToHashSet(); // New-World 第 46 步（效能）
+        if (shares.Keys.Any(id => !reported.Contains(id)))
             throw new InvalidOperationException($"第 {report.Week} 週來源帳分給了不在週帳裡的聚落。");
         foreach (var ledger in report.Settlements)
         {

@@ -148,7 +148,7 @@ public static class DemoSettlementHistory
     public static IReadOnlyList<string> Lines(DemoObserverWorld world, int settlementId)
     {
         ArgumentNullException.ThrowIfNull(world);
-        var settlement = world.Sites.Settlements.Single(s => s.Id == settlementId);
+        var settlement = (world.Sites.SettlementById(settlementId) ?? throw new InvalidOperationException($"找不到聚落 #{settlementId}。"));
         var today = world.Snapshot().DaysElapsed;
         var foundedDay = settlement.IsFounded ? checked(settlement.FoundedWeek * 7) : 0;
         var age = (today - foundedDay) / DaysPerYear;

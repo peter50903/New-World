@@ -351,7 +351,21 @@ public sealed class DemoCohortDemography
         return GroupsOfPlace(settlementId, 0).Where(kv => AgeAt(kv.Key.BirthYear, day) >= adult).Sum(kv => kv.Value);
     }
 
-    public long ResidentsOf(int settlementId) => GroupsOfPlace(settlementId, 0).Sum(kv => kv.Value);
+    private Dictionary<int, long>? _residents;
+
+    /// <summary>New-World 第 46 步（效能）：各定居聚落的人數第一次查詢時一起算好（本物件不可變；原本每次查詢都把該地各年齡群加一遍）。</summary>
+    public long ResidentsOf(int settlementId)
+    {
+        if (_residents is null)
+        {
+            var index = new Dictionary<int, long>();
+            foreach (var kv in _groups)
+                if (kv.Key.Batch == 0)
+                    index[kv.Key.Settlement] = checked(index.GetValueOrDefault(kv.Key.Settlement) + kv.Value);
+            _residents = index;
+        }
+        return _residents.GetValueOrDefault(settlementId);
+    }
 
     public long MembersOf(int batchId) => batchId == 0 ? _groups.Where(kv => kv.Key.Batch == 0).Sum(kv => kv.Value)
         : (_batchIndex ??= _groups.Where(kv => kv.Key.Batch != 0).GroupBy(kv => kv.Key.Batch).ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value)))

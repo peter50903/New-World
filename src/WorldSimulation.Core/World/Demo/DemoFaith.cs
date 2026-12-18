@@ -110,7 +110,7 @@ public static class DemoFaiths
         ArgumentNullException.ThrowIfNull(sites);
         ArgumentNullException.ThrowIfNull(place);
         var near = faiths.Select(f => f.HolySite).Distinct()
-            .Select(id => sites.Settlements.FirstOrDefault(s => s.Id == id))
+            .Select(id => sites.SettlementById(id))
             .Where(s => s is not null)
             .Select(s => (Site: s!, Distance: DemoKnowledge.Distance(map, place, s!)))
             .Where(x => x.Distance <= TempHolySpacing)
@@ -458,7 +458,7 @@ public static class DemoFaiths
             events.Add(new DemoSettlementEvent(week, report.WorldTime, site.Id, site.Name, DemoSettlementEventKind.FaithFounded, id,
                 $"{(founder is null ? "族人" : $"{DemoRepresentative.RoleName(founder.Role, tierOf?.Invoke(site.Id) ?? DemoSettlementTier.Village)}{founder.Name}")}創立「{faith.Name}」"
                 + $"（信條：{string.Join("、", tenets.Select(EntryName))}）"
-                + (holySite != site.Id ? $"，奉鄰近的{sites.Settlements.FirstOrDefault(x => x.Id == holySite)?.Name ?? ""}為聖地" : ""),
+                + (holySite != site.Id ? $"，奉鄰近的{sites.SettlementById(holySite)?.Name ?? ""}為聖地" : ""),
                 EventId: nextEventId++, CauseEventId: e.EventId));
         }
 
@@ -470,7 +470,7 @@ public static class DemoFaiths
             if (Main(s.Id) is not { } fid || faiths.FirstOrDefault(x => x.Id == fid) is not { } old || old.FounderSettlementId == s.Id || old.HolySite == s.Id
                 || week - old.FoundedWeek < TempSchismMinWeeks || faiths.Any(x => x.FounderSettlementId == s.Id && x.ExtinctWeek == 0))
                 continue;
-            var holy = sites.Settlements.FirstOrDefault(x => x.Id == old.HolySite); // 第 08-82 章
+            var holy = sites.SettlementById(old.HolySite); // 第 08-82 章
             if (holy is not null && !holy.IsRuin && DemoKnowledge.Distance(map, s, holy) < TempSchismDistance)
                 continue;
             // 第 08-22g 章：狂熱度低的信仰容易分裂（×(150−狂熱度)%）。
@@ -574,7 +574,7 @@ public static class DemoFaiths
                 settlements[s.Id] = after;
                 if (Main(s.Id) == theirs && mains[s.Id] is { } was)
                 {
-                    var lord = sites.Settlements.FirstOrDefault(x => x.Id == liege)?.Name ?? "";
+                    var lord = sites.SettlementById(liege)?.Name ?? "";
                     events.Add(new DemoSettlementEvent(week, report.WorldTime, s.Id, s.Name, DemoSettlementEventKind.FaithConverted, theirs,
                         $"多數人改信上級{lord}的「{target.Name}」（原本信「{faiths.FirstOrDefault(f => f.Id == was)?.Name ?? ""}」）",
                         EventId: nextEventId++));
@@ -594,7 +594,7 @@ public static class DemoFaiths
             if (f.ExtinctWeek == 0 && !believed.Contains(f.Id))
             {
                 faiths[i] = f with { ExtinctWeek = week };
-                var place = sites.Settlements.FirstOrDefault(s => s.Id == f.FounderSettlementId);
+                var place = sites.SettlementById(f.FounderSettlementId);
                 events.Add(new DemoSettlementEvent(week, report.WorldTime, f.FounderSettlementId, place?.Name ?? "", DemoSettlementEventKind.FaithExtinct, f.Id,
                     $"最後的信徒消失，「{f.Name}」失傳", EventId: nextEventId++));
             }
@@ -618,7 +618,7 @@ public static class DemoFaiths
                      && faiths.Any(f => f.Id == winner && f.HolySite == taken.SiteId))
             {
                 sacred[taken.SiteId] = taken with { Keeper = winner };
-                var site = sites.Settlements.FirstOrDefault(x => x.Id == taken.SiteId);
+                var site = sites.SettlementById(taken.SiteId);
                 events.Add(new DemoSettlementEvent(week, report.WorldTime, taken.SiteId, site?.Name ?? "", DemoSettlementEventKind.FaithConverted, winner,
                     $"聖地易手：聖地之戰得勝，聖地歸「{faiths.First(f => f.Id == winner).Name}」所有（原屬「{faiths.FirstOrDefault(f => f.Id == taken.Keeper)?.Name ?? ""}」），鎖到下一個百年",
                     EventId: nextEventId++));

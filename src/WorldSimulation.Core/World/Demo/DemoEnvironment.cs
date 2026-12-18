@@ -283,7 +283,7 @@ public static class DemoEnvironment
         var spells = state.Spells.ToList();
         foreach (var spell in spells.Where(x => x.ToWeek == week && x.Kind != DemoSettlementEventKind.Logging).OrderBy(x => x.EventId))
         {
-            var s = sites.Settlements.First(x => x.Id == spell.SettlementId);
+            var s = (sites.SettlementById(spell.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{spell.SettlementId}。"));
             if (spell.Kind == DemoSettlementEventKind.MiningBegan)
             {
                 // 第 08-16 章第 14 節：礦脈挖空（伐木長回不記事件——每年上百筆，只在地圖上看得到）。
@@ -304,7 +304,7 @@ public static class DemoEnvironment
         if (era != DemoEra.Hope && week % DemoWildlife.TempYearWeeks == DemoDisasters.TempYearWeek && !state.Prey.IsDefaultOrEmpty)
         {
             var year = week / DemoWildlife.TempYearWeeks;
-            var living = livingIds.OrderBy(i => i).Select(i => sites.Settlements.First(x => x.Id == i)).ToList();
+            var living = livingIds.OrderBy(i => i).Select(i => (sites.SettlementById(i) ?? throw new InvalidOperationException($"找不到聚落 #{i}。"))).ToList();
             // 熱浪
             var heat = living.Where(s => HeatwaveEligible(map, s)).ToList();
             if (heat.Count > 0 && (int)(Draw(rng, year, 0) % 100UL) < TempHeatwavePercent * DemoAges.FirePercent(age) / 100)

@@ -13,7 +13,7 @@ public static class DemoRealmRoster
     public static IReadOnlyList<string> Lines(DemoObserverWorld world, int settlementId)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (world.Sites.Settlements.FirstOrDefault(s => s.Id == settlementId) is not { IsRuin: false })
+        if (world.Sites.SettlementById(settlementId) is not { IsRuin: false })
             return Array.Empty<string>();
         static string N(long v) => v.ToString("N0", CultureInfo.InvariantCulture);
         var lines = new List<string>();

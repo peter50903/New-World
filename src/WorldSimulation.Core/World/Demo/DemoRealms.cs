@@ -134,6 +134,21 @@ public static partial class DemoRealms
 
         public IReadOnlyDictionary<int, int> Liege => _liege;
 
+        private Dictionary<int, int>? _directCount;
+
+        /// <summary>New-World 第 46 步（效能）：直屬於 <paramref name="liege"/> 的聚落數（＝<c>Liege.Count(kv =&gt; kv.Value == liege)</c>；隸屬一變就重算）。</summary>
+        public int DirectVassals(int liege)
+        {
+            if (_directCount is null)
+            {
+                var counts = new Dictionary<int, int>();
+                foreach (var up in _liege.Values)
+                    counts[up] = counts.GetValueOrDefault(up) + 1;
+                _directCount = counts;
+            }
+            return _directCount.GetValueOrDefault(liege);
+        }
+
         /// <summary>派系成員：聚落 → （反對的上級、加入週）。</summary>
         public IReadOnlyDictionary<int, (int Liege, int Week)> Faction => _faction;
 
@@ -174,6 +189,7 @@ public static partial class DemoRealms
             {
                 case DemoSettlementEventKind.VassalJoined:
                     _liege[id] = (int)e.Count;
+                    _directCount = null;
                     _joinedWeek[id] = e.Week;
                     _faction.Remove(id);
                     break;
@@ -218,6 +234,7 @@ public static partial class DemoRealms
                     _freedFrom[id] = ((int)e.Count, e.Week); // 第 08-19h 章
                     Truce(id, (int)e.Count, e.Week); // 第 08-19i 章：放手讓它獨立之後，停戰期內不會回頭征討
                     _liege.Remove(id);
+                    _directCount = null;
                     _joinedWeek.Remove(id);
                     _faction.Remove(id);
                     _struggles.Remove(id);
@@ -256,11 +273,15 @@ public static partial class DemoRealms
     /// 人口達上級一半 −15、超過上級 −30；層級與上級同級以上 −20；剛歸附 +15；剛被鎮壓 +25；上級直屬超過 5 個每多一個 −3；上級的文化強勢統治 +10。【TEMP】
     /// </summary>
     public static IReadOnlyList<DemoLoyaltyFactor> Loyalty(int vassal, int liege, int week, Fold fold, DemoRealmContext ctx)
+        => Loyalty(vassal, liege, week, fold, ctx, describe: true);
+
+    /// <summary>New-World 第 46 步（效能）：<paramref name="describe"/>＝false 時只要數值（時代、國運的倍率不另外組說明文字），每週算每個臣屬的忠誠用。</summary>
+    private static List<DemoLoyaltyFactor> Loyalty(int vassal, int liege, int week, Fold fold, DemoRealmContext ctx, bool describe)
     {
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(ctx);
-        var v = ctx.Sites.Settlements.FirstOrDefault(s => s.Id == vassal);
-        var l = ctx.Sites.Settlements.FirstOrDefault(s => s.Id == liege);
+        var v = ctx.Sites.SettlementById(vassal);
+        var l = ctx.Sites.SettlementById(liege);
         var factors = new List<DemoLoyaltyFactor> { new("基本", 10) };
         if (v is not null && l is not null)
         {
@@ -291,7 +312,7 @@ public static partial class DemoRealms
             factors.Add(new("剛歸附", 15));
         if (fold.Calm(vassal, week))
             factors.Add(new("剛被鎮壓", 25));
-        var direct = fold.Liege.Count(kv => kv.Value == liege);
+        var direct = fold.DirectVassals(liege); // New-World 第 46 步（效能）
         if (direct > 5)
             factors.Add(new($"上級直屬 {direct} 個聚落", -3 * (direct - 5)));
         if (ctx.StrongRule(liege))
@@ -327,7 +348,8 @@ public static partial class DemoRealms
         if (percent != 100)
             for (var i = 0; i < factors.Count; i++)
                 if (factors[i].Value < 0)
-                    factors[i] = new($"{factors[i].Text}（{why} ×{percent}%）", factors[i].Value * percent / 100);
+                    factors[i] = describe ? new($"{factors[i].Text}（{why} ×{percent}%）", factors[i].Value * percent / 100)
+                        : factors[i] with { Value = factors[i].Value * percent / 100 };
         if (era is { } flat && DemoAges.Loyalty(flat) != 0)
             factors.Add(new(DemoAges.Name(flat), DemoAges.Loyalty(flat))); // 第 08-6c 章
         if (fold.EmpireHead is { } empireHead && Top(vassal, fold.Liege) == empireHead && DemoUnification.FortuneLoyalty(fold.EmpireFortune) > 0)
@@ -335,7 +357,13 @@ public static partial class DemoRealms
         return factors;
     }
 
-    public static int LoyaltyValue(int vassal, int liege, int week, Fold fold, DemoRealmContext ctx) => Loyalty(vassal, liege, week, fold, ctx).Sum(f => f.Value);
+    public static int LoyaltyValue(int vassal, int liege, int week, Fold fold, DemoRealmContext ctx)
+    {
+        var sum = 0;
+        foreach (var f in Loyalty(vassal, liege, week, fold, ctx, describe: false))
+            sum = checked(sum + f.Value);
+        return sum;
+    }
 
     /// <summary>
     /// 第 08-19h 章：一週交戰的死亡＝對方兵力 ÷ <see cref="TempArmyPerDeath"/> × 0.5～1.5 的運氣；不滿一人的零頭用同一個亂數決定進位
@@ -377,7 +405,7 @@ public static partial class DemoRealms
         ArgumentNullException.ThrowIfNull(residents);
         ArgumentNullException.ThrowIfNull(taken);
         var strikes = new Dictionary<int, DemoDisasterStrike>();
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         foreach (var s in fold.Struggles.Values.Where(x => x.Armed && week > x.StartWeek && week <= x.EndWeek).OrderBy(x => x.VassalId))
         {
             var rebels = s.Members.Sum(m => Army(residents(m)));
@@ -614,7 +642,7 @@ public static partial class DemoRealms
     {
         ArgumentNullException.ThrowIfNull(struggle);
         ArgumentNullException.ThrowIfNull(sites);
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         var who = struggle.Members.Count <= 1 ? Name(struggle.VassalId) : $"{Name(struggle.VassalId)}等 {struggle.Members.Count} 個聚落";
         // 第 08-18i 章（GPT 試玩回饋 09：先知道「在爭什麼」）：雙方與種類 → 起因 → 進展 → 損失。
         var cause = struggle.Cause.Length > 0 ? $"｜起因：{struggle.Cause}" : "";
