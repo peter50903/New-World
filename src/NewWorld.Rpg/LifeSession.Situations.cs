@@ -29,15 +29,20 @@ public sealed partial class LifeSession
 
     /// <summary>
     /// 【TEMP】時-22：會拖上一陣子的時局持續幾天；平淡事件的名額，輕微、強烈時各有幾 % 被拿掉；
-    /// 強烈的時局裡，同類世界記號帶出事件後休息幾天（原本 <see cref="TempFlagRestDays"/>）。
+    /// 強烈的時局裡，同類世界記號帶出事件後休息幾天（原本 <see cref="TempFlagRestDays"/>）；
+    /// 戰火在幾格內算「就在身邊」（強烈；再遠到 <see cref="TempNearbyCells"/> 格內算輕微）。
+    /// 2026-12-18 大地圖會動的世界試玩：6 格內都算強烈時，成年後強烈的時段佔 47%；依人口加權，1 格內有攻城、征服、占領的時段約 13%。
     /// </summary>
-    public const int TempLastingDays = 365, TempMildDropPercent = 30, TempStrongDropPercent = 70, TempStrongFlagRestDays = 365;
+    public const int TempLastingDays = 365, TempMildDropPercent = 30, TempStrongDropPercent = 70, TempStrongFlagRestDays = 365, TempWarCloseCells = 1;
 
     /// <summary>時-22：世界記號帶出、還沒過期的時局（「類:級」→ 到哪一天為止）。</summary>
     private readonly Dictionary<string, int> _situationUntil = new(StringComparer.Ordinal);
 
-    /// <summary>時-22：會動的世界裡，這一段 6 格內有攻城、征服、占領（戰火逼近）。</summary>
+    /// <summary>時-22：會動的世界裡，這一段在 <see cref="TempWarCloseCells"/> 格內有攻城、征服、占領（戰火逼近，強烈）。</summary>
     private bool _warNear;
+
+    /// <summary>時-22：這一段在 <see cref="TempNearbyCells"/> 格內（但不到戰火逼近）有攻城、征服、占領（附近在打仗，輕微）。</summary>
+    private bool _warAround;
 
     /// <summary>時-22：排事件的這一段先算好的時局（排完就清掉；其他時候現算）。</summary>
     private IReadOnlyDictionary<string, int>? _situationNow;
@@ -54,6 +59,8 @@ public sealed partial class LifeSession
             }
         if (_warNear)
             _situationUntil["戰爭:2"] = Math.Max(_situationUntil.GetValueOrDefault("戰爭:2"), _days + PeriodLength);
+        else if (_warAround)
+            _situationUntil["戰爭:1"] = Math.Max(_situationUntil.GetValueOrDefault("戰爭:1"), _days + PeriodLength);
         foreach (var expired in _situationUntil.Where(kv => kv.Value <= _days).Select(kv => kv.Key).ToList())
             _situationUntil.Remove(expired);
     }
