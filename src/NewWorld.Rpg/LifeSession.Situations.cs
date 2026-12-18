@@ -115,6 +115,10 @@ public sealed partial class LifeSession
         => e.Conditions.Any(c => c.Op == "=" && (c.Key == "瘟疫" && c.Value != "無" || c.Key == "交戰" && c.Value == "是"
             || c.Key == "時局" && c.Value != "無" || c.Key == "時局類"));
 
+    /// <summary>局-2：只因時局才出現的事件（沒有世界記號、不是瘟疫）——世界事件的優先名額排在世界大事、瘟疫之後。</summary>
+    private static bool SituationOnly(LifeEvent e)
+        => SituationDriven(e) && !e.Conditions.Any(c => c.Key == "世界") && !PlagueDriven(e);
+
     /// <summary>時-22：平淡事件的名額，照時局拿掉一些（路線事件不算在內）。</summary>
     private int ThinOut(int count)
     {
@@ -163,6 +167,14 @@ public sealed partial class LifeSession
     }
 
     /// <summary>測試用：這一段出現了這些世界記號（照樣記下時局）。</summary>
+    /// <summary>測試用：這一段帶著這些世界記號排事件。</summary>
+    internal IReadOnlyList<LifeEvent> QueueWithFlagsForTest(int count, params string[] flags)
+    {
+        _worldFlags.UnionWith(flags);
+        NoteSituations();
+        return QueueForTest(count);
+    }
+
     internal void NoteFlagsForTest(params string[] flags)
     {
         _worldFlags.UnionWith(flags);

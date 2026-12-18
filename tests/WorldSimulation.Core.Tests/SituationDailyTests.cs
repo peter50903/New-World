@@ -51,4 +51,23 @@ public sealed class SituationDailyTests
                 Assert.Null(decree);
         }
     }
+
+    [Fact]
+    public void WorldNewsKeepsItsSlotAheadOfSituationEvents()
+    {
+        // 局-2：家鄉鬧饑荒時，時局事件很多，但「世界=家鄉饑荒」的世界大事照樣先排進來。
+        var news = 0;
+        foreach (var start in new ulong[] { 3, 5, 7, 9, 11 })
+        {
+            var s = Adult(start);
+            var queued = s.QueueWithFlagsForTest(2, "家鄉饑荒");
+            if (queued.Any(e => e.Conditions.Any(c => c.Key == "世界")))
+                news++;
+            // 時局事件不會排在世界大事前面。
+            var firstNews = queued.ToList().FindIndex(e => e.Conditions.Any(c => c.Key == "世界"));
+            if (firstNews > 0)
+                Assert.DoesNotContain(queued.Take(firstNews), e => e.Conditions.Any(c => c.Key is "時局" or "時局類"));
+        }
+        Assert.True(news >= 4, $"世界大事只排進了 {news}／5 次");
+    }
 }

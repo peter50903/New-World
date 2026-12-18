@@ -651,7 +651,9 @@ public sealed partial class LifeSession
         var worldEvents = candidates.Where(e => WorldDriven(e) && PoolOf(e.Id) == e.Id && !Resting(e)).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
-            var pick = Weighted(worldEvents);
+            // 局-2：世界記號、瘟疫帶出的事件先排；時局事件補剩下的名額（不搶走只在這一段才有的世界大事）。
+            var news = worldEvents.Where(e => !SituationOnly(e)).ToList();
+            var pick = Weighted(news.Count > 0 ? news : worldEvents);
             worldEvents.Remove(pick);
             _pending.Enqueue(pick);
             // 時-15：同一種世界局勢這一段只帶出一個事件（鬧瘟疫也算一種）。
