@@ -125,6 +125,11 @@ public sealed record LifeSaveData
 
     public Dictionary<string, int>? FlagLastDay { get; init; }
 
+    /// <summary>時-22：世界記號帶出、還沒過期的時局（「類:級」→ 到期日）、這一段有沒有戰火逼近（舊存檔沒有＝沒有時局）。</summary>
+    public Dictionary<string, int>? SituationUntil { get; init; }
+
+    public bool WarNear { get; init; }
+
     /// <summary>時-5：沿用的人生重心、選的日子、玩家按了「換人生重心」（舊存檔沒有＝存檔時正在選）。</summary>
     public string? Focus { get; init; }
 
@@ -326,6 +331,8 @@ public sealed partial class LifeSession
             LastSeenDay = new Dictionary<string, int>(_lastSeenDay, StringComparer.Ordinal),
             EventTimes = new Dictionary<string, int>(_eventTimes, StringComparer.Ordinal),
             FlagLastDay = new Dictionary<string, int>(_flagLastDay, StringComparer.Ordinal),
+            SituationUntil = new Dictionary<string, int>(_situationUntil, StringComparer.Ordinal),
+            WarNear = _warNear,
             WorldFlags = _worldFlags.Order(StringComparer.Ordinal).ToArray(),
             LastNewsWeek = _lastNewsWeek,
             Ruler = _ruler,
@@ -433,6 +440,9 @@ public sealed partial class LifeSession
             _eventTimes[k] = v;
         foreach (var (k, v) in data.FlagLastDay ?? new Dictionary<string, int>())
             _flagLastDay[k] = v;
+        foreach (var (k, v) in data.SituationUntil ?? new Dictionary<string, int>())
+            _situationUntil[k] = v; // 時-22
+        _warNear = data.WarNear;
         _worldFlags.UnionWith(data.WorldFlags);
         _lastNewsWeek = data.LastNewsWeek;
         _ruler = data.Ruler;
