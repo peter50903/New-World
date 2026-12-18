@@ -22,7 +22,15 @@ public sealed record DemoTerritoryMap(
 }
 
 /// <summary>第 08-19a 章：算勢力範圍時要看的「人實際去的地方」——土地開發、伐木採礦、會不會狩獵（沒有＝只算建築）。</summary>
-public sealed record DemoTerritoryWork(DemoLandDevelopmentMap Land, IReadOnlyList<DemoEnvironmentSpell> Spells, int Week, Func<int, bool> Hunts);
+public sealed record DemoTerritoryWork(DemoLandDevelopmentMap Land, IReadOnlyList<DemoEnvironmentSpell> Spells, int Week, Func<int, bool> Hunts)
+{
+    private ILookup<int, DemoEnvironmentSpell>? _works;
+
+    /// <summary>New-World 世-7：這個聚落這一週還在伐木、採礦的紀錄（照 <see cref="Spells"/> 的順序；整份只分組一次）。</summary>
+    public IEnumerable<DemoEnvironmentSpell> WorksOf(int settlementId)
+        => (_works ??= Spells.Where(x => x.FromWeek < Week && Week <= x.ToWeek && x.Kind is DemoSettlementEventKind.Logging or DemoSettlementEventKind.MiningBegan)
+            .ToLookup(x => x.SettlementId))[settlementId];
+}
 
 /// <summary>
 /// 第 08-19 章（使用者 2026-11-06：村莊就要有自己的勢力範圍；城鎮的勢力範圍內可以包含村莊，隸屬於城鎮之下，其他以此類推）。
@@ -113,8 +121,7 @@ public static class DemoTerritory
         targets.AddRange(map.Within(origin, TempWorkReach).Select(c => new DemoCellRef(c.Column, c.Row))
             .Where(c => work.Land.StateOf(c) is DemoLandDevelopment.Farmland or DemoLandDevelopment.Clearing && sites.SettlementAt(c.Column, c.Row) is null)
             .OrderBy(c => DemoHexWorld.Distance(c, home)).ThenBy(c => c.Row).ThenBy(c => c.Column));
-        foreach (var spell in work.Spells.Where(x => x.SettlementId == settlement.Id && x.FromWeek < work.Week && work.Week <= x.ToWeek
-                     && x.Kind is DemoSettlementEventKind.Logging or DemoSettlementEventKind.MiningBegan))
+        foreach (var spell in work.WorksOf(settlement.Id))
             targets.AddRange(spell.Cells.Where(c => DemoHexWorld.Distance(c, home) <= TempWorkReach));
         if (work.Hunts(settlement.Id) && map.Within(origin, TempBuildingReach).Where(c => c.Terrain == DemoTerrain.Forest)
                 .OrderBy(c => DemoHexWorld.Distance(c, origin)).ThenBy(c => c.Row).ThenBy(c => c.Column).FirstOrDefault() is { } forest)

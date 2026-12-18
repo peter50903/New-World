@@ -782,6 +782,7 @@ public sealed partial class DemoObserverWorld
         var lieges = Realms().Liege;
         var living = _sites.Settlements.Where(s => !s.IsRuin).Select(s => s.Id).ToList();
         var cache = new Dictionary<int, DemoCombatForce>();
+        ILookup<int, int>? byTop = null; // New-World 世-7：依最上層聚落分組（照 living 的順序），不必每個聚落都把整個世界掃一遍
         return id =>
         {
             if (cache.TryGetValue(id, out var known))
@@ -789,7 +790,8 @@ public sealed partial class DemoObserverWorld
             var own = local(id);
             if (lieges.ContainsKey(id))
                 return cache[id] = own;
-            var members = living.Where(m => m != id && DemoRealms.Top(m, lieges) == id).Select(local).Where(f => f.Soldiers > 0).ToList();
+            byTop ??= living.ToLookup(m => DemoRealms.Top(m, lieges));
+            var members = byTop[id].Where(m => m != id).Select(local).Where(f => f.Soldiers > 0).ToList();
             if (members.Count == 0)
                 return cache[id] = own;
             var level = Math.Max(own.Soldiers > 0 ? own.SoldierLevel : 0, members.Max(f => f.SoldierLevel));
@@ -801,16 +803,32 @@ public sealed partial class DemoObserverWorld
     private Func<int, DemoCombatForce> CombatForces(IReadOnlyList<DemoMonsterNest> nests)
     {
         var cache = new Dictionary<int, DemoCombatForce>();
+        // New-World 世-7：聚落與英雄的索引（照查詢當下的世界狀態建立，狀態換了就重建；結果和逐一掃描相同）。
+        object? indexedSites = null, indexedPeople = null;
+        Dictionary<int, DemoSettlement> sites = new();
+        HashSet<int> heroes = new();
         return id =>
         {
             if (cache.TryGetValue(id, out var known))
                 return known;
-            var site = _sites.Settlements.FirstOrDefault(s => s.Id == id);
+            if (!ReferenceEquals(indexedSites, _sites))
+            {
+                sites = new Dictionary<int, DemoSettlement>();
+                foreach (var s in _sites.Settlements)
+                    sites.TryAdd(s.Id, s); // 同 FirstOrDefault：同一個編號取第一個
+                indexedSites = _sites;
+            }
+            var site = sites.GetValueOrDefault(id);
             if (_demography is null || site is null || site.IsRuin)
                 return cache[id] = DemoCombatForce.None;
+            if (!ReferenceEquals(indexedPeople, _demography))
+            {
+                heroes = _demography.Representatives.Where(r => r.Role == DemoRepresentativeRole.Hero).Select(r => r.SettlementId).ToHashSet();
+                indexedPeople = _demography;
+            }
             return cache[id] = DemoCombat.Force(_demography.AdultsIn(id, DemoHumanLifecycle.Rules), ChronicleOf(id).Tier,
                 tech => DemoTechCatalog.All.Any(n => n.Id == tech) && _knowledge.Knows(id, DemoTechnology.Of(tech)),
-                _demography.Representatives.Any(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id), // 第 08-10i 章：英雄在世，士兵等級 +1
+                heroes.Contains(id), // 第 08-10i 章：英雄在世，士兵等級 +1
                 DemoAges.SoldierLevels(AgeAtWeek(checked(CommittedWeeks + 1))), // 第 08-6c 章：奇蹟時代士兵 +1
                 BuildingBonus(id).SoldierPercent + DemoAges.SoldierPercent(AgeAtWeek(checked(CommittedWeeks + 1)))); // 第 08-37 章：兵營、靶場、馬廄；第 08-98 章：征服時代士兵 +50%
         };
@@ -1027,6 +1045,20 @@ public sealed partial class DemoObserverWorld
     /// 快取方式同 <see cref="Dungeons"/>：讀檔或壓縮後從頭重算，之後只餵入新的週。
     /// </summary>
     public IReadOnlyList<DemoMonsterNest> MonsterNests(int week)
+    {
+        // New-World 世-7：同一週、同一份世界狀態（下列欄位都沒換）就沿用上一次的結果——一週會問好幾次（魔王國、海路、怪物出擊）。
+        object?[] inputs = { _weeks, _earlierEvents, _sites, _land, _wildlife, _knowledge, _demography, _rng, _ageChanges, _laws, _buildings, _culture };
+        if (_nestMemo is { } memo && memo.Week == week && memo.Committed == CommittedWeeks && memo.Inputs.Length == inputs.Length
+            && memo.Inputs.Zip(inputs).All(x => ReferenceEquals(x.First, x.Second)))
+            return memo.Nests;
+        var computed = ComputeMonsterNests(week);
+        _nestMemo = (week, CommittedWeeks, inputs, computed);
+        return computed;
+    }
+
+    private (int Week, int Committed, object?[] Inputs, IReadOnlyList<DemoMonsterNest> Nests)? _nestMemo;
+
+    private IReadOnlyList<DemoMonsterNest> ComputeMonsterNests(int week)
     {
         var nests = Dungeons.Select(d => (Cell: DemoLandClearing.CellId(Map, d.Cell), Dungeon: d)).ToList();
         var byCell = nests.ToDictionary(n => n.Cell, n => n.Dungeon);
