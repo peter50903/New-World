@@ -25,9 +25,9 @@ public sealed class SituationDailyTests
     {
         // 局-3：民怨沸騰的聚落，領主忠誠 −25、52 週。
         var unrest = new DemoDecree(10, DemoDecreeKind.Unrest, 5, "測試");
-        Assert.Contains(new DemoLoyaltyFactor("民怨沸騰", DemoDecree.TempUnrestLoyalty), DemoDecrees.Favor(new[] { unrest }, 5, 1, 20));
-        Assert.Empty(DemoDecrees.Favor(new[] { unrest }, 6, 1, 20)); // 別的聚落不受影響
-        Assert.Empty(DemoDecrees.Favor(new[] { unrest }, 5, 1, 10 + DemoDecree.TempLongWeeks)); // 一年後就過去了
+        Assert.Contains(new DemoLoyaltyFactor("民怨沸騰", DemoDecree.TempUnrestLoyalty), DemoDecree.Favor(new[] { unrest }, 5, 1, 20));
+        Assert.Empty(DemoDecree.Favor(new[] { unrest }, 6, 1, 20)); // 別的聚落不受影響
+        Assert.Empty(DemoDecree.Favor(new[] { unrest }, 5, 1, 10 + DemoDecree.TempLongWeeks)); // 一年後就過去了
     }
 
     [Fact]
