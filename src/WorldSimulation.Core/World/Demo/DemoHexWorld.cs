@@ -202,12 +202,19 @@ public sealed class DemoHexWorld
     public IReadOnlyList<DemoHexCell> Neighbors(DemoHexCell cell)
     {
         ArgumentNullException.ThrowIfNull(cell);
+        // New-World 世-7：地圖不會變，每格的鄰格第一次算好就沿用（同樣的順序；原本每次都新配一個清單）。
+        if (_neighbors.TryGetValue((cell.AxialQ, cell.AxialR), out var known))
+            return known;
         var list = new List<DemoHexCell>(8);
         foreach (var (dq, dr, _) in DemoRouteNetwork.Directions)
             if (_byAxial.TryGetValue((cell.AxialQ + dq, cell.AxialR + dr), out var n))
                 list.Add(n);
-        return list;
+        var result = list.ToArray();
+        _neighbors[(cell.AxialQ, cell.AxialR)] = result;
+        return result;
     }
+
+    private readonly Dictionary<(int, int), DemoHexCell[]> _neighbors = new();
 
     /// <summary>兩格的距離（幾格）。</summary>
     public static int Distance(DemoHexCell a, DemoHexCell b)

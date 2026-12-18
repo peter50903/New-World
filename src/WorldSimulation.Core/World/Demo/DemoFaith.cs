@@ -356,6 +356,22 @@ public static class DemoFaiths
         return (Math.Clamp(factors.Sum(f => f.Item2), 0, 100), factors);
     }
 
+    /// <summary>
+    /// New-World 世-7：同 <see cref="Fervor"/> 的值（因素逐項相加再截在 0～100），用先數好的聚落數與異端數。
+    /// 呼叫端保證 <paramref name="faith"/> 就是 <c>faiths</c> 裡第一個同編號的信仰。
+    /// </summary>
+    private static int FervorValue(DemoFaith faith, bool holy, int settlements, int heresies, int holyBonus)
+    {
+        var sum = TempFervorBase + (holy ? TempFervorHolySite : TempFervorHolySiteLost);
+        if (holy && holyBonus != 0)
+            sum += holyBonus;
+        if (settlements > 0)
+            sum += Math.Min(TempFervorBreadthMax, TempFervorPerSettlement * settlements);
+        if (heresies > 0)
+            sum += TempFervorPerHeresy * heresies;
+        return Math.Clamp(sum, 0, 100);
+    }
+
     /// <summary>傳播倍率（萬分比率乘數，百分比）：積極傳教×2、封閉信仰×0.5。</summary>
     public static int SpreadPercent(DemoFaith faith)
         => faith.Doctrines.Contains("RDX_MISSIONARY") ? 200 : faith.Doctrines.Contains("RDX_ISOLATIONIST") ? 50 : 100;
@@ -398,14 +414,25 @@ public static class DemoFaiths
         var week = report.Week;
         var faiths = state.Faiths.ToList();
         var events = new List<DemoSettlementEvent>();
-        var living = sites.Settlements.Where(s => !s.IsRuin && report.Settlements.Any(l => l.SettlementId == s.Id && l.PopulationClosing > 0))
+        var populated = report.Settlements.Where(l => l.PopulationClosing > 0).Select(l => l.SettlementId).ToHashSet(); // New-World 世-7：同 Any，不必每個聚落都掃一遍聚落帳
+        var living = sites.Settlements.Where(s => !s.IsRuin && populated.Contains(s.Id))
             .OrderBy(s => s.Id).ToList();
         int? Main(int id) => Of(id).Where(x => x.CultureId != 0).OrderByDescending(x => x.Permille).ThenBy(x => x.CultureId)
             .Select(x => (int?)x.CultureId).FirstOrDefault();
         // 第 08-22g 章：本週開始時各信仰的狂熱度（分裂與改宗都用它）。
         var mainAtStart = living.ToDictionary(s => s.Id, s => Main(s.Id));
+        // New-World 世-7：各信仰的主要信仰聚落數、異端數先數好一次（和 Fervor 逐一數的結果相同）。
+        var mainCounts = new Dictionary<int, int>();
+        foreach (var main in mainAtStart.Values)
+            if (main is { } m)
+                mainCounts[m] = mainCounts.GetValueOrDefault(m) + 1;
+        var heresyCounts = new Dictionary<int, int>();
+        foreach (var f in state.Faiths)
+            if (f.ExtinctWeek == 0)
+                heresyCounts[f.ParentId] = heresyCounts.GetValueOrDefault(f.ParentId) + 1;
         var fervor = state.Faiths.Where(f => f.ExtinctWeek == 0)
-            .ToDictionary(f => f.Id, f => Fervor(state.Faiths, f.Id, living, id => mainAtStart.GetValueOrDefault(id), state.KeeperOf, holyBonus).Value);
+            .ToDictionary(f => f.Id, f => FervorValue(f, mainAtStart.ContainsKey(f.HolySite) && state.KeeperOf(f.HolySite) == f.Id,
+                mainCounts.GetValueOrDefault(f.Id), heresyCounts.GetValueOrDefault(f.Id), holyBonus));
 
         // 創立：本週習得祖靈祭祀、6 格內沒有信徒聚落的聚落由村長創立新信仰（一聚落一週最多一個）。
         var rites = DemoTechnology.Of(AncestorRites);

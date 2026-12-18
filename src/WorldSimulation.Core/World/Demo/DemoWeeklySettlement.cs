@@ -1629,37 +1629,43 @@ internal static class DemoWeeklySettlement
         ArgumentNullException.ThrowIfNull(report);
         var migrations = report.Migrations ?? Array.Empty<DemoMigrationWeekLedger>();
         VerifySources(report);
+        // New-World 世-7：事件依聚落、依遷徙隊伍分組，遷徙依出發地、目的地分組（原本每個聚落、每支隊伍都掃一遍整週；檢查不變）。
+        var eventsAt = report.Events.ToLookup(e => e.SettlementId);
+        var eventsOfBatch = report.Events.ToLookup(e => e.MigrationBatchId);
+        var leaving = migrations.ToLookup(m => m.FromSettlementId);
+        var coming = migrations.ToLookup(m => m.ToSettlementId);
         foreach (var ledger in report.Settlements)
         {
+            var here = eventsAt[ledger.SettlementId];
             if (!ledger.IsBalanced)
                 throw new InvalidOperationException(
                     $"第 {report.Week} 週 {ledger.SettlementName} 帳目不平衡（ledger imbalance）。");
 
             // SURV_DEATH：死亡必須有原因。帳上的死亡數必須等於帶原因的餓死事件人數。
             // 第 07 章 b 節：途中隊伍的出生／自然死亡事件帶隊伍編號，記在隊伍帳，不算聚落的。
-            var deathEvents = report.Events
+            var deathEvents = here
                 .Where(e => e.SettlementId == ledger.SettlementId && e.MigrationBatchId == 0 && e.Kind is
                     DemoSettlementEventKind.StarvationDeath or DemoSettlementEventKind.NaturalDeath)
                 .Sum(e => e.Count);
-            var naturalEvents = report.Events
+            var naturalEvents = here
                 .Where(e => e.SettlementId == ledger.SettlementId && e.MigrationBatchId == 0
                     && e.Kind == DemoSettlementEventKind.NaturalDeath).Sum(e => e.Count);
-            var birthEvents = report.Events
+            var birthEvents = here
                 .Where(e => e.SettlementId == ledger.SettlementId && e.MigrationBatchId == 0
                     && e.Kind == DemoSettlementEventKind.Birth).Sum(e => e.Count);
             // 第 12-1 章 C3：天災死亡對天災事件。
-            var disasterEvents = report.Events.Where(e => e.SettlementId == ledger.SettlementId
+            var disasterEvents = here.Where(e => e.SettlementId == ledger.SettlementId
                 && (DemoDisasters.IsDisaster(e.Kind) || DemoMonsters.IsStrike(e.Kind) || DemoRealms.IsBattle(e.Kind))).Sum(e => e.Count); // 第 12-2 章：怪物襲擊、討伐陣亡同一欄
             if (deathEvents != ledger.Deaths || naturalEvents != ledger.NaturalDeaths || disasterEvents != ledger.DisasterDeaths
                 || birthEvents != ledger.Births
-                || report.Events.Any(e => e.SettlementId == ledger.SettlementId
+                || here.Any(e => e.SettlementId == ledger.SettlementId
                     && e.Kind == DemoSettlementEventKind.StarvationDeath && string.IsNullOrWhiteSpace(e.Cause)))
                 throw new InvalidOperationException(
                     $"第 {report.Week} 週 {ledger.SettlementName} 死亡沒有對應的帶原因事件（death without cause）。");
 
             // MIG_LEDGER：來源流出＝出發隊伍；目的地流入＝抵達隊伍（人口、糧食、飢餓債三本帳）。
-            var departed = migrations.Where(m => m.Departed && m.FromSettlementId == ledger.SettlementId).ToList();
-            var arrived = migrations.Where(m => m.Arrived && m.ToSettlementId == ledger.SettlementId).ToList();
+            var departed = leaving[ledger.SettlementId].Where(m => m.Departed && m.FromSettlementId == ledger.SettlementId).ToList();
+            var arrived = coming[ledger.SettlementId].Where(m => m.Arrived && m.ToSettlementId == ledger.SettlementId).ToList();
             if (departed.Sum(m => m.PopulationOpening) != ledger.Emigrants
                 || departed.Sum(m => m.FoodOpening) != ledger.FoodCarriedOut
                 || departed.Sum(m => m.HungerDebtOpening) != ledger.HungerDebtCarriedOut
@@ -1682,18 +1688,18 @@ internal static class DemoWeeklySettlement
                 throw new InvalidOperationException(
                     $"第 {report.Week} 週遷徙隊伍 #{m.BatchId} 帳目不平衡或瞬移（M1_MIG）。");
 
-            var migrantDeaths = report.Events
+            var migrantDeaths = eventsOfBatch[m.BatchId]
                 .Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.MigrantStarvationDeath)
                 .ToList();
             if (migrantDeaths.Sum(e => e.Count) != m.Deaths || migrantDeaths.Any(e => string.IsNullOrWhiteSpace(e.Cause)))
                 throw new InvalidOperationException(
                     $"第 {report.Week} 週遷徙隊伍 #{m.BatchId} 途中死亡沒有對應的帶原因事件（death without cause）。");
             // 第 12-1 章 C2：遭野獸襲擊的死亡也要有恰好對應的事件。
-            if (report.Events.Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.BeastAttack).Sum(e => e.Count) != m.AttackDeaths)
+            if (eventsOfBatch[m.BatchId].Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.BeastAttack).Sum(e => e.Count) != m.AttackDeaths)
                 throw new InvalidOperationException(
                     $"第 {report.Week} 週遷徙隊伍 #{m.BatchId} 遭襲死亡沒有對應的事件。");
-            var travelBirths = report.Events.Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.Birth).Sum(e => e.Count);
-            var travelNatural = report.Events.Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.NaturalDeath).Sum(e => e.Count);
+            var travelBirths = eventsOfBatch[m.BatchId].Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.Birth).Sum(e => e.Count);
+            var travelNatural = eventsOfBatch[m.BatchId].Where(e => e.MigrationBatchId == m.BatchId && e.Kind == DemoSettlementEventKind.NaturalDeath).Sum(e => e.Count);
             if (travelBirths != m.Births || travelNatural != m.NaturalDeaths)
                 throw new InvalidOperationException(
                     $"第 {report.Week} 週遷徙隊伍 #{m.BatchId} 途中出生／自然死亡沒有對應的事件。");

@@ -364,7 +364,8 @@ public static class DemoCultures
         if (map is not null)
         {
             var week = report.Week;
-            var living = sites.Settlements.Where(s => !s.IsRuin && report.Settlements.Any(l => l.SettlementId == s.Id && l.PopulationClosing > 0))
+            var populated = report.Settlements.Where(l => l.PopulationClosing > 0).Select(l => l.SettlementId).ToHashSet(); // New-World 世-7：同 Any，不必每個聚落都掃一遍聚落帳
+            var living = sites.Settlements.Where(s => !s.IsRuin && populated.Contains(s.Id))
                 .OrderBy(s => s.Id).ToList();
             int? MainOf(int id) => settlements.GetValueOrDefault(id) is { Count: > 0 } sh
                 ? sh.OrderByDescending(x => x.Permille).ThenBy(x => x.CultureId).First().CultureId : null;
