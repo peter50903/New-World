@@ -473,7 +473,8 @@ public sealed partial class LifeSession
     private void CollectWorldNews()
     {
         _worldNews.Clear();
-        _warNear = false; // 時-22：這一段有沒有戰火逼近
+        _warNear = false; // 時-22：這一段有沒有戰火逼近、附近有沒有在打仗
+        _warAround = false;
         var home = Here; // 態-18：「家鄉」範圍看所在地
         var liege = World.Realms().Liege;
         int Top(int id)
@@ -489,9 +490,17 @@ public sealed partial class LifeSession
         {
             foreach (var e in week.Events)
             {
-                if (!_warNear && IsWarNearKind(e.Kind) && (e.SettlementId == home || homeSite is not null && sites.TryGetValue(e.SettlementId, out var fought)
-                        && Math.Max(Math.Abs(fought.Column - homeSite.Column), Math.Abs(fought.Row - homeSite.Row)) <= TempNearbyCells))
-                    _warNear = true; // 時-22
+                if (!_warNear && IsWarNearKind(e.Kind))
+                {
+                    // 時-22：戰火逼近（強烈）看 TempWarCloseCells 格內，附近在打仗（輕微）看 TempNearbyCells 格內。
+                    var away = e.SettlementId == home ? 0
+                        : homeSite is not null && sites.TryGetValue(e.SettlementId, out var fought)
+                            ? Math.Max(Math.Abs(fought.Column - homeSite.Column), Math.Abs(fought.Row - homeSite.Row)) : int.MaxValue;
+                    if (away <= TempWarCloseCells)
+                        _warNear = true;
+                    else if (away <= TempNearbyCells)
+                        _warAround = true;
+                }
                 foreach (var (kind, scope, flag) in WorldNewsMap)
                 {
                     if (e.Kind != kind || _worldNews.ContainsKey(flag))

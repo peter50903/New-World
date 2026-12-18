@@ -130,6 +130,9 @@ public sealed record LifeSaveData
 
     public bool WarNear { get; init; }
 
+    /// <summary>時-22：這一段附近有沒有在打仗（輕微；舊存檔沒有＝沒有）。</summary>
+    public bool WarAround { get; init; }
+
     /// <summary>時-5：沿用的人生重心、選的日子、玩家按了「換人生重心」（舊存檔沒有＝存檔時正在選）。</summary>
     public string? Focus { get; init; }
 
@@ -333,6 +336,7 @@ public sealed partial class LifeSession
             FlagLastDay = new Dictionary<string, int>(_flagLastDay, StringComparer.Ordinal),
             SituationUntil = new Dictionary<string, int>(_situationUntil, StringComparer.Ordinal),
             WarNear = _warNear,
+            WarAround = _warAround,
             WorldFlags = _worldFlags.Order(StringComparer.Ordinal).ToArray(),
             LastNewsWeek = _lastNewsWeek,
             Ruler = _ruler,
@@ -443,6 +447,7 @@ public sealed partial class LifeSession
         foreach (var (k, v) in data.SituationUntil ?? new Dictionary<string, int>())
             _situationUntil[k] = v; // 時-22
         _warNear = data.WarNear;
+        _warAround = data.WarAround;
         _worldFlags.UnionWith(data.WorldFlags);
         _lastNewsWeek = data.LastNewsWeek;
         _ruler = data.Ruler;
