@@ -57,7 +57,7 @@ public static class DemoSettlementStory
     public static DemoSettlementStoryView Build(DemoObserverWorld world, int settlementId)
     {
         ArgumentNullException.ThrowIfNull(world);
-        var settlement = world.Sites.Settlements.Single(s => s.Id == settlementId);
+        var settlement = (world.Sites.SettlementById(settlementId) ?? throw new InvalidOperationException($"找不到聚落 #{settlementId}。"));
         var chronicle = world.ChronicleOf(settlementId);
         var names = world.Sites.Settlements.ToDictionary(s => s.Id, s => s.Name);
         var children = world.Sites.Settlements.Where(s => s.IsFounded && s.FoundedFromSettlementId == settlementId)

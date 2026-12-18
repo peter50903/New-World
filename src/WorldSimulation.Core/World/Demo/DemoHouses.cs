@@ -67,7 +67,7 @@ public static class DemoHouseDetail
         var leaders = members.Where(p => p.Role == DemoRepresentativeRole.Leader).ToList();
         var heroes = members.Where(p => p.Role == DemoRepresentativeRole.Hero).ToList();
         var family = DemoNames.FamilyOf(founder.Name);
-        var site = world.Sites.Settlements.FirstOrDefault(s => s.Id == founder.SettlementId);
+        var site = world.Sites.SettlementById(founder.SettlementId);
         var seat = site is null ? "某地" : DemoSettlementHistory.TitledName(site, world.ChronicleOf(site.Id).Tier);
         var from = founder.AppointedWeek < 1 ? "開局" : $"第 {Year(founder.AppointedWeek)} 年";
         var head = leaders[^1];

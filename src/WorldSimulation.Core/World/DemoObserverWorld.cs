@@ -302,7 +302,7 @@ public sealed partial class DemoObserverWorld
     /// </summary>
     public DemoHoldingScene? HoldingScene(int settlementId)
     {
-        var site = _sites.Settlements.FirstOrDefault(s => s.Id == settlementId);
+        var site = _sites.SettlementById(settlementId);
         if (site is null)
             return null;
         var tier = ChronicleOf(settlementId).Tier;
@@ -320,7 +320,7 @@ public sealed partial class DemoObserverWorld
     /// </summary>
     public DemoTierProgress? TierProgress(int settlementId)
     {
-        var site = _sites.Settlements.FirstOrDefault(s => s.Id == settlementId);
+        var site = _sites.SettlementById(settlementId);
         if (site is null || site.IsRuin)
             return null;
         var roles = RepresentativesOf(settlementId).Select(r => r.Role).ToHashSet();
@@ -1184,7 +1184,7 @@ public sealed partial class DemoObserverWorld
 
     /// <summary>第 08-42 章：出得了海（有港口，或靠海又會基礎造船）——海戰只有這些聚落打得了。</summary>
     public bool CanSail(int settlementId)
-        => _sites.Settlements.FirstOrDefault(s => s.Id == settlementId) is { IsRuin: false } site
+        => _sites.SettlementById(settlementId) is { IsRuin: false } site
             && (IsPort(settlementId) || (DemoMonsters.Coastal(Map, site) && _knowledge.Knows(settlementId, DemoTechnology.Of(TempBoatTech))));
 
     /// <summary>【TEMP】第 08-42 章：沒有港口時，靠海的聚落會這項技術就造得出船出海作戰。</summary>
@@ -1497,7 +1497,7 @@ public sealed partial class DemoObserverWorld
                     if (nestsNow.FirstOrDefault(n => n.CellId == d.SettlementId && n.AtSea) is not { } seaNest
                         || monsterEvents.Any(e => e.Kind == DemoSettlementEventKind.DungeonCleared && e.Count == seaNest.CellId))
                         continue;
-                    var seaNear = lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == seaNest.Dungeon.NearSettlementId);
+                    var seaNear = lifecycle.Outcome.Sites.SettlementById(seaNest.Dungeon.NearSettlementId);
                     var seaSlain = new DemoSettlementEvent(report.Week, report.WorldTime, seaNest.Dungeon.NearSettlementId, seaNear?.Name ?? $"#{seaNest.Dungeon.NearSettlementId}",
                         DemoSettlementEventKind.DungeonCleared, seaNest.CellId, d.Cause,
                         EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
@@ -1510,7 +1510,7 @@ public sealed partial class DemoObserverWorld
                     if (!plagueBefore.Active(d.SettlementId, report.Week - 1)
                         || monsterEvents.Any(e => e.Kind == DemoSettlementEventKind.PlagueEnded && e.SettlementId == d.SettlementId))
                         continue;
-                    var stoppedAt = lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId);
+                    var stoppedAt = lifecycle.Outcome.Sites.SettlementById(d.SettlementId);
                     var stopped = new DemoSettlementEvent(report.Week, report.WorldTime, d.SettlementId, stoppedAt?.Name ?? $"#{d.SettlementId}",
                         DemoSettlementEventKind.PlagueEnded, 0, d.Cause,
                         EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
@@ -1521,7 +1521,7 @@ public sealed partial class DemoObserverWorld
                     && d.Kind is DemoDecreeKind.WarChest or DemoDecreeKind.TradePost or DemoDecreeKind.PoisonConsort or DemoDecreeKind.PoisonHeir
                         or DemoDecreeKind.Relic))
                 {
-                    if (lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId) is not { IsRuin: false } at)
+                    if (lifecycle.Outcome.Sites.SettlementById(d.SettlementId) is not { IsRuin: false } at)
                         continue;
                     var kind = d.Kind switch
                     {
@@ -1537,7 +1537,7 @@ public sealed partial class DemoObserverWorld
                 // New-World 業-9：玩家的傳奇事蹟與生平（接在魔王國之後；聚落已不在就記在最近的有人聚落）。
                 foreach (var d in _decrees.Where(d => d.Week == report.Week && d.Kind == DemoDecreeKind.Legend))
                 {
-                    var here = lifecycle.Outcome.Sites.Settlements.FirstOrDefault(s => s.Id == d.SettlementId)
+                    var here = lifecycle.Outcome.Sites.SettlementById(d.SettlementId)
                         ?? lifecycle.Outcome.Sites.Settlements.Where(s => !s.IsRuin).OrderBy(s => s.Id).FirstOrDefault();
                     if (here is null)
                         continue;
@@ -1592,7 +1592,7 @@ public sealed partial class DemoObserverWorld
                     var alive = lifecycle.Outcome.Sites.Settlements.Where(s => !s.IsRuin && lifecycle.Population.ResidentsOf(s.Id) > 0).Select(s => s.Id);
                     if (DemoEraProgress.Kingdom(Realms().Liege, alive, id => ChronicleOf(id).Tier, id => knowledge.Knows(id, kingship)) is { } king)
                     {
-                        var site = lifecycle.Outcome.Sites.Settlements.First(s => s.Id == king);
+                        var site = (lifecycle.Outcome.Sites.SettlementById(king) ?? throw new InvalidOperationException($"找不到聚落 #{king}。"));
                         eraEvents.Add(new DemoSettlementEvent(report.Week, report.WorldTime, king, site.Name, DemoSettlementEventKind.EraBegan, (long)DemoEra.Conquest,
                             $"{site.Name}建立了世上第一個王國【TEMP】", // 第 08-97 章
                             EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count + realmEvents.Count)));
@@ -1660,7 +1660,7 @@ public sealed partial class DemoObserverWorld
         var sites = _sites;
         return (founded, taken) =>
         {
-            var mother = sites.Settlements.FirstOrDefault(s => s.Id == founded.FoundedFromSettlementId);
+            var mother = sites.SettlementById(founded.FoundedFromSettlementId);
             return names.Settlement(Map, founded, mother is null ? null : DemoNames.PrefixOf(mother.Name), taken, opening: false);
         };
     }
@@ -1805,7 +1805,7 @@ public sealed partial class DemoObserverWorld
         foreach (var e in SettlementEvents().Where(e => e.Week < windowStart && e.Kind is DemoSettlementEventKind.MigrantStarvationDeath or DemoSettlementEventKind.BeastAttack))
         {
             var formal = _history.Find(e.EventId);
-            var place = _sites.Settlements.Single(s => s.Id == e.SettlementId);
+            var place = (_sites.SettlementById(e.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{e.SettlementId}。"));
             if (formal is not null && (formal.LocationColumn != place.Column || formal.LocationRow != place.Row))
                 result[e.EventId] = new[] { formal.LocationColumn, formal.LocationRow };
         }

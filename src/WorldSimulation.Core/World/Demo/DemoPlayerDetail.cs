@@ -214,7 +214,7 @@ public sealed record DemoPlayerDetail(string Title, IReadOnlyList<DemoDetailTab>
             world.IsStarving(id) ? $"【糧食】短缺，有人挨餓（存糧 {world.SettlementFood(id)}）" : $"【糧食】充足（存糧 {world.SettlementFood(id)}）"
         };
         var territory = world.Territory();
-        string Name(int x) => world.Sites.Settlements.FirstOrDefault(s => s.Id == x) is { } s ? DemoSettlementHistory.TitledName(s, world.ChronicleOf(x).Tier) : $"#{x}";
+        string Name(int x) => world.Sites.SettlementById(x) is { } s ? DemoSettlementHistory.TitledName(s, world.ChronicleOf(x).Tier) : $"#{x}";
         var vassals = territory.VassalsOf(id).Count;
         lines.Add(territory.LiegeOf(id) is { } liege
             ? $"【隸屬】{Name(liege)}" + (vassals > 0 ? $"（轄下 {vassals} 個聚落）" : "")
@@ -254,7 +254,7 @@ public sealed record DemoPlayerDetail(string Title, IReadOnlyList<DemoDetailTab>
     }
 
     private static string NameOf(DemoObserverWorld world, int settlementId)
-        => world.Sites.Settlements.FirstOrDefault(x => x.Id == settlementId)?.Name ?? "某聚落";
+        => world.Sites.SettlementById(settlementId)?.Name ?? "某聚落";
 
     private static DemoPlayerDetail Settlement(DemoObserverWorld world, DemoSettlement settlement)
     {

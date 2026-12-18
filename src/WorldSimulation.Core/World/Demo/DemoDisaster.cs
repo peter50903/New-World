@@ -124,7 +124,7 @@ public static class DemoDisasters
         // ② 門檻與機率；③ 合格聚落中選一個。任何一關不過：當年沒有天災，不重抽。
         if (worldPopulation < chosen.MinWorldPopulation || (int)(Draw(rng, year, 1) % 100UL) >= TempChancePercent * chancePercent / 100)
             return result;
-        var eligible = livingIds.OrderBy(i => i).Select(i => sites.Settlements.First(x => x.Id == i))
+        var eligible = livingIds.OrderBy(i => i).Select(i => (sites.SettlementById(i) ?? throw new InvalidOperationException($"找不到聚落 #{i}。")))
             .Where(s => Eligible(chosen.Kind, map, s)).ToList();
         if (eligible.Count == 0)
             return result;
@@ -148,7 +148,7 @@ public static class DemoDisasters
         var year = week / DemoWildlife.TempYearWeeks;
         foreach (var strike in strikes.Values.Where(s => s.Kind is DemoSettlementEventKind.Flood or DemoSettlementEventKind.Tornado).OrderBy(s => s.SettlementId))
         {
-            var s = sites.Settlements.First(x => x.Id == strike.SettlementId);
+            var s = (sites.SettlementById(strike.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{strike.SettlementId}。"));
             var fields = Around(map, s, 1).Select(c => land.ParcelAt(new DemoCellRef(c.Column, c.Row)))
                 .Where(p => p is { State: DemoLandDevelopment.Farmland }).Select(p => p!).OrderBy(p => p.Row).ThenBy(p => p.Column).ToList();
             var k = 0;
@@ -181,7 +181,7 @@ public static class DemoDisasters
         {
             var cause = weekEvents.FirstOrDefault(e => e.Kind == DemoSettlementEventKind.Meteorite && e.SettlementId == strike.SettlementId);
             if (cause is null) continue;
-            var s = sites.Settlements.First(x => x.Id == strike.SettlementId);
+            var s = (sites.SettlementById(strike.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{strike.SettlementId}。"));
             var spots = Around(map, s, 1).Where(c => c.Terrain != DemoTerrain.Water && !(c.Column == s.Column && c.Row == s.Row)
                     && !c.Ore && !existingOre.Contains(new DemoCellRef(c.Column, c.Row)) && sites.SettlementAt(c.Column, c.Row) is null)
                 .OrderBy(c => c.Row).ThenBy(c => c.Column).ToList();

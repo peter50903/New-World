@@ -46,7 +46,7 @@ public static partial class DemoRealms
         ArgumentNullException.ThrowIfNull(sites);
         var campaign = Campaign(war, map, sites);
         var arrive = war.StartWeek + campaign.MarchWeeks;
-        DemoCellRef Cell(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id) is { } s ? new DemoCellRef(s.Column, s.Row) : default;
+        DemoCellRef Cell(int id) => sites.SettlementById(id) is { } s ? new DemoCellRef(s.Column, s.Row) : default;
         if (week < arrive)
             return new DemoWarStatus(DemoWarStage.Marching, campaign, campaign.ArmyAt(war.StartWeek, week), war.TargetId, 0,
                 SiegeNeed(war.TargetId, tier, defense), arrive - week);
@@ -84,8 +84,8 @@ public static partial class DemoRealms
     {
         ArgumentNullException.ThrowIfNull(war);
         ArgumentNullException.ThrowIfNull(sites);
-        if (map is null || sites.Settlements.FirstOrDefault(s => s.Id == war.AttackerId) is not { } from
-            || sites.Settlements.FirstOrDefault(s => s.Id == war.TargetId) is not { } to)
+        if (map is null || sites.SettlementById(war.AttackerId) is not { } from
+            || sites.SettlementById(war.TargetId) is not { } to)
             return DemoCampaign.None;
         var route = WarRoute(map, new DemoCellRef(from.Column, from.Row), new DemoCellRef(to.Column, to.Row));
         if (route.Count < 2)
@@ -125,7 +125,7 @@ public static partial class DemoRealms
         ArgumentNullException.ThrowIfNull(alive);
         if (!war.Occupied)
             return alive(war.TargetId) ? war.TargetId : 0;
-        if (war.Holdings.Count >= TempMaxHoldings || sites.Settlements.FirstOrDefault(s => s.Id == war.TargetId) is not { } target)
+        if (war.Holdings.Count >= TempMaxHoldings || sites.SettlementById(war.TargetId) is not { } target)
             return 0;
         var at = new DemoCellRef(target.Column, target.Row);
         return sites.Settlements

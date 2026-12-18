@@ -50,7 +50,7 @@ public static class DemoWarReports
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(sites);
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         var open = new SortedDictionary<int, Builder>();
         var done = new List<DemoWarReport>();
         DemoWarReport Close(Builder b, int endWeek = 0, long endEvent = 0, bool won = false, string text = "")

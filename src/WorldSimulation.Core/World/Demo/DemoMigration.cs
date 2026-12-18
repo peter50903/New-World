@@ -244,17 +244,16 @@ public static class DemoMigrationRoutes
         ArgumentNullException.ThrowIfNull(isFree);
         if (maxSteps < 1)
             throw new ArgumentOutOfRangeException(nameof(maxSteps));
-        var start = map.GetCell(origin.Column, origin.Row);
-        var previous = new Dictionary<DemoCellRef, DemoCellRef?> { [origin] = null };
-        var depth = new Dictionary<DemoCellRef, int> { [origin] = 0 };
-        var queue = new Queue<DemoHexCell>();
-        queue.Enqueue(start);
-
-        while (queue.Count > 0)
+        _ = map.GetCell(origin.Column, origin.Row);
+        // New-World 第 46 步（效能）：用地圖快取的陸路廣度優先樹（同一套鄰格順序與通行規則），照出列順序看到 maxSteps 步為止；
+        // 原本每次重跑一次有步數上限的廣度優先搜尋，看到的格子、先後與路線都相同。
+        var (order, previous, depth) = map.LandSearch(origin);
+        foreach (var here in order)
         {
-            var cell = queue.Dequeue();
-            var here = new DemoCellRef(cell.Column, cell.Row);
-            if (depth[here] > 0 && cell.Terrain != DemoTerrain.Water && isFree(here) && Habitable(map, here, wells)) // 第 08-11 章：離水 2 格內；會掘井則任何陸地
+            var steps = depth[here];
+            if (steps > maxSteps)
+                break;
+            if (steps > 0 && map.GetCell(here.Column, here.Row).Terrain != DemoTerrain.Water && isFree(here) && Habitable(map, here, wells)) // 第 08-11 章：離水 2 格內；會掘井則任何陸地
             {
                 // New-World 第 02-3 步（效能）：先算分數，只有更好的才建路線（原本每個合格空地都建一次；結果相同）。
                 var value = score is null ? 0 : score(here);
@@ -274,19 +273,6 @@ public static class DemoMigrationRoutes
                     bestScore = value;
                     best = path.ToImmutableArray();
                 }
-            }
-
-            if (depth[here] == maxSteps)
-                continue;
-            foreach (var next in map.Neighbors(cell))
-            {
-                var key = new DemoCellRef(next.Column, next.Row);
-                // 第 06 章 a 節：只沿陸路路線段（野地／道路／橋／渡口）走；相鄰但沒有路線段＝不可通行。
-                if (previous.ContainsKey(key) || !map.Routes.IsLandPassable(here, key))
-                    continue;
-                previous[key] = here;
-                depth[key] = depth[here] + 1;
-                queue.Enqueue(next);
             }
         }
 

@@ -648,7 +648,7 @@ public static class DemoMonsters
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(sites);
         var events = new List<DemoSettlementEvent>();
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         void Add(int settlementId, DemoSettlementEventKind kind, long count, string cause)
             => events.Add(new DemoSettlementEvent(week, worldTime, settlementId, Name(settlementId), kind, count, cause + "【TEMP】",
                 EventId: checked(nextEventId + events.Count)));

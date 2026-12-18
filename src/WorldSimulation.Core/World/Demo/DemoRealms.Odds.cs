@@ -49,7 +49,7 @@ public static partial class DemoRealms
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(sites);
         ArgumentNullException.ThrowIfNull(residents);
-        DemoSettlement? Site(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id);
+        DemoSettlement? Site(int id) => sites.SettlementById(id);
         var alive = sites.Settlements.Where(s => !s.IsRuin && residents(s.Id) > 0).Select(s => s.Id).ToList();
         var besieged = status.Besieged != 0 ? status.Besieged : war.TargetId;
         var attack = new List<DemoBattleFactor>();

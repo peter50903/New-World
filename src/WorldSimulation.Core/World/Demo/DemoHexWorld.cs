@@ -255,7 +255,17 @@ public sealed class DemoHexWorld
     internal int? LandSteps(DemoCellRef origin, DemoCellRef destination)
         => LandReachOf(origin).Steps.TryGetValue(destination, out var steps) ? steps : null;
 
-    private sealed record LandReach(IReadOnlyDictionary<DemoCellRef, DemoCellRef?> Previous, IReadOnlyDictionary<DemoCellRef, int> Steps);
+    /// <summary>
+    /// New-World 第 46 步（效能）：同一棵陸路廣度優先樹，連同出列的先後（<see cref="DemoMigrationRoutes.FindFoundingSite"/> 照這個順序看空地；
+    /// 步數不會倒退，所以只取前面步數不超過上限的一段，就和原本「最多走幾步」的廣度優先搜尋看到的格子、順序、路線都一樣）。
+    /// </summary>
+    internal (IReadOnlyList<DemoCellRef> Order, IReadOnlyDictionary<DemoCellRef, DemoCellRef?> Previous, IReadOnlyDictionary<DemoCellRef, int> Steps) LandSearch(DemoCellRef origin)
+    {
+        var reach = LandReachOf(origin);
+        return (reach.Order, reach.Previous, reach.Steps);
+    }
+
+    private sealed record LandReach(IReadOnlyDictionary<DemoCellRef, DemoCellRef?> Previous, IReadOnlyDictionary<DemoCellRef, int> Steps, IReadOnlyList<DemoCellRef> Order);
 
     private LandReach LandReachOf(DemoCellRef origin) => _landTrees.GetOrAdd(origin, o => BuildLandTree(o));
 
@@ -265,11 +275,13 @@ public sealed class DemoHexWorld
         var previous = new Dictionary<DemoCellRef, DemoCellRef?> { [origin] = null };
         var steps = new Dictionary<DemoCellRef, int> { [origin] = 0 };
         var queue = new Queue<DemoHexCell>();
+        var order = new List<DemoCellRef>();
         queue.Enqueue(start);
         while (queue.Count > 0)
         {
             var cell = queue.Dequeue();
             var here = new DemoCellRef(cell.Column, cell.Row);
+            order.Add(here);
             foreach (var next in Neighbors(cell))
             {
                 var key = new DemoCellRef(next.Column, next.Row);
@@ -280,7 +292,7 @@ public sealed class DemoHexWorld
                 queue.Enqueue(next);
             }
         }
-        return new LandReach(previous, steps);
+        return new LandReach(previous, steps, order.ToArray());
     }
 
     public ulong Seed { get; }

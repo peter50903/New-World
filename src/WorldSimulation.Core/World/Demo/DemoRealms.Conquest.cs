@@ -213,6 +213,7 @@ public static partial class DemoRealms
                     if (_wars.Remove((int)e.Count, out var won))
                         Truce(won.AttackerId, won.DefenderId, e.Week);
                     _liege[id] = (int)e.Count;
+                    _directCount = null;
                     _joinedWeek.Remove(id);
                     _faction.Remove(id);
                     _struggles.Remove(id);
@@ -284,7 +285,7 @@ public static partial class DemoRealms
     {
         if (fold.Wars.Count == 0)
             return;
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         var alive = sites.Settlements.Where(s => !s.IsRuin && residents(s.Id) > 0).Select(s => s.Id).ToList();
         var living = alive.ToHashSet();
         foreach (var w in fold.Wars.Values.Where(x => week > x.StartWeek && week <= x.EndWeek).OrderBy(x => x.AttackerId))
@@ -301,7 +302,7 @@ public static partial class DemoRealms
                     && !taken.Contains(w.AttackerId) && !strikes.ContainsKey(w.AttackerId) && residents(w.AttackerId) > 0)
                 {
                     var at = campaign.FieldAt;
-                    var (field, fieldNote) = BattleTerrain(map, sites.Settlements.FirstOrDefault(s => s.Id == w.AttackerId), new DemoSettlement(0, "", at.Column, at.Row));
+                    var (field, fieldNote) = BattleTerrain(map, sites.SettlementById(w.AttackerId), new DemoSettlement(0, "", at.Column, at.Row));
                     strikes[w.TargetId] = new DemoDisasterStrike(w.TargetId, DemoSettlementEventKind.ConquestBattle,
                         Deaths(attack * field / 100 * TempFieldBattlePercent / 100, residents(w.TargetId), 8),
                         $"野戰：{Name(w.TargetId)}的守軍出城，在 ({at.Column},{at.Row}) 迎擊{Name(w.AttackerId)}的大軍{fieldNote}");
@@ -313,7 +314,7 @@ public static partial class DemoRealms
             }
             // 第 08-45 章：圍攻戰爭目標；攻下後轉攻守方附近的其他聚落。
             var besieged = NextHolding(w, sites, fold.Liege, living.Contains) is var next && next != 0 ? next : w.TargetId;
-            var (terrain, note) = BattleTerrain(map, sites.Settlements.FirstOrDefault(s => s.Id == w.AttackerId), sites.Settlements.FirstOrDefault(s => s.Id == besieged)); // 第 08-22b 章
+            var (terrain, note) = BattleTerrain(map, sites.SettlementById(w.AttackerId), sites.SettlementById(besieged)); // 第 08-22b 章
             // 第 08-22f 章：英雄帶兵。
             var attackHero = heroOf?.Invoke(w.AttackerId);
             var defendHero = heroOf?.Invoke(besieged);
@@ -611,7 +612,7 @@ public static partial class DemoRealms
     {
         ArgumentNullException.ThrowIfNull(war);
         ArgumentNullException.ThrowIfNull(sites);
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Name(int id) => sites.SettlementById(id)?.Name ?? $"#{id}";
         var goal = war.WholeRealm ? "整個勢力" : Name(war.TargetId);
         var cause = war.Cause.Length > 0 ? $"｜起因：{war.Cause}" : "";
         var siege = war.Occupied ? $"已攻陷{Name(war.TargetId)}" : $"圍城中";

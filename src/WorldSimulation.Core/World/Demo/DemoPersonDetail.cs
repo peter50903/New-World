@@ -19,7 +19,7 @@ public static class DemoPersonDetail
         var people = world.PersonRecords.ToDictionary(p => p.Id);
         var day = world.Snapshot().DaysElapsed;
         var age = DemoCohortDemography.AgeAt(person.BirthYear, day);
-        var site = world.Sites.Settlements.First(s => s.Id == person.SettlementId);
+        var site = (world.Sites.SettlementById(person.SettlementId) ?? throw new InvalidOperationException($"找不到聚落 #{person.SettlementId}。"));
         var tier = world.ChronicleOf(site.Id).Tier;
         var home = DemoSettlementHistory.TitledName(site, tier);
         var role = DemoRepresentative.RoleName(person.Role, tier); // 第 08-10l 節：稱號依聚落等級
@@ -39,7 +39,7 @@ public static class DemoPersonDetail
         // 勢力：聚落屬於哪個勢力；領袖另寫他統領的勢力與獨立派系。
         var territory = world.Territory();
         var top = territory.RealmOf(site.Id);
-        if (top != site.Id && world.Sites.Settlements.FirstOrDefault(s => s.Id == top) is { } realm)
+        if (top != site.Id && world.Sites.SettlementById(top) is { } realm)
             lines.Add($"效忠：{DemoSettlementHistory.TitledName(realm, world.ChronicleOf(realm.Id).Tier)}的勢力");
         else if (person.Role == DemoRepresentativeRole.Leader && territory.VassalsOf(site.Id).Count > 0)
             lines.Add($"統領：轄下 {territory.VassalsOf(site.Id).Count} 個聚落");
@@ -74,7 +74,7 @@ public static class DemoPersonDetail
         var people = world.PersonRecords.ToDictionary(p => p.Id);
         var person = DemoPersonRegister.AsRepresentative(record);
         var age = DemoCohortDemography.AgeAt(record.BirthYear, checked(Math.Max(1, record.ExitWeek) * 7));
-        var site = world.Sites.Settlements.FirstOrDefault(s => s.Id == record.SettlementId);
+        var site = world.Sites.SettlementById(record.SettlementId);
         var home = site is null ? "某地" : DemoSettlementHistory.TitledName(site, world.ChronicleOf(site.Id).Tier);
         var role = Title(world, record);
         var status = Died(record) ? "已故" : "已卸任";

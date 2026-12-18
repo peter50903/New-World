@@ -146,11 +146,31 @@ public static class DemoTerritory
         var tiers = alive.ToDictionary(s => s.Id, s => tierOf(s.Id));
         DemoCellRef At(DemoSettlement s) => new(s.Column, s.Row);
         var liege = new Dictionary<int, int>();
+        // New-World 第 46 步（效能）：依等級分組，由低到高只看比自己高的等級；第一個找得到的等級裡取最近、再取編號小的
+        // （＝原本對全部聚落篩選後依「等級、距離、編號」排序取第一個；結果相同）。
+        var byTier = alive.GroupBy(s => tiers[s.Id]).OrderBy(g => g.Key).Select(g => (Tier: g.Key, Members: g.ToList())).ToList();
         foreach (var s in alive)
         {
-            var best = alive.Where(t => tiers[t.Id] > tiers[s.Id] && DemoHexWorld.Distance(At(t), At(s)) <= ScaledRadius(tiers[t.Id], scalePercent)) // 第 08-100 章
-                .OrderBy(t => tiers[t.Id]).ThenBy(t => DemoHexWorld.Distance(At(t), At(s))).ThenBy(t => t.Id)
-                .FirstOrDefault();
+            var mine = tiers[s.Id];
+            DemoSettlement? best = null;
+            var bestDistance = 0;
+            foreach (var (tier, members) in byTier)
+            {
+                if (tier <= mine)
+                    continue;
+                var radius = ScaledRadius(tier, scalePercent); // 第 08-100 章
+                foreach (var t in members)
+                {
+                    var d = DemoHexWorld.Distance(At(t), At(s));
+                    if (d <= radius && (best is null || d < bestDistance || d == bestDistance && t.Id < best.Id))
+                    {
+                        best = t;
+                        bestDistance = d;
+                    }
+                }
+                if (best is not null)
+                    break;
+            }
             if (best is not null)
                 liege[s.Id] = best.Id;
         }
@@ -206,7 +226,7 @@ public static class DemoTerritory
     {
         ArgumentNullException.ThrowIfNull(territory);
         ArgumentNullException.ThrowIfNull(sites);
-        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id) is { } s ? DemoSettlementHistory.TitledName(s, tierOf(id)) : $"#{id}";
+        string Name(int id) => sites.SettlementById(id) is { } s ? DemoSettlementHistory.TitledName(s, tierOf(id)) : $"#{id}";
         var vassals = territory.VassalsOf(settlementId);
         var under = vassals.Count == 0 ? "" : $"｜轄下 {vassals.Count} 個聚落：{string.Join("、", vassals.Select(Name))}";
         if (territory.LiegeOf(settlementId) is not { } liege)

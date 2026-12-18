@@ -131,7 +131,7 @@ public static class DemoDragons
         var year = (ulong)(week / DemoWildlife.TempYearWeeks);
         if ((int)(Draw(rng, "", year * 16) % 100UL) >= TempChancePercent)
             return Array.Empty<DemoSettlementEvent>();
-        var living = livingIds.OrderBy(i => i).Select(i => sites.Settlements.First(s => s.Id == i)).ToList();
+        var living = livingIds.OrderBy(i => i).Select(i => (sites.SettlementById(i) ?? throw new InvalidOperationException($"找不到聚落 #{i}。"))).ToList();
         if (living.Count == 0)
             return Array.Empty<DemoSettlementEvent>();
         var spots = map.Cells.Where(c => c.Terrain != DemoTerrain.Water && sites.SettlementAt(c.Column, c.Row) is null

@@ -577,31 +577,27 @@ public static class DemoBuildings
             if (Have(GateWood) + Have(GateStone) == 0)
                 return stone && Have(WallStone) > 0 ? GateStone : GateWood;
         }
+        // New-World 第 46 步（效能）：候選依序判斷，前面的蓋得成就不再算後面的條件（條件都是純查詢；原本每次全部先算好）。
         var walled = buildings.Any(b => b.DefId is WallWood or WallStone && b.Status == DemoBuildingStatus.Standing);
-        var soldiers = week.Soldiers(id);
+        long? soldierCount = null;
+        long Soldiers() => soldierCount ??= week.Soldiers(id);
         var nearby = week.Nearby(site);
-        var candidates = new (string DefId, int Count, bool When)[]
-        {
-            ("BUILD_GRANARY", tier >= DemoSettlementTier.City ? 2 : 1, tier >= DemoSettlementTier.Village && week.FoodStock(id) >= week.Residents(id) * 6),
-            ("BUILD_FARM", (week.Fields(id) + 5) / 6, week.Fields(id) > 0),
-            ("BUILD_BARRACK", (int)((soldiers + 149) / 150), soldiers > 0),
-            ("BUILD_MARKET", 1, week.IsMarket(id)),
-            (Outpost, tier >= DemoSettlementTier.City ? 4 : 2, walled && tier >= DemoSettlementTier.Town && !DemoBuildingCatalog.Get(StoneTower).Techs.All(Knows)),
-            (StoneTower, tier >= DemoSettlementTier.Capital ? 4 : 2, walled && tier >= DemoSettlementTier.City),
-            ("BUILD_LUMBERYARD", 1, nearby.Forest && tier >= DemoSettlementTier.Village && Knows(DemoEnvironment.LoggingTech)),
-            ("BUILD_QUARRY", 1, nearby.Hills && tier >= DemoSettlementTier.Village),
-            ("BUILD_MINE", 1, nearby.Ore && Knows(DemoEnvironment.MiningTech)),
-            ("BUILD_INN", 1, tier >= DemoSettlementTier.Town && week.IsMarket(id)),
-            ("BUILD_WAREHOUSE", 1, tier >= DemoSettlementTier.City),
-            ("BUILD_CLINIC", 1, tier >= DemoSettlementTier.Village),
-            ("BUILD_STABLE", 1, soldiers >= 50),
-            ("BUILD_ARCHERY_RANGE", 1, soldiers >= 50),
-            ("BUILD_PORT", 1, nearby.Coast && tier >= DemoSettlementTier.Town)
-        };
-        foreach (var (defId, count, when) in candidates)
-            if (when && count > 0 && Want(defId, count) is { } next)
-                return next;
-        return null;
+        string? Try(string defId, int count, bool when) => when && count > 0 ? Want(defId, count) : null;
+        return Try("BUILD_GRANARY", tier >= DemoSettlementTier.City ? 2 : 1, tier >= DemoSettlementTier.Village && week.FoodStock(id) >= week.Residents(id) * 6)
+            ?? Try("BUILD_FARM", (week.Fields(id) + 5) / 6, week.Fields(id) > 0)
+            ?? Try("BUILD_BARRACK", (int)((Soldiers() + 149) / 150), Soldiers() > 0)
+            ?? Try("BUILD_MARKET", 1, week.IsMarket(id))
+            ?? Try(Outpost, tier >= DemoSettlementTier.City ? 4 : 2, walled && tier >= DemoSettlementTier.Town && !DemoBuildingCatalog.Get(StoneTower).Techs.All(Knows))
+            ?? Try(StoneTower, tier >= DemoSettlementTier.Capital ? 4 : 2, walled && tier >= DemoSettlementTier.City)
+            ?? Try("BUILD_LUMBERYARD", 1, nearby.Forest && tier >= DemoSettlementTier.Village && Knows(DemoEnvironment.LoggingTech))
+            ?? Try("BUILD_QUARRY", 1, nearby.Hills && tier >= DemoSettlementTier.Village)
+            ?? Try("BUILD_MINE", 1, nearby.Ore && Knows(DemoEnvironment.MiningTech))
+            ?? Try("BUILD_INN", 1, tier >= DemoSettlementTier.Town && week.IsMarket(id))
+            ?? Try("BUILD_WAREHOUSE", 1, tier >= DemoSettlementTier.City)
+            ?? Try("BUILD_CLINIC", 1, tier >= DemoSettlementTier.Village)
+            ?? Try("BUILD_STABLE", 1, Soldiers() >= 50)
+            ?? Try("BUILD_ARCHERY_RANGE", 1, Soldiers() >= 50)
+            ?? Try("BUILD_PORT", 1, nearby.Coast && tier >= DemoSettlementTier.Town);
     }
 
     /// <summary>附近 2 格（切比雪夫距離）有沒有森林、丘陵、礦脈（含隕石礦），1 格內有沒有海（第 08-33 章領地面板也用）。</summary>

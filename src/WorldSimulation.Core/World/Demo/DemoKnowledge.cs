@@ -571,7 +571,8 @@ public static class DemoKnowledge
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(population);
         ArgumentNullException.ThrowIfNull(sites);
-        var records = state.Records.ToDictionary(r => (r.SettlementId, r.Technology.Index));
+        // New-World 第 46 步（效能）：只記這一輪改動的紀錄，其餘照舊查上一輪的狀態（原本每週把全部紀錄複製成字典、最後整份重排）。
+        var changed = new Dictionary<(int, int), DemoKnowledgeRecord>();
         var events = new List<DemoSettlementEvent>();
         var era = state.Era;
         var eraWeek = state.EraWeek;
@@ -653,7 +654,8 @@ public static class DemoKnowledge
                 if (IsOpening(technology))
                     continue;
                 var key = (settlement.Id, node.Index);
-                var current = records.GetValueOrDefault(key) ?? new DemoKnowledgeRecord(settlement.Id, technology, 0, 0);
+                var current = (changed.TryGetValue(key, out var mine) ? mine : state.Of(settlement.Id, technology))
+                    ?? new DemoKnowledgeRecord(settlement.Id, technology, 0, 0);
                 if (current.Learned)
                     continue;
                 // 08-7a 四道閘門：前置、等級、場所、地區（從業者）。
@@ -680,7 +682,7 @@ public static class DemoKnowledge
                     * (leaderResearchPercent?.Invoke(settlement.Id) ?? 100) / 100;
                 var progress = Math.Min(threshold, checked(current.Progress + gain));
                 var learned = progress >= threshold;
-                records[key] = current with { Progress = progress, LearnedWeek = learned ? report.Week : 0, Boosted = current.Boosted || boostNow };
+                changed[key] = current with { Progress = progress, LearnedWeek = learned ? report.Week : 0, Boosted = current.Boosted || boostNow };
                 if (!learned)
                     continue;
                 var cause = carried > 0
@@ -709,10 +711,48 @@ public static class DemoKnowledge
             DemoPerf.Mark("知識：逐技術");
         }
 
-        var next = new DemoKnowledgeState(
-            records.Values.OrderBy(r => r.SettlementId).ThenBy(r => r.Technology).ToImmutableList(), era, eraWeek);
+        var next = new DemoKnowledgeState(Merge(state.Records, changed.Values), era, eraWeek);
         DemoPerf.Mark("知識：整表");
         return (next, events);
+    }
+
+    private static readonly IComparer<DemoKnowledgeRecord> RecordOrder = Comparer<DemoKnowledgeRecord>.Create((a, b)
+        => a.SettlementId != b.SettlementId ? a.SettlementId.CompareTo(b.SettlementId) : a.Technology.CompareTo(b.Technology));
+
+    /// <summary>
+    /// New-World 第 46 步（效能）：把這一輪改動的紀錄併進依（聚落、技術）排好的清單——結果與「全部放進字典再整份排序」相同。
+    /// 舊清單沒排好（或有重複）時照原本的做法整份重排。
+    /// </summary>
+    private static ImmutableList<DemoKnowledgeRecord> Merge(ImmutableList<DemoKnowledgeRecord> records, IEnumerable<DemoKnowledgeRecord> changed)
+    {
+        var sorted = true;
+        DemoKnowledgeRecord? previous = null;
+        foreach (var r in records)
+        {
+            if (previous is not null && RecordOrder.Compare(previous, r) >= 0)
+            {
+                sorted = false;
+                break;
+            }
+            previous = r;
+        }
+        if (!sorted)
+        {
+            var all = records.ToDictionary(r => (r.SettlementId, r.Technology.Index));
+            foreach (var r in changed)
+                all[(r.SettlementId, r.Technology.Index)] = r;
+            return all.Values.OrderBy(r => r.SettlementId).ThenBy(r => r.Technology).ToImmutableList();
+        }
+        var builder = records.ToBuilder();
+        foreach (var r in changed.OrderBy(r => r.SettlementId).ThenBy(r => r.Technology))
+        {
+            var at = builder.BinarySearch(r, RecordOrder);
+            if (at >= 0)
+                builder[at] = r;
+            else
+                builder.Insert(~at, r);
+        }
+        return builder.ToImmutable();
     }
 
     /// <summary>聚落本格與八鄰格（地圖內）。</summary>
