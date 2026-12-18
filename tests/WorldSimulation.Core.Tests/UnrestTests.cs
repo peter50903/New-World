@@ -61,6 +61,8 @@ public sealed class UnrestTests
             var r = Adult(start);
             var here = r.Here;
             var vassal = r.World.Realms().Liege.TryGetValue(here, out var up) && up != here;
+            Assert.Equal(vassal, r.HoldsForTest("上級=有")); // 怨-4
+            Assert.Equal(!vassal, r.HoldsForTest("上級=無"));
             r.ApplyForTest("民怨");
             r.ApplyForTest("起義:獨立");
             Assert.True(r.HoldsForTest("民怨=無") || !r.HoldsForTest("民怨=此地"));

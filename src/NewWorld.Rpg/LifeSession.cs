@@ -1340,6 +1340,7 @@ public sealed partial class LifeSession
             "航線封鎖" => BlockedLane() is null ? "否" : "是", // 海-7
             "瘟疫" => PlagueText, // 疫-2
             "時局" => SituationLevels[SituationLevel], // 時-22
+            "上級" => World.Realms().Liege.TryGetValue(Here, out var overlord) && overlord != Here ? "有" : "無", // 怨-4
             "騎士團" => c.KnightOrder == 0 ? "無" : "任何", // 團-1
             "當地騎士團" => World.Culture.Faith.MainFaithOf(Here) is null ? "無" : "有", // 團-1：所在地有信仰才有騎士團
             "國君" => KingText, // 團-4
