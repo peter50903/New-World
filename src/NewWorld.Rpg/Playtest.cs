@@ -168,6 +168,7 @@ public static class Playtest
             session.OnPresent = (e, opts) => report.Presented(e, opts, presented);
             session.OnResolve = report.Resolved;
             session.OnWorldFlags = report.WorldFlagsSeen;
+            session.OnSituation = report.SituationSeen; // 時-22
             ChildInfo? next = null;
             try
             {
@@ -966,6 +967,16 @@ public sealed class PlaytestReport
     private readonly Dictionary<string, int> _worldFlagPeriods = new(StringComparer.Ordinal);
     private int _adultPeriods;
 
+    /// <summary>時-22：成年後每段的時局（最強的一級、各類）。</summary>
+    private readonly Dictionary<string, int> _situationLevels = new(StringComparer.Ordinal), _situationKinds = new(StringComparer.Ordinal);
+
+    internal void SituationSeen(int level, IReadOnlyCollection<string> kinds)
+    {
+        Add(_situationLevels, LifeSession.SituationLevels[level]);
+        foreach (var kind in kinds)
+            Add(_situationKinds, kind);
+    }
+
     internal void WorldFlagsSeen(IReadOnlyCollection<string> flags)
     {
         _adultPeriods++;
@@ -1067,6 +1078,13 @@ public sealed class PlaytestReport
         }
         L();
         L("## 一生的體感（參-19）");
+        var situationPeriods = _situationLevels.Values.Sum();
+        if (situationPeriods > 0)
+        {
+            string SituationShare(int n) => $"{n * 100.0 / situationPeriods:0.#}%";
+            L($"- 成年後每段的時局（時-22，{situationPeriods} 段）：" + string.Join("、", LifeSession.SituationLevels.Select(l => $"{l} {SituationShare(_situationLevels.GetValueOrDefault(l))}"))
+                + "；各類：" + (_situationKinds.Count == 0 ? "（沒有）" : string.Join("、", LifeSession.SituationKinds.Where(_situationKinds.ContainsKey).Select(k => $"{k} {SituationShare(_situationKinds[k])}"))));
+        }
         string Dist(List<int> xs) { var o = xs.OrderBy(x => x).ToList(); return o.Count == 0 ? "（沒有）" : $"中位 {At(o, 0.5)}／前 20% {At(o, 0.8)}／最多 {o[^1]}"; }
         foreach (var (kind, list) in _kindPerLife)
             L($"- 每一生的選擇・{kind}：{Dist(list)}");

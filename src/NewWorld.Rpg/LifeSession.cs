@@ -382,6 +382,7 @@ public sealed partial class LifeSession
         {
             foreach (var flag in ExtraWorldFlags?.Invoke() ?? Array.Empty<string>())
                 _worldFlags.Add(flag);
+            NoteSituations(); // 時-22
             return;
         }
         CheckFounding();
@@ -410,6 +411,7 @@ public sealed partial class LifeSession
         // 怪-20：所在地附近有龍巢。
         if (NearestLair() is not null)
             _worldFlags.Add("附近有龍巢");
+        NoteSituations(); // 時-22
     }
 
     /// <summary>怪-18、怪-20：所在地附近（<see cref="TempNearbyCells"/> 格內）最近的龍巢（沒有＝null）。
@@ -471,6 +473,7 @@ public sealed partial class LifeSession
     private void CollectWorldNews()
     {
         _worldNews.Clear();
+        _warNear = false; // 時-22：這一段有沒有戰火逼近
         var home = Here; // 態-18：「家鄉」範圍看所在地
         var liege = World.Realms().Liege;
         int Top(int id)
@@ -486,6 +489,9 @@ public sealed partial class LifeSession
         {
             foreach (var e in week.Events)
             {
+                if (!_warNear && IsWarNearKind(e.Kind) && (e.SettlementId == home || homeSite is not null && sites.TryGetValue(e.SettlementId, out var fought)
+                        && Math.Max(Math.Abs(fought.Column - homeSite.Column), Math.Abs(fought.Row - homeSite.Row)) <= TempNearbyCells))
+                    _warNear = true; // 時-22
                 foreach (var (kind, scope, flag) in WorldNewsMap)
                 {
                     if (e.Kind != kind || _worldNews.ContainsKey(flag))
@@ -627,6 +633,11 @@ public sealed partial class LifeSession
     {
         if (stage == "成年")
             OnWorldFlags?.Invoke(_worldFlags); // 參-11：會動的世界裡，每段實際出現的世界記號
+        // 時-22：這一段的時局先算好（排事件時條件、休息天數、平淡事件的名額都看它）。
+        _situationNow = null;
+        _situationNow = Situations();
+        if (stage == "成年")
+            OnSituation?.Invoke(SituationLevel, _situationNow.Keys.ToList());
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && (_eventTimes.GetValueOrDefault(e.Id) < TempTimesPerLife || _catalog.ProgressEvents.Contains(e.Id)) // 時-14：一生最多幾次（推進路線的不算）
@@ -662,6 +673,9 @@ public sealed partial class LifeSession
             _pending.Enqueue(pick);
             count = Math.Max(0, count - 1);
         }
+        // 時-22：時局裡平淡事件變少（路線事件已經排過，不受影響）。
+        if (stage == "成年")
+            count = ThinOut(count);
         for (var i = 0; i < count && rest.Count > 0; i++)
         {
             var pick = Weighted(rest);
@@ -669,13 +683,14 @@ public sealed partial class LifeSession
             _pending.Enqueue(pick);
         }
         _worldFlags.Clear();
+        _situationNow = null;
     }
 
     /// <summary>疫-2：此地或附近在鬧瘟疫才有的事件（瘟疫寫回世界，是一種世界局勢）。</summary>
     private static bool PlagueDriven(LifeEvent e) => e.Conditions.Any(c => c.Key == "瘟疫" && c.Value != "無");
 
     /// <summary>時-15、疫-2：世界局勢帶出的事件（世界記號，或此地、附近在鬧瘟疫），每段優先排進來。</summary>
-    private static bool WorldDriven(LifeEvent e) => e.Conditions.Any(c => c.Key == "世界") || PlagueDriven(e);
+    private static bool WorldDriven(LifeEvent e) => e.Conditions.Any(c => c.Key == "世界") || PlagueDriven(e) || SituationDriven(e); // 時-22
 
     /// <summary>【TEMP】時-20：每個人生裡，一個事件「這輩子遇不到」的機率（百分比）。</summary>
     public const int TempFateClosedPercent = 40;
@@ -704,7 +719,8 @@ public sealed partial class LifeSession
 
     /// <summary>時-15：這個世界事件的局勢還在「休息」（5 年內已經帶出過事件）。</summary>
     internal bool Resting(LifeEvent e)
-        => e.Conditions.Where(c => c.Key == "世界").Any(c => _flagLastDay.TryGetValue(c.Value, out var day) && _days - day < TempFlagRestDays * Race.HalfYearsPerPeriod);
+        => e.Conditions.Where(c => c.Key == "世界").Any(c => _flagLastDay.TryGetValue(c.Value, out var day) && _days - day < FlagRestDays(c.Value)); // 時-22：強烈的時局裡休息短
+
 
     /// <summary>時-14：這個事件這一生出現了幾次。</summary>
     internal int TimesSeen(string id) => _eventTimes.GetValueOrDefault(id);
@@ -1225,6 +1241,9 @@ public sealed partial class LifeSession
             var has = RulerHas(condition.Value);
             return condition.Op == "=" ? has : !has;
         }
+        // 時-22：時局類=戰爭|瘟疫＝目前有其中任一類時局。
+        if (condition.Key == "時局類")
+            return HoldsSituationKind(condition);
         // 團-2：誓言=守貞|清貧＝你的騎士團要立其中任一條誓言。
         if (condition.Key == "誓言")
         {
@@ -1294,6 +1313,7 @@ public sealed partial class LifeSession
             "私掠" => MarqueText, // 海-6
             "航線封鎖" => BlockedLane() is null ? "否" : "是", // 海-7
             "瘟疫" => PlagueText, // 疫-2
+            "時局" => SituationLevels[SituationLevel], // 時-22
             "騎士團" => c.KnightOrder == 0 ? "無" : "任何", // 團-1
             "當地騎士團" => World.Culture.Faith.MainFaithOf(Here) is null ? "無" : "有", // 團-1：所在地有信仰才有騎士團
             "國君" => KingText, // 團-4
