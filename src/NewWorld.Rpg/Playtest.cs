@@ -483,7 +483,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Outbreak => "瘟疫爆發", DemoDecreeKind.PlagueEnd => "遏止瘟疫",
                 DemoDecreeKind.WarChest => "軍費", DemoDecreeKind.Hoard => "囤糧", DemoDecreeKind.TradePost => "商路",
                 DemoDecreeKind.Poison => "毒殺", DemoDecreeKind.PoisonConsort => "毒殺王后", DemoDecreeKind.PoisonHeir => "毒殺王儲",
-                DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡",
+                DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡", DemoDecreeKind.Unrest => "民怨",
                 DemoDecreeKind.Relic => "傳說武具", DemoDecreeKind.RelicClaimed => "拿走傳說武具", DemoDecreeKind.RelicReleased => "傳說武具留在世上",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });

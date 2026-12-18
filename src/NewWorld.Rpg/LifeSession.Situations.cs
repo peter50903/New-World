@@ -138,6 +138,30 @@ public sealed partial class LifeSession
     internal string SituationText(IReadOnlyDictionary<string, int> now)
         => now.Count == 0 ? "無" : string.Join("、", SituationKinds.Where(now.ContainsKey).Select(k => $"{k}（{SituationLevels[now[k]]}）"));
 
+    /// <summary>
+    /// 局-3：民怨——所在聚落的領主一段時間忠誠下降（寫回世界，夠低時可能起兵叛離）；
+    /// 所在地就是王都（沒有上級）時落到國內最不忠的臣屬；自己獨立又沒有臣屬時只記在這一生裡。
+    /// </summary>
+    private void ApplyUnrest(List<string> result)
+    {
+        var c = Character;
+        c.Biography.Add($"{Age} 歲：{HereName}民怨沸騰。");
+        var liege = World.Realms().Liege;
+        var target = liege.TryGetValue(Here, out var up) && up != Here ? Here
+            : World.VassalLoyalties(Places.RealmOf(World, Here)).FirstOrDefault() is { Id: not 0 } worst ? worst.Id : 0;
+        if (target == 0)
+        {
+            result.Add($"{LifeText.Mark("地點", HereName)}的人心浮動，好在沒有人能趁機作亂。");
+            return;
+        }
+        var place = Places.NameOf(World, target);
+        result.Add(target == Here
+            ? $"{LifeText.Mark("地點", HereName)}民怨沸騰，領主對上頭的命令開始陽奉陰違。"
+            : $"王都的亂子傳了出去，{LifeText.Mark("地點", place)}的領主看出了機會。");
+        if (!FrozenWorld)
+            World.IssueDecree(DemoDecreeKind.Unrest, target, $"{place}民怨沸騰", c.Name, c.Sex);
+    }
+
     /// <summary>測試用：這一段出現了這些世界記號（照樣記下時局）。</summary>
     internal void NoteFlagsForTest(params string[] flags)
     {

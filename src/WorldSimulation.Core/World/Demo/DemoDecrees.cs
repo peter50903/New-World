@@ -97,7 +97,10 @@ public enum DemoDecreeKind
     RelicClaimed = 30,
 
     /// <summary>New-World 匠-5：持有傳說武具的人死了，武具留在世上。</summary>
-    RelicReleased = 31
+    RelicReleased = 31,
+
+    /// <summary>New-World 局-3：民怨——那個聚落的領主一段時間忠誠扣分（<see cref="DemoDecree.TempUnrestLoyalty"/>；原因記「民怨沸騰」）。</summary>
+    Unrest = 32
 }
 
 /// <summary>
@@ -118,6 +121,9 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
 
     /// <summary>【TEMP】New-World 謀-3：受人挑撥的臣屬忠誠扣多少（<see cref="TempLongWeeks"/> 週內）。</summary>
     public const int TempIncitedLoyalty = -30;
+
+    /// <summary>【TEMP】New-World 局-3：民怨沸騰的聚落，領主忠誠扣多少（<see cref="TempLongWeeks"/> 週內）。</summary>
+    public const int TempUnrestLoyalty = -25;
 
     /// <summary>權-14：求和的方式（<see cref="Policy"/> 欄）。空白＝舊的「求和」：攻方白和平、守方割地。</summary>
     public const string WhitePeace = "白和平", Surrender = "投降", Victory = "勝利議和";
@@ -143,6 +149,8 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
                 yield return new("大赦天下", TempAmnestyLoyalty);
             else if (d.Kind == DemoDecreeKind.Incite && d.SettlementId == vassal && age < TempLongWeeks)
                 yield return new("受人挑撥", TempIncitedLoyalty); // New-World 謀-3
+            else if (d.Kind == DemoDecreeKind.Unrest && d.SettlementId == vassal && age < TempLongWeeks)
+                yield return new("民怨沸騰", TempUnrestLoyalty); // New-World 局-3
         }
     }
 
