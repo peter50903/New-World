@@ -115,6 +115,10 @@ public sealed partial class LifeSession
         => e.Conditions.Any(c => c.Op == "=" && (c.Key == "瘟疫" && c.Value != "無" || c.Key == "交戰" && c.Value == "是"
             || c.Key == "時局" && c.Value != "無" || c.Key == "時局類"));
 
+    /// <summary>局-2：只因時局才出現的事件（沒有世界記號、不是瘟疫）——世界事件的優先名額排在世界大事、瘟疫之後。</summary>
+    private static bool SituationOnly(LifeEvent e)
+        => SituationDriven(e) && !e.Conditions.Any(c => c.Key == "世界") && !PlagueDriven(e);
+
     /// <summary>時-22：平淡事件的名額，照時局拿掉一些（路線事件不算在內）。</summary>
     private int ThinOut(int count)
     {
@@ -138,7 +142,39 @@ public sealed partial class LifeSession
     internal string SituationText(IReadOnlyDictionary<string, int> now)
         => now.Count == 0 ? "無" : string.Join("、", SituationKinds.Where(now.ContainsKey).Select(k => $"{k}（{SituationLevels[now[k]]}）"));
 
+    /// <summary>
+    /// 局-3：民怨——所在聚落的領主一段時間忠誠下降（寫回世界，夠低時可能起兵叛離）；
+    /// 所在地就是王都（沒有上級）時落到國內最不忠的臣屬；自己獨立又沒有臣屬時只記在這一生裡。
+    /// </summary>
+    private void ApplyUnrest(List<string> result)
+    {
+        var c = Character;
+        c.Biography.Add($"{Age} 歲：{HereName}民怨沸騰。");
+        var liege = World.Realms().Liege;
+        var target = liege.TryGetValue(Here, out var up) && up != Here ? Here
+            : World.VassalLoyalties(Places.RealmOf(World, Here)).FirstOrDefault() is { Id: not 0 } worst ? worst.Id : 0;
+        if (target == 0)
+        {
+            result.Add($"{LifeText.Mark("地點", HereName)}的人心浮動，好在沒有人能趁機作亂。");
+            return;
+        }
+        var place = Places.NameOf(World, target);
+        result.Add(target == Here
+            ? $"{LifeText.Mark("地點", HereName)}民怨沸騰，領主對上頭的命令開始陽奉陰違。"
+            : $"王都的亂子傳了出去，{LifeText.Mark("地點", place)}的領主看出了機會。");
+        if (!FrozenWorld)
+            World.IssueDecree(DemoDecreeKind.Unrest, target, $"{place}民怨沸騰", c.Name, c.Sex);
+    }
+
     /// <summary>測試用：這一段出現了這些世界記號（照樣記下時局）。</summary>
+    /// <summary>測試用：這一段帶著這些世界記號排事件。</summary>
+    internal IReadOnlyList<LifeEvent> QueueWithFlagsForTest(int count, params string[] flags)
+    {
+        _worldFlags.UnionWith(flags);
+        NoteSituations();
+        return QueueForTest(count);
+    }
+
     internal void NoteFlagsForTest(params string[] flags)
     {
         _worldFlags.UnionWith(flags);

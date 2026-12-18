@@ -651,7 +651,9 @@ public sealed partial class LifeSession
         var worldEvents = candidates.Where(e => WorldDriven(e) && PoolOf(e.Id) == e.Id && !Resting(e)).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
-            var pick = Weighted(worldEvents);
+            // 局-2：世界記號、瘟疫帶出的事件先排；時局事件補剩下的名額（不搶走只在這一段才有的世界大事）。
+            var news = worldEvents.Where(e => !SituationOnly(e)).ToList();
+            var pick = Weighted(news.Count > 0 ? news : worldEvents);
             worldEvents.Remove(pick);
             _pending.Enqueue(pick);
             // 時-15：同一種世界局勢這一段只帶出一個事件（鬧瘟疫也算一種）。
@@ -1019,6 +1021,9 @@ public sealed partial class LifeSession
                 break;
             case "瘟疫爆發" or "散播瘟疫" or "遏止瘟疫" or "染疫" or "治好瘟疫":
                 ApplyPlague(effect, result); // 疫-1、疫-3
+                break;
+            case "民怨":
+                ApplyUnrest(result); // 局-3
                 break;
             case "加入騎士團" or "離開騎士團" or "違誓" or "發起聖戰":
                 ApplyKnights(effect, result); // 團-1～團-3
