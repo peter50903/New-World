@@ -58,6 +58,23 @@ public sealed class EntityLocalRandom
             throw new ArgumentException($"Unknown RNG stream '{streamId}'.", nameof(streamId));
         }
 
+        // New-World 第 47 步（效能）：本地種子是（上層亂數流種子、名稱空間、實體編號）的純函數，算過的記起來（每條執行緒各一份，超過上限清空重來）。
+        var cache = _seeds ??= new Dictionary<(ulong, string, ulong), ulong>();
+        if (cache.TryGetValue((parentSeed, localNamespace, entityId.Value), out var known))
+            return new EntityLocalRandom(known);
+        if (cache.Count >= SeedCacheLimit)
+            cache.Clear();
+        var seed = cache[(parentSeed, localNamespace, entityId.Value)] = LocalSeed(parentSeed, localNamespace, entityId);
+        return new EntityLocalRandom(seed);
+    }
+
+    [ThreadStatic] private static Dictionary<(ulong Parent, string Namespace, ulong Entity), ulong>? _seeds;
+
+    /// <summary>本地種子快取的上限（筆；只影響速度，不影響結果）。</summary>
+    internal const int SeedCacheLimit = 200_000;
+
+    private static ulong LocalSeed(ulong parentSeed, string localNamespace, EntityId entityId)
+    {
         var prefix = Encoding.UTF8.GetBytes(ProtocolPrefix);
         var namespaceBytes = Encoding.UTF8.GetBytes(localNamespace);
         var data = new byte[prefix.Length + 1 + 8 + 4 + namespaceBytes.Length + 8];
@@ -75,7 +92,7 @@ public sealed class EntityLocalRandom
         BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(offset, 8), entityId.Value);
 
         var digest = SHA256.HashData(data);
-        return new EntityLocalRandom(BinaryPrimitives.ReadUInt64LittleEndian(digest.AsSpan(0, 8)));
+        return BinaryPrimitives.ReadUInt64LittleEndian(digest.AsSpan(0, 8));
     }
 
     /// <summary>

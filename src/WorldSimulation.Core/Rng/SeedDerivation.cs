@@ -19,7 +19,26 @@ internal static class SeedDerivation
 
     internal static ulong HistoryStream(ulong historySeed, string streamId) => Derive("HISTORY_STREAM", historySeed, streamId);
 
+    /// <summary>
+    /// New-World 第 47 步（效能）：同樣的輸入一定得到同樣的種子（純函數），算過的記起來；讀檔重建亂數登記表時
+    /// 每一天都要把每條亂數流的種子重算一次。只留最近用到的（超過上限就清空重來），每條執行緒各一份。
+    /// </summary>
+    [ThreadStatic] private static Dictionary<(string Purpose, ulong Parent, string Ns), ulong>? _derived;
+
+    /// <summary>種子快取的上限（筆；只影響速度，不影響結果）。</summary>
+    internal const int DerivedCacheLimit = 4096;
+
     internal static ulong Derive(string purpose, ulong parentSeed, string ns)
+    {
+        var cache = _derived ??= new Dictionary<(string, ulong, string), ulong>();
+        if (cache.TryGetValue((purpose, parentSeed, ns), out var known))
+            return known;
+        if (cache.Count >= DerivedCacheLimit)
+            cache.Clear();
+        return cache[(purpose, parentSeed, ns)] = Compute(purpose, parentSeed, ns);
+    }
+
+    private static ulong Compute(string purpose, ulong parentSeed, string ns)
     {
         var prefix = Encoding.UTF8.GetBytes(Prefix);
         var purposeBytes = Encoding.UTF8.GetBytes(purpose);
