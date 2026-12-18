@@ -24,6 +24,7 @@ public sealed partial class LifeSession
         ["家鄉饑荒"] = ("饑荒", 2, true), ["天災"] = ("天災", 2, false),
         ["魔王崛起"] = ("魔物", 1, false), ["魔物來襲"] = ("魔物", 1, false), ["龍患"] = ("魔物", 2, false),
         ["篡位"] = ("國政", 1, false), ["統治者更替"] = ("國政", 1, false),
+        ["家鄉加入叛黨"] = ("國政", 1, false), ["家鄉獨立"] = ("國政", 1, false), ["叛亂失敗"] = ("國政", 1, false), // 怨-5
         ["家鄉成遺跡"] = ("流離", 2, true),
     };
 
@@ -120,7 +121,7 @@ public sealed partial class LifeSession
     /// </summary>
     private static bool SituationDriven(LifeEvent e)
         => e.Conditions.Any(c => c.Op == "=" && (c.Key == "瘟疫" && c.Value != "無" || c.Key == "交戰" && c.Value == "是"
-            || c.Key == "時局" && c.Value != "無" || c.Key == "時局類"));
+            || c.Key == "時局" && c.Value != "無" || c.Key == "時局類" || c.Key == "民怨" && c.Value != "無")); // 怨-2：民怨也是一種局勢
 
     /// <summary>局-2：只因時局才出現的事件（沒有世界記號、不是瘟疫）——世界事件的優先名額排在世界大事、瘟疫之後。</summary>
     private static bool SituationOnly(LifeEvent e)
@@ -162,6 +163,7 @@ public sealed partial class LifeSession
             : World.VassalLoyalties(Places.RealmOf(World, Here)).FirstOrDefault() is { Id: not 0 } worst ? worst.Id : 0;
         if (target == 0)
         {
+            NoteUnrest(0); // 怨-2：沒有人能趁機作亂，民怨照樣在
             result.Add($"{LifeText.Mark("地點", HereName)}的人心浮動，好在沒有人能趁機作亂。");
             return;
         }
@@ -169,6 +171,7 @@ public sealed partial class LifeSession
         result.Add(target == Here
             ? $"{LifeText.Mark("地點", HereName)}民怨沸騰，領主對上頭的命令開始陽奉陰違。"
             : $"王都的亂子傳了出去，{LifeText.Mark("地點", place)}的領主看出了機會。");
+        NoteUnrest(target); // 怨-2
         if (!FrozenWorld)
             World.IssueDecree(DemoDecreeKind.Unrest, target, $"{place}民怨沸騰", c.Name, c.Sex);
     }

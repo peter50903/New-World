@@ -476,14 +476,14 @@ public sealed class PlaytestReport
         foreach (var d in lastOfLine ? s.World.Decrees : Array.Empty<DemoDecree>())
             Add(_decrees, d.Kind switch
             {
-                DemoDecreeKind.Independence => "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
+                DemoDecreeKind.Independence => d.Person == LifeSession.UprisingPeople ? "起義獨立" : "建國", DemoDecreeKind.Usurp => "篡位", DemoDecreeKind.Crown => "即位", DemoDecreeKind.Passing => "辭世",
                 DemoDecreeKind.Found => "開拓", DemoDecreeKind.Policy => "國策", DemoDecreeKind.War => d.Policy == DemoDecree.HolyWar ? "聖戰" : "宣戰", DemoDecreeKind.Promote => "提拔",
-                DemoDecreeKind.Depose => "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
+                DemoDecreeKind.Depose => d.Person == LifeSession.UprisingPeople ? "起義換主" : "廢黜", DemoDecreeKind.Amnesty => "大赦", DemoDecreeKind.SlayDragon => "屠龍", DemoDecreeKind.Legend => "傳奇事蹟",
                 DemoDecreeKind.Cult => "邪教", DemoDecreeKind.Purge => "肅清", DemoDecreeKind.Assassinate => "刺殺", DemoDecreeKind.PirateRaid => "海盜劫掠", DemoDecreeKind.SlaySeaMonster => "討伐海怪",
                 DemoDecreeKind.Outbreak => "瘟疫爆發", DemoDecreeKind.PlagueEnd => "遏止瘟疫",
                 DemoDecreeKind.WarChest => "軍費", DemoDecreeKind.Hoard => "囤糧", DemoDecreeKind.TradePost => "商路",
                 DemoDecreeKind.Poison => "毒殺", DemoDecreeKind.PoisonConsort => "毒殺王后", DemoDecreeKind.PoisonHeir => "毒殺王儲",
-                DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡", DemoDecreeKind.Unrest => "民怨",
+                DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡", DemoDecreeKind.Unrest => "民怨", DemoDecreeKind.Appease => "安撫", DemoDecreeKind.Suppress => "鎮壓",
                 DemoDecreeKind.Relic => "傳說武具", DemoDecreeKind.RelicClaimed => "拿走傳說武具", DemoDecreeKind.RelicReleased => "傳說武具留在世上",
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });

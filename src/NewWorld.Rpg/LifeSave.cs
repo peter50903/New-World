@@ -133,6 +133,9 @@ public sealed record LifeSaveData
     /// <summary>時-22：這一段附近有沒有在打仗（輕微；舊存檔沒有＝沒有）。</summary>
     public bool WarAround { get; init; }
 
+    /// <summary>怨-2：這一生記下的民怨（起事的地方、扣忠誠的聚落、到期日；舊存檔沒有＝沒有）。</summary>
+    public List<int[]>? Unrest { get; init; }
+
     /// <summary>時-5：沿用的人生重心、選的日子、玩家按了「換人生重心」（舊存檔沒有＝存檔時正在選）。</summary>
     public string? Focus { get; init; }
 
@@ -337,6 +340,7 @@ public sealed partial class LifeSession
             SituationUntil = new Dictionary<string, int>(_situationUntil, StringComparer.Ordinal),
             WarNear = _warNear,
             WarAround = _warAround,
+            Unrest = _unrest.Select(m => new[] { m.Place, m.Target, m.Until }).ToList(),
             WorldFlags = _worldFlags.Order(StringComparer.Ordinal).ToArray(),
             LastNewsWeek = _lastNewsWeek,
             Ruler = _ruler,
@@ -448,6 +452,9 @@ public sealed partial class LifeSession
             _situationUntil[k] = v; // 時-22
         _warNear = data.WarNear;
         _warAround = data.WarAround;
+        foreach (var m in data.Unrest ?? new List<int[]>())
+            if (m.Length == 3)
+                _unrest.Add(new UnrestMark(m[0], m[1], m[2]));
         _worldFlags.UnionWith(data.WorldFlags);
         _lastNewsWeek = data.LastNewsWeek;
         _ruler = data.Ruler;
