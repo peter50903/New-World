@@ -100,7 +100,13 @@ public enum DemoDecreeKind
     RelicReleased = 31,
 
     /// <summary>New-World 局-3：民怨——那個聚落的領主一段時間忠誠扣分（<see cref="DemoDecree.TempUnrestLoyalty"/>；原因記「民怨沸騰」）。</summary>
-    Unrest = 32
+    Unrest = 32,
+
+    /// <summary>New-World 怨-3：安撫——那個聚落的民怨平息（之前的「民怨沸騰」不再扣分），領主一段時間忠誠加分（<see cref="DemoDecree.TempAppeaseLoyalty"/>）。</summary>
+    Appease = 33,
+
+    /// <summary>New-World 怨-3：鎮壓——那個聚落的民怨被壓下去（之前的「民怨沸騰」不再扣分），沒有加分。</summary>
+    Suppress = 34
 }
 
 /// <summary>
@@ -122,8 +128,14 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
     /// <summary>【TEMP】New-World 謀-3：受人挑撥的臣屬忠誠扣多少（<see cref="TempLongWeeks"/> 週內）。</summary>
     public const int TempIncitedLoyalty = -30;
 
-    /// <summary>【TEMP】New-World 局-3：民怨沸騰的聚落，領主忠誠扣多少（<see cref="TempLongWeeks"/> 週內）。</summary>
-    public const int TempUnrestLoyalty = -25;
+    /// <summary>
+    /// 【TEMP】New-World 局-3：民怨沸騰的聚落，領主忠誠扣多少（<see cref="TempLongWeeks"/> 週內；之後被安撫、鎮壓或百姓起義換了領主就不再扣）；
+    /// 怨-3：安撫之後領主忠誠加多少（<see cref="TempShortWeeks"/> 週內）。
+    /// </summary>
+    public const int TempUnrestLoyalty = -25, TempAppeaseLoyalty = 10;
+
+    /// <summary>New-World 怨-3：這些詔令讓同一個聚落之前的民怨平息。</summary>
+    public static bool Calms(DemoDecreeKind kind) => kind is DemoDecreeKind.Appease or DemoDecreeKind.Suppress or DemoDecreeKind.Depose;
 
     /// <summary>權-14：求和的方式（<see cref="Policy"/> 欄）。空白＝舊的「求和」：攻方白和平、守方割地。</summary>
     public const string WhitePeace = "白和平", Surrender = "投降", Victory = "勝利議和";
@@ -136,8 +148,20 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
     /// </summary>
     public static IEnumerable<DemoLoyaltyFactor> Favor(IEnumerable<DemoDecree> decrees, int vassal, int realmSeat, int week)
     {
-        foreach (var d in decrees.Where(d => d.Week <= week))
+        var log = decrees as IReadOnlyList<DemoDecree> ?? decrees.ToList();
+        // 怨-3：民怨之後（同一聚落、到這一週為止）被安撫、鎮壓或廢黜，就不再扣分。
+        bool Calmed(int at, DemoDecree unrest)
         {
+            for (var j = at + 1; j < log.Count; j++)
+                if (log[j].Week <= week && log[j].SettlementId == unrest.SettlementId && Calms(log[j].Kind))
+                    return true;
+            return false;
+        }
+        for (var i = 0; i < log.Count; i++)
+        {
+            var d = log[i];
+            if (d.Week > week)
+                continue;
             var age = week - d.Week;
             if (d.Kind == DemoDecreeKind.Promote && d.SettlementId == vassal && age < TempLongWeeks)
                 yield return new("受國王提拔", TempPromoteLoyalty);
@@ -149,8 +173,10 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
                 yield return new("大赦天下", TempAmnestyLoyalty);
             else if (d.Kind == DemoDecreeKind.Incite && d.SettlementId == vassal && age < TempLongWeeks)
                 yield return new("受人挑撥", TempIncitedLoyalty); // New-World 謀-3
-            else if (d.Kind == DemoDecreeKind.Unrest && d.SettlementId == vassal && age < TempLongWeeks)
+            else if (d.Kind == DemoDecreeKind.Unrest && d.SettlementId == vassal && age < TempLongWeeks && !Calmed(i, d))
                 yield return new("民怨沸騰", TempUnrestLoyalty); // New-World 局-3
+            else if (d.Kind == DemoDecreeKind.Appease && d.SettlementId == vassal && age < TempShortWeeks)
+                yield return new("民怨平息", TempAppeaseLoyalty); // New-World 怨-3
         }
     }
 

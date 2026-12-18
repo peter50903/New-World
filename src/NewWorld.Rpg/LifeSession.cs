@@ -443,6 +443,9 @@ public sealed partial class LifeSession
         (DemoSettlementEventKind.CivilWar, "國度", "內戰"),
         (DemoSettlementEventKind.SecessionArmed, "國度", "內戰"),
         (DemoSettlementEventKind.Usurped, "國度", "篡位"),
+        (DemoSettlementEventKind.FactionJoined, "家鄉", "家鄉加入叛黨"), // 怨-5
+        (DemoSettlementEventKind.Independence, "家鄉", "家鄉獨立"),
+        (DemoSettlementEventKind.SecessionFailed, "家鄉", "叛亂失敗"),
         (DemoSettlementEventKind.MonsterRaid, "附近", "魔物來襲"),
         (DemoSettlementEventKind.MonsterSwarm, "附近", "魔物來襲"),
         (DemoSettlementEventKind.DemonOccupied, "附近", "魔物來襲"),
@@ -711,7 +714,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" or "民怨" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }
@@ -1034,6 +1037,12 @@ public sealed partial class LifeSession
             case "民怨":
                 ApplyUnrest(result); // 局-3
                 break;
+            case "安撫" or "鎮壓":
+                ApplyCalm(effect.Key, result); // 怨-3
+                break;
+            case "起義":
+                ApplyUprising(effect.Target, result); // 怨-4
+                break;
             case "加入騎士團" or "離開騎士團" or "違誓" or "發起聖戰":
                 ApplyKnights(effect, result); // 團-1～團-3
                 break;
@@ -1258,6 +1267,9 @@ public sealed partial class LifeSession
         // 時-22：時局類=戰爭|瘟疫＝目前有其中任一類時局。
         if (condition.Key == "時局類")
             return HoldsSituationKind(condition);
+        // 怨-2：民怨=此地|國內|無。
+        if (condition.Key == "民怨")
+            return HoldsUnrest(condition);
         // 團-2：誓言=守貞|清貧＝你的騎士團要立其中任一條誓言。
         if (condition.Key == "誓言")
         {
