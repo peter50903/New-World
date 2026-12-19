@@ -649,7 +649,10 @@ public sealed partial class LifeSession
         _situationNow = null;
         _situationNow = Situations();
         if (stage == "成年")
+        {
             OnSituation?.Invoke(SituationLevel, _situationNow.Keys.ToList());
+            OnUnrest?.Invoke(UnrestScope()); // 怨-6
+        }
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && (_eventTimes.GetValueOrDefault(e.Id) < TempTimesPerLife || _catalog.ProgressEvents.Contains(e.Id)) // 時-14：一生最多幾次（推進路線的不算）
@@ -714,7 +717,7 @@ public sealed partial class LifeSession
     {
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" or "民怨" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(e.Id) >= TempFateClosedPercent;
     }

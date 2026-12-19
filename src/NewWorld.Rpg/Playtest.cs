@@ -169,6 +169,7 @@ public static class Playtest
             session.OnResolve = report.Resolved;
             session.OnWorldFlags = report.WorldFlagsSeen;
             session.OnSituation = report.SituationSeen; // 時-22
+            session.OnUnrest = report.UnrestSeen; // 怨-6
             ChildInfo? next = null;
             try
             {
@@ -977,6 +978,11 @@ public sealed class PlaytestReport
             Add(_situationKinds, kind);
     }
 
+    /// <summary>怨-6：成年後每段的民怨範圍。</summary>
+    private readonly Dictionary<string, int> _unrestScopes = new(StringComparer.Ordinal);
+
+    internal void UnrestSeen(string scope) => Add(_unrestScopes, scope);
+
     internal void WorldFlagsSeen(IReadOnlyCollection<string> flags)
     {
         _adultPeriods++;
@@ -1085,6 +1091,9 @@ public sealed class PlaytestReport
             L($"- 成年後每段的時局（時-22，{situationPeriods} 段）：" + string.Join("、", LifeSession.SituationLevels.Select(l => $"{l} {SituationShare(_situationLevels.GetValueOrDefault(l))}"))
                 + "；各類：" + (_situationKinds.Count == 0 ? "（沒有）" : string.Join("、", LifeSession.SituationKinds.Where(_situationKinds.ContainsKey).Select(k => $"{k} {SituationShare(_situationKinds[k])}"))));
         }
+        var unrestPeriods = _unrestScopes.Values.Sum();
+        if (unrestPeriods > 0)
+            L($"- 成年後每段的民怨（怨-6，{unrestPeriods} 段）：" + string.Join("、", new[] { "此地", "國內", "無" }.Select(k => $"{k} {_unrestScopes.GetValueOrDefault(k) * 100.0 / unrestPeriods:0.#}%")));
         string Dist(List<int> xs) { var o = xs.OrderBy(x => x).ToList(); return o.Count == 0 ? "（沒有）" : $"中位 {At(o, 0.5)}／前 20% {At(o, 0.8)}／最多 {o[^1]}"; }
         foreach (var (kind, list) in _kindPerLife)
             L($"- 每一生的選擇・{kind}：{Dist(list)}");

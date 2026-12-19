@@ -22,7 +22,7 @@ public sealed class SituationTests
     }
 
     private static bool Plain(LifeEvent e)
-        => !e.Conditions.Any(c => c.Key == "世界" || c.Op == "=" && (c.Key == "瘟疫" && c.Value != "無" || c.Key is "時局" or "時局類" || c.Key == "交戰" && c.Value == "是"));
+        => !e.Conditions.Any(c => c.Key == "世界" || c.Op == "=" && (c.Key == "瘟疫" && c.Value != "無" || c.Key is "時局" or "時局類" || c.Key == "交戰" && c.Value == "是" || c.Key == "民怨" && c.Value != "無")); // 怨-2：民怨事件也是時局事件
 
     [Fact]
     public void SituationsComeFromWorldFlagsAndHaveTwoLevels()
