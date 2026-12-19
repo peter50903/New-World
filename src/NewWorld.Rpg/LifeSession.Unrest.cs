@@ -93,20 +93,22 @@ public sealed partial class LifeSession
             Natural(Here);
         if (FrozenWorld)
             return active;
-        // 怨-7：會動的世界裡，國內聚落一年內鬧饑荒、被征服或占領，或正在鬧瘟疫。
+        // 怨-7：會動的世界裡，國內鄰近（TempNearbyCells 格內）的聚落一年內鬧饑荒、被征服或占領，或正在鬧瘟疫。
         var since = World.CommittedWeeks - DemoDecree.TempLongWeeks;
         var sites = World.Sites;
+        var home = sites.SettlementById(Here);
+        bool Near(DemoSettlement s) => home is not null && Math.Max(Math.Abs(s.Column - home.Column), Math.Abs(s.Row - home.Row)) <= TempNearbyCells;
         foreach (var report in World.WeekReports())
         {
             if (report.Week <= since)
                 continue;
             foreach (var e in report.Events)
                 if (e.Kind is DemoSettlementEventKind.Hunger or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.Occupied
-                    && sites.SettlementById(e.SettlementId) is { IsRuin: false } && Places.RealmOf(World, e.SettlementId) == realm)
+                    && sites.SettlementById(e.SettlementId) is { IsRuin: false } place && Near(place) && Places.RealmOf(World, e.SettlementId) == realm)
                     Natural(e.SettlementId);
         }
         foreach (var s in sites.Settlements)
-            if (!s.IsRuin && World.PlagueSince(s.Id) is { } began && World.CommittedWeeks - began < Plague.TempRecentWeeks && Places.RealmOf(World, s.Id) == realm)
+            if (!s.IsRuin && Near(s) && World.PlagueSince(s.Id) is { } began && World.CommittedWeeks - began < Plague.TempRecentWeeks && Places.RealmOf(World, s.Id) == realm)
                 Natural(s.Id);
         var log = World.Decrees;
         var week = World.CommittedWeeks;
