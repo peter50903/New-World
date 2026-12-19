@@ -83,4 +83,34 @@ public sealed class UnrestTests
         Assert.Equal("安撫", LifeEffect.Parse("安撫", "測試").Key);
         Assert.Contains("家鄉加入叛黨", LifeSession.WorldFlags);
     }
+
+    [Fact]
+    public void TheWorldBreedsUnrestWithoutThePlayer()
+    {
+        // 怨-7：家鄉饑荒、被征服、鬧瘟疫時，此地自己有民怨（只當局勢，不寫回世界）；安撫之後一年內不再算。
+        var s = Adult();
+        s.FrozenWorld = true;
+        Assert.True(s.HoldsForTest("民怨=無"));
+        s.NoteFlagsForTest("家鄉饑荒");
+        Assert.True(s.HoldsForTest("民怨=此地"));
+        Assert.DoesNotContain(s.World.Decrees, d => d.Kind == DemoDecreeKind.Unrest); // 不扣忠誠
+        s.ApplyForTest("安撫");
+        Assert.True(s.HoldsForTest("民怨=無"));
+        s.NoteFlagsForTest("家鄉饑荒");
+        Assert.True(s.HoldsForTest("民怨=無")); // 平了之後一年內不再算
+
+        var p = Adult(5);
+        p.FrozenWorld = true;
+        p.ApplyForTest("瘟疫爆發");
+        Assert.True(p.HoldsForTest("民怨=此地"));
+        var (life, world) = LifeSave.Export(p);
+        var loaded = LifeSave.Import(life, world);
+        loaded.FrozenWorld = true;
+        loaded.ApplyForTest("鎮壓");
+        Assert.True(loaded.HoldsForTest("民怨=無"));
+        var (life2, world2) = LifeSave.Export(loaded);
+        var again = LifeSave.Import(life2, world2);
+        again.FrozenWorld = true;
+        Assert.True(again.HoldsForTest("民怨=無")); // 存檔記得已經平了
+    }
 }

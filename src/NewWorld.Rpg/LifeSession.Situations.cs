@@ -50,6 +50,7 @@ public sealed partial class LifeSession
     /// <summary>時-22：這一段的世界記號帶出的時局，記下到期日（每段推進後、排事件前呼叫）。</summary>
     private void NoteSituations()
     {
+        NoteNaturalUnrest(); // 怨-7
         // 只在出事的那一段＝到這一段結束為止。
         foreach (var flag in _worldFlags)
             if (FlagSituations.TryGetValue(flag, out var s))
