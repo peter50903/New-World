@@ -695,6 +695,7 @@
 | `src/NewWorld.Rpg/LifeSession.Heirs.cs` | 1 | New-World 承-6：父母惡名 5 以上，子女有家族仇敵 |
 | `src/NewWorld.Rpg/LifeSession.Situations.cs` | 1 | New-World 時-22：會拖上一陣子的時局持續幾天（1 年）；平淡事件的名額在輕微、強烈時局裡被拿掉的機率（30%、70%）；強烈時局裡同類世界記號的休息天數（1 年）；戰火逼近算強烈的距離（1 格內） |
 | `src/NewWorld.Rpg/LifeSession.Unrest.cs` | 1 | New-World 怨-2：這一生記下的民怨持續幾天（365 天；怨-7 平了之後世界自己的民怨也這麼久不再算）；怨-7 苛徵滿幾週國內才有民怨（26 週） |
+| `src/NewWorld.Rpg/LifeSession.Career.cs` | 1 | New-World 介-31：狀態窗最多顯示幾個職業名號（2） |
 | `src/NewWorld.Rpg/Temperament.cs` | 2 | New-World 態-19／20：陣營與性格的門檻 20；行-4 違背本性每 2 點扣 1 |
 | `src/NewWorld.Rpg/Treatment.cs` | 2 | New-World 族-11：被排斥的外族每半年開銷 +2 金幣；受封騎士以上要善名 5 |
 | `src/WorldSimulation.Core/World/Demo/DemoSuccessionLaw.cs` | 3 | New-World 權-4：文化分化時 70% 沿用母文化繼承法；性別法與順序法的初始權重 |

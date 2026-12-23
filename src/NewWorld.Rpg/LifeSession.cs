@@ -1015,6 +1015,8 @@ public sealed partial class LifeSession
                     Marry(SpouseName(), result); // 承-9：沒寫名字就隨機取一個
                 }
                 c.Flags.Add(effect.Target);
+                if (OrgOfFlag(effect.Target) is { } joined)
+                    JoinOrg(joined, result); // 態-21
                 if (effect.Target == "地城剛通關")
                     Tally("地城通關"); // 業-4
                 // 承-9：喪偶＝正室去世（還有其他配偶的話，承-14 由年長的接任正室）。
@@ -1066,7 +1068,8 @@ public sealed partial class LifeSession
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
             case "移除標記":
-                c.Flags.Remove(effect.Target);
+                if (c.Flags.Remove(effect.Target) && OrgOfFlag(effect.Target) is { } left)
+                    LeaveOrg(left, result); // 態-21
                 break;
             case "屬性":
                 var a = (int)Rules.ParseAbility(effect.Target)!.Value;
@@ -1089,7 +1092,7 @@ public sealed partial class LifeSession
                 var rankLevel = SocialRank.Level(effect.Target);
                 if (effect.Key == "身分" && rankLevel > SocialRank.Level(c.Rank) && UpperBlocked(effect.Target, result))
                     break;
-                if (effect.Key == "身分" ? rankLevel > SocialRank.Level(c.Rank) : rankLevel < SocialRank.Level(c.Rank))
+                if (effect.Key == "身分" ? rankLevel > SocialRank.Level(c.Rank) || SwitchesTrade(c.Rank, effect.Target) : rankLevel < SocialRank.Level(c.Rank))
                 {
                     c.Rank = effect.Target;
                     c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");

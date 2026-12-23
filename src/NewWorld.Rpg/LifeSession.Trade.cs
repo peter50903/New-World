@@ -71,12 +71,14 @@ public sealed partial class LifeSession
                 c.House = $"{HereName}商會";
                 c.Biography.Add($"{Age} 歲：加入了{c.House}。");
                 result.Add($"你進了{c.House}當學徒。");
+                JoinOrg("商會", result); // 態-21
                 break;
             case "創立商會":
                 c.House = Trade.HouseOf(c.Name);
                 c.Flags.Add(Trade.MasterFlag);
                 c.Biography.Add($"{Age} 歲：開了{c.House}。");
                 result.Add($"你開了自己的商號——{c.House}。");
+                JoinOrg("商會", result); // 態-21
                 break;
             case "離開商會":
                 if (c.House.Length == 0)
@@ -85,6 +87,7 @@ public sealed partial class LifeSession
                 result.Add($"你離開了{c.House}。");
                 c.House = "";
                 c.Flags.Remove(Trade.MasterFlag);
+                LeaveOrg("商會", result); // 態-21
                 break;
             case "進貨":
             {

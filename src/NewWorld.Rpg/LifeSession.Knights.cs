@@ -84,6 +84,7 @@ public sealed partial class LifeSession
                     c.Counters["團功"] = Knights.TempNobleMerit; // 團-1：上流出身的人直接當見習騎士
                 c.Biography.Add($"{Age} 歲：加入了{Knights.OrderName(f.Name)}。");
                 result.Add($"你加入了{Knights.OrderName(f.Name)}，立下了{string.Join("、", Knights.VowsOf(f))}的誓言。");
+                JoinOrg("騎士團", result); // 態-21
                 break;
             }
             case "離開騎士團":
@@ -93,6 +94,7 @@ public sealed partial class LifeSession
                 c.Flags.Remove(Knights.MasterFlag);
                 c.Biography.Add($"{Age} 歲：離開了{Knights.OrderName(left.Name)}。");
                 result.Add($"你離開了{Knights.OrderName(left.Name)}。");
+                LeaveOrg("騎士團", result); // 態-21
                 break;
             case "違誓":
                 Expel("違背了誓言", result);
@@ -114,6 +116,7 @@ public sealed partial class LifeSession
         c.Flags.Add("被逐出騎士團");
         c.Biography.Add($"{Age} 歲：{why}，被逐出{Knights.OrderName(f.Name)}。");
         result.Add($"你{why}，被逐出了{Knights.OrderName(f.Name)}。");
+        LeaveOrg("騎士團", result); // 態-21
     }
 
     /// <summary>團-3：發起聖戰——所在國度向最近、信仰不同的鄰國宣戰（國君多疑就不理會）。</summary>

@@ -820,7 +820,7 @@ public partial class Main : Control
         var session = _session!;
         var c = session.Character;
         _nameLabel.Text = c.Name;
-        _infoLabel.Text = $"{c.Birth.Race}・{session.Age} 歲・{c.Rank}";
+        _infoLabel.Text = $"{c.Birth.Race}・{session.Age} 歲・{session.RankLine}"; // 介-31
         _health.MaxValue = Math.Max(1, session.MaxHealth);
         _health.Value = Math.Clamp(c.Health, 0, session.MaxHealth);
         _healthText.Text = $"{c.Health}/{session.MaxHealth}";
