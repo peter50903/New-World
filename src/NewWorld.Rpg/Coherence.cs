@@ -69,6 +69,7 @@ public static class Coherence
         var flagOdds = new PlaytestOptions();
         var findings = new Dictionary<string, Dictionary<string, Finding>>(StringComparer.Ordinal);
         var focusShare = new Dictionary<string, List<double>>(StringComparer.Ordinal);
+        var relevantShare = new Dictionary<string, List<double>>(StringComparer.Ordinal);
         var repeats = new List<int>();
         var routine = new Dictionary<string, int>(StringComparer.Ordinal);
         var transcripts = new StringBuilder();
@@ -93,7 +94,7 @@ public static class Coherence
             s.FrozenWorld = true;
             s.ExtraWorldFlags = () => LifeSession.WorldFlags.Where(f => dice.Next(100000) < flagOdds.PermilleOf(f) * 100).ToArray();
             var times = new Dictionary<string, int>(StringComparer.Ordinal);
-            int matched = 0, general = 0;
+            int matched = 0, general = 0, relevant = 0;
             var writing = i < options.Transcripts;
             if (writing)
                 transcripts.AppendLine(CultureInfo.InvariantCulture, $"\n### 第 {i + 1} 生：{s.Character.Name}（{s.Character.Birth.Race}，{s.Character.Rank}出身，重心「{focus}」）\n");
@@ -117,6 +118,8 @@ public static class Coherence
                     general++;
                     if (e.Focus is not null && e.Focus == s.Focus)
                         matched++;
+                    if (s.Relevant(e))
+                        relevant++; // 時-23
                 }
                 if (writing)
                     transcripts.AppendLine(CultureInfo.InvariantCulture,
@@ -137,12 +140,16 @@ public static class Coherence
                 if (!focusShare.TryGetValue(focus, out var shares))
                     focusShare[focus] = shares = new List<double>();
                 shares.Add((double)matched / general);
+                var origin = BirthStatuses.Name(s.Character.Birth.Status);
+                if (!relevantShare.TryGetValue(origin, out var rel))
+                    relevantShare[origin] = rel = new List<double>();
+                rel.Add((double)relevant / general);
             }
             repeats.Add(times.Values.Sum(n => n - 1));
             foreach (var (id, n) in times.Where(x => x.Value >= 3))
                 routine[id] = routine.GetValueOrDefault(id) + 1;
         }
-        return Write(options, catalog, lives, findings, focusShare, repeats, routine, transcripts.ToString());
+        return Write(options, catalog, lives, findings, focusShare, relevantShare, repeats, routine, transcripts.ToString());
     }
 
     private static bool WorldOrSituation(LifeEvent e)
@@ -186,7 +193,7 @@ public static class Coherence
     }
 
     private static string Write(CoherenceOptions o, LifeCatalog catalog, int lives, Dictionary<string, Dictionary<string, Finding>> findings,
-        Dictionary<string, List<double>> focusShare, List<int> repeats, Dictionary<string, int> routine, string transcripts)
+        Dictionary<string, List<double>> focusShare, Dictionary<string, List<double>> relevantShare, List<int> repeats, Dictionary<string, int> routine, string transcripts)
     {
         var sb = new StringBuilder();
         void L(string line) => sb.AppendLine(line);
@@ -203,6 +210,10 @@ public static class Coherence
         L("\n## 人生重心的事件佔多少（成年後不算世界、時局事件，重心對上的比例，各生平均）");
         foreach (var (focus, shares) in focusShare.OrderBy(x => x.Value.Average()))
             L($"- {focus}：{shares.Average():P0}（{shares.Count} 生；重心底下有 {catalog.Events.Count(e => e.Focus == focus)} 個事件）");
+        L("\n## 合重心、身分或職業的事件佔多少（時-23；成年後一般事件，依出身，各生平均）");
+        foreach (var (birth, shares) in relevantShare.OrderBy(x => x.Key, StringComparer.Ordinal))
+            L($"- {birth}出身：{shares.Average():P0}（{shares.Count} 生）");
+        L($"- 全部：{(relevantShare.Count == 0 ? 0 : relevantShare.Values.SelectMany(x => x).Average()):P0}");
         L("\n## 重複");
         var sorted = repeats.OrderBy(x => x).ToList();
         L($"- 成年後同一個事件又出現：中位 {(sorted.Count == 0 ? 0 : sorted[sorted.Count / 2])}、最多 {(sorted.Count == 0 ? 0 : sorted[^1])}");
