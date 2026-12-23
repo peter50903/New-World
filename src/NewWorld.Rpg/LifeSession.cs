@@ -659,7 +659,7 @@ public sealed partial class LifeSession
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
-        var candidates = possible.Where(Fated).ToList(); // 時-20：人生的機緣
+        var candidates = possible.Where(e => Fated(e) || Boost(e) > 1).ToList(); // 時-20：人生的機緣；晉-2：重心加權的事件不受影響
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
         // 疫-2：此地或附近在鬧瘟疫（寫回世界的局勢）也和世界事件一樣優先。
@@ -688,6 +688,13 @@ public sealed partial class LifeSession
             var pick = Weighted(routes);
             rest.Remove(pick);
             _pending.Enqueue(pick);
+            count = Math.Max(0, count - 1);
+        }
+        // 晉-3：爭取晉升時，每段有機會先排一個這個重心的事件（佔一個名額）。
+        if (stage == "成年" && FocusChance(possible) is { } chance)
+        {
+            rest.Remove(chance);
+            _pending.Enqueue(chance);
             count = Math.Max(0, count - 1);
         }
         // 時-22：時局裡平淡事件變少（路線事件已經排過，不受影響）。
@@ -1741,11 +1748,11 @@ public sealed partial class LifeSession
 
     private LifeEvent Weighted(IReadOnlyList<LifeEvent> events)
     {
-        var total = events.Sum(e => Math.Max(1, e.Weight));
+        var total = events.Sum(e => Math.Max(1, e.Weight) * Boost(e));
         var roll = Next(total);
         foreach (var e in events)
         {
-            roll -= Math.Max(1, e.Weight);
+            roll -= Math.Max(1, e.Weight) * Boost(e);
             if (roll < 0)
                 return e;
         }
