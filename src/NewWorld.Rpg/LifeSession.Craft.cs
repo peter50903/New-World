@@ -27,6 +27,7 @@ public sealed partial class LifeSession
                 c.Craft = effect.Target;
                 c.Biography.Add($"{Age} 歲：開始學{effect.Target}的手藝。");
                 result.Add($"你開始學{effect.Target}的手藝。");
+                JoinOrg("匠人", result); // 態-21
                 break;
             case "打造":
                 Forge(effect.Target, result);

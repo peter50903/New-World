@@ -53,6 +53,9 @@ public sealed record LifeSaveData
 
     /// <summary>商-1～商-6：商會、貨物、投資、放貸、分號、囤糧（舊存檔沒有＝沒有）。</summary>
     public string? House { get; init; }
+
+    /// <summary>態-21：加入組織前的身分（舊存檔沒有＝空）。</summary>
+    public Dictionary<string, string> RankBefore { get; init; } = new();
     public string? Cargo { get; init; }
     public int CargoUnits { get; init; }
     public long CargoCost { get; init; }
@@ -295,6 +298,7 @@ public sealed partial class LifeSession
             PlagueDay = c.PlagueDay,
             KnightOrder = c.KnightOrder,
             House = c.House,
+            RankBefore = new Dictionary<string, string>(c.RankBefore, StringComparer.Ordinal),
             Cargo = c.Cargo,
             CargoUnits = c.CargoUnits,
             CargoCost = c.CargoCost,
@@ -413,6 +417,11 @@ public sealed partial class LifeSession
         c.PlagueDay = data.PlagueDay;
         c.KnightOrder = data.KnightOrder;
         c.House = data.House ?? "";
+        foreach (var (org, rank) in data.RankBefore ?? new())
+        {
+            if (SocialRank.IsRank(rank))
+                c.RankBefore[org] = rank;
+        }
         c.Cargo = data.Cargo is { } cargo && Trade.Goods.ContainsKey(cargo) ? cargo : "";
         c.CargoUnits = c.Cargo.Length == 0 ? 0 : data.CargoUnits;
         c.CargoCost = c.Cargo.Length == 0 ? 0 : data.CargoCost;

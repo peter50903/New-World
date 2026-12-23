@@ -161,6 +161,9 @@ public sealed class Character
     public List<TradeLoan> Loans { get; } = new();
     public List<int> Branches { get; } = new();
 
+    /// <summary>態-21：加入組織前的身分（組織 → 身分），離開時變回去。</summary>
+    public Dictionary<string, string> RankBefore { get; } = new(StringComparer.Ordinal);
+
     /// <summary>匠-1：行當（不是匠人＝空）；匠-4：附魔（道具 → 加的技能）；匠-5：傳說武具的名字（道具 → 名字）。</summary>
     public string Craft { get; set; } = "";
     public Dictionary<string, string> Enchants { get; } = new(StringComparer.Ordinal);
