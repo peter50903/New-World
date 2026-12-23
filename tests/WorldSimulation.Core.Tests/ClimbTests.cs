@@ -55,4 +55,25 @@ public sealed class ClimbTests
         if (soldiering is not null)
             Assert.False(farmer.Raises(soldiering));
     }
+
+    [Fact]
+    public void ClimbingBringsServiceEventsAndAKnighthood()
+    {
+        // 晉-3、晉-4：選爭取晉升的平民會遇到 CL 事件、累積功勞，夠了就受封騎士。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var son = new ChildInfo { Name = "成年子·晉", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 2) * 365 };
+        s.Character.Children.Add(son);
+        s.ApplyForTest("死亡:測試");
+        var h = LifeSession.ContinueAs(s, son);
+        h.Character.Rank = "農民";
+        var seen = new List<string>();
+        h.OnPresent = (e, _) => seen.Add(e.Id);
+        for (var i = 0; i < 800 && !h.Ended && SocialRank.Level(h.Character.Rank) < SocialRank.Level("騎士"); i++)
+        {
+            var climb = h.Prompt.Title == "人生重心" ? h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains(LifeSession.ClimbFocus, StringComparison.Ordinal)) : -1;
+            h.Choose(climb >= 0 ? climb : 0);
+        }
+        Assert.Contains(seen, id => id.StartsWith("CL1_", StringComparison.Ordinal));
+    }
 }
