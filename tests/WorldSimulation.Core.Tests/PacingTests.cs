@@ -41,13 +41,22 @@ public sealed class PacingTests
             for (var i = 0; i < 1500 && !s.Ended; i++)
                 s.Choose(0);
             var gap = LifeSession.TempAgainDays * s.Race.HalfYearsPerPeriod;
-            foreach (var (id, seen) in days.Where(x => x.Value.Count > 1 && !x.Key.Contains('·') && !LifeCatalog.Default.ProgressEvents.Contains(x.Key)))
+            foreach (var (id, seen) in days.Where(x => x.Value.Count > 1 && !x.Key.Contains('·') && !LifeCatalog.Default.VersionPools.Contains(x.Key) && !LifeCatalog.Default.ProgressEvents.Contains(x.Key)))
                 Assert.True(seen[1] - seen[0] >= gap, $"{id} 隔了 {seen[1] - seen[0]} 天就又出現");
             // 世界事件一生只出現一次。
             foreach (var (id, seen) in days.Where(x => !x.Key.Contains('·') && LifeCatalog.Default.Events.First(e => e.Id == x.Key).Conditions.Any(c => c.Key == "世界")))
                 Assert.True(seen.Count <= LifeSession.TempWorldTimesPerLife, $"世界事件 {id} 出現了 {seen.Count} 次");
-            foreach (var pool in days.Keys.Where(id => id.Contains('·')).GroupBy(id => id[..id.IndexOf('·')]))
+            foreach (var pool in days.Keys.Where(id => id.Contains('·') && !LifeSession.IsVersion(id)).GroupBy(id => id[..id.IndexOf('·')]))
                 Assert.True(pool.Sum(id => days[id].Count) <= LifeSession.TempPoolTimesPerLife, $"{pool.Key} 整池出現太多次");
+            // 時-24：同一件事的各版本合起來算（推進路線的不限次數）。
+            string Pool(string id) => LifeSession.IsVersion(id) ? id[..id.IndexOf('·')] : id;
+            foreach (var same in days.Keys.GroupBy(Pool).Where(g => g.Any(LifeSession.IsVersion) && !g.Any(LifeCatalog.Default.ProgressEvents.Contains)))
+            {
+                var all = same.SelectMany(id => days[id]).OrderBy(d => d).ToList();
+                Assert.True(all.Count <= LifeSession.TempTimesPerLife, $"{same.Key} 各版本合起來出現了 {all.Count} 次");
+                if (all.Count > 1)
+                    Assert.True(all[1] - all[0] >= gap, $"{same.Key} 的版本隔了 {all[1] - all[0]} 天就又出現");
+            }
         }
     }
 
