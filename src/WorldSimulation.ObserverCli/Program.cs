@@ -32,6 +32,10 @@ if (args.Length > 0 && args[0] == "--check-events")
 if (args.Length > 0 && args[0] == "--playtest")
     return PlaytestCommand.Run(args.Skip(1).ToArray(), Console.Out);
 
+// New-World 參-24：銜接檢查器（Claude 自己用的試玩裝置）。
+if (args.Length > 0 && args[0] == "--coherence")
+    return CoherenceCommand.Run(args.Skip(1).ToArray(), Console.Out);
+
 // New-World 第 03 步：純文字玩一生。
 if (args.Length > 0 && args[0] == "--play")
     return PlayCommand.Run(args.Skip(1).ToArray(), Console.In, Console.Out);
