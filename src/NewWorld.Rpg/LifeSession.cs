@@ -212,8 +212,11 @@ public sealed partial class LifeSession
         if (_choosingFocus)
         {
             _choosingFocus = false;
+            var previous = _focus;
             _focus = FocusChoices()[index].Name;
             _focusSinceDay = _days; // 時-5
+            if (_focus == FamilyFocus && previous != FamilyFocus)
+                _lastCourtDay = _days; // 承-20：開始找伴侶，從這天算起（照舊選同一個重心不重算）
             _wantFocusChange = false;
             RunPeriod(result);
         }
@@ -692,7 +695,7 @@ public sealed partial class LifeSession
             count = Math.Max(0, count - 1);
         }
         // 晉-3：爭取晉升時，每段有機會先排一個這個重心的事件（佔一個名額）。
-        if (stage == "成年" && FocusChance(possible) is { } chance)
+        if (stage == "成年" && (FocusChance(possible) ?? MatchDue(possible)) is { } chance) // 承-20：保底說親
         {
             rest.Remove(chance);
             _pending.Enqueue(chance);
@@ -836,6 +839,7 @@ public sealed partial class LifeSession
             _flagLastDay[flag] = _days; // 時-15
         _lastSeenDay[e.Id] = _days;
         _lastSeenDay[PoolOf(e.Id)] = _days; // 怪-12
+        NoteCourtship(e); // 承-20
         _current = e;
         Bind(e); // 人-6
         var news = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
