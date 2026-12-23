@@ -7,7 +7,7 @@ public sealed partial class LifeSession
     public const string ClimbFocus = "爭取晉升";
 
     /// <summary>【TEMP】晉-2：晉升事件的權重加幾倍；晉-3：每段先排一個爭取晉升事件的機率（%）。</summary>
-    public const int TempClimbBoost = 3, TempClimbPercent = 40;
+    public const int TempClimbBoost = 3, TempClimbPercent = 15;
 
     /// <summary>目前的人生重心（還沒選＝null）。</summary>
     internal string? Focus => _focus;
