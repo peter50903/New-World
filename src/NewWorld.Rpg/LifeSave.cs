@@ -146,6 +146,9 @@ public sealed record LifeSaveData
     public string? Focus { get; init; }
 
     public int FocusSinceDay { get; init; }
+
+    /// <summary>承-20：上一次遇到邂逅的日子（舊存檔沒有＝-1）。</summary>
+    public int LastCourtDay { get; init; } = -1;
     public bool WantFocusChange { get; init; }
 
     /// <summary>介-10：存檔時畫面上的事件（null＝在選人生重心）。</summary>
@@ -358,6 +361,7 @@ public sealed partial class LifeSession
             ChoicesMade = ChoicesMade,
             Focus = _focus,
             FocusSinceDay = _focusSinceDay,
+            LastCourtDay = _lastCourtDay,
             WantFocusChange = _wantFocusChange,
             Screen = _current is { } e
                 ? new EventScreenSave(e.Id, Prompt.Title, Prompt.Lines.ToArray(),
@@ -479,6 +483,7 @@ public sealed partial class LifeSession
         c.Recompute(Age, AdultYears, _catalog);
         _focus = data.Focus;
         _focusSinceDay = data.FocusSinceDay;
+        _lastCourtDay = data.LastCourtDay;
         _wantFocusChange = data.WantFocusChange;
         if (data.Screen is { } screen)
         {

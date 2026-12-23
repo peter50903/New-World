@@ -14,8 +14,8 @@ public sealed partial class LifeSession
 
     internal void FocusForTest(string name) => _focus = name;
 
-    /// <summary>晉-2：這個事件的權重要加幾倍（重心加權；沒有＝1）。</summary>
-    internal int Boost(LifeEvent e) => _focus == ClimbFocus && Raises(e) ? TempClimbBoost : 1;
+    /// <summary>晉-2、承-20：這個事件的權重要加幾倍（重心加權；沒有＝1）。</summary>
+    internal int Boost(LifeEvent e) => _focus == ClimbFocus && Raises(e) ? TempClimbBoost : Searching && Courts(e) ? TempCourtBoost : 1;
 
     /// <summary>晉-2：這個事件有沒有讓身分往上升的選項（`晉爵`，或比目前高的上流身分；流民安頓下來也算）。</summary>
     internal bool Raises(LifeEvent e)
