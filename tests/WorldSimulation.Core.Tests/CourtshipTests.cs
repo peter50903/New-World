@@ -34,6 +34,9 @@ public sealed class CourtshipTests
         Assert.True(s.Searching);
         Assert.Equal(LifeSession.TempCourtBoost, s.Boost(meeting));
         Assert.Equal(1, s.Boost(plain));
+        // MM 系列（說媒與聯姻）每個都會帶來戀人、婚約或婚姻。
+        Assert.All(events.Where(e => e.Id.StartsWith("MM", StringComparison.Ordinal)), e => Assert.True(s.Courts(e), e.Id));
+        Assert.True(events.Count(e => e.Id.StartsWith("MM", StringComparison.Ordinal)) >= 10);
         // 結了婚就不找了。
         s.ApplyForTest("標記:已婚");
         Assert.False(s.Searching);
