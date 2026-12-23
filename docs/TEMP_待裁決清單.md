@@ -690,7 +690,7 @@
 | `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 5 | New-World 業-4～業-7、業-10：偉業門檻（含後宮之主）；名聲換成功率；惡名震懾機率 |
 | `godot/Scripts/Main.cs` | 3 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度；介-24：指令窗最高佔右邊一欄的 55%（多的捲動） |
 | `godot/Scripts/Pixel.cs` | 1 | New-World 介-24、介-26：像素介面配色、道具窗格數（16 格、每列 8 格）、場景圖放大倍數（3）、視窗間距 |
-| `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍 |
+| `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍；縮放每次幾倍（1.5）、放大最多每格幾像素（40） |
 | `src/NewWorld.Rpg/LifeSession.Pages.cs` | 1 | New-World 介-11：史書分頁列幾個國度、幾條大事、看幾年 |
 | `src/NewWorld.Rpg/LifeSession.Heirs.cs` | 1 | New-World 承-6：父母惡名 5 以上，子女有家族仇敵 |
 | `src/NewWorld.Rpg/LifeSession.Situations.cs` | 1 | New-World 時-22：會拖上一陣子的時局持續幾天（1 年）；平淡事件的名額在輕微、強烈時局裡被拿掉的機率（30%、70%）；強烈時局裡同類世界記號的休息天數（1 年）；戰火逼近算強烈的距離（1 格內） |
