@@ -529,7 +529,7 @@ public sealed class PlaytestReport
 
     /// <summary>參-19：一生的體感——這一生的選擇各是什麼、同一個事件出現幾次、同一種世界局勢帶出幾個事件。</summary>
     private readonly Dictionary<string, int> _lifeKinds = new(StringComparer.Ordinal), _lifeTimes = new(StringComparer.Ordinal),
-        _lifeFlags = new(StringComparer.Ordinal), _eventTimes = new(StringComparer.Ordinal), _flagMax = new(StringComparer.Ordinal);
+        _lifeFlags = new(StringComparer.Ordinal), _eventTimes = new(StringComparer.Ordinal), _repeatTotals = new(StringComparer.Ordinal), _flagMax = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<int>> _kindPerLife = new(StringComparer.Ordinal);
     private readonly List<int> _repeats = new(), _maxRepeat = new(), _adultYears = new();
     private LifeEvent? _lastCounted;
@@ -562,7 +562,11 @@ public sealed class PlaytestReport
         _repeats.Add(_lifeTimes.Values.Sum(n => n - 1));
         _maxRepeat.Add(_lifeTimes.Count == 0 ? 0 : _lifeTimes.Values.Max());
         foreach (var (id, n) in _lifeTimes)
+        {
             _eventTimes[id] = _eventTimes.GetValueOrDefault(id) + n;
+            if (n > 1)
+                _repeatTotals[id] = _repeatTotals.GetValueOrDefault(id) + n - 1; // 時-14：一生裡又出現的
+        }
         foreach (var (flag, n) in _lifeFlags)
             _flagMax[flag] = Math.Max(_flagMax.GetValueOrDefault(flag), n);
         foreach (var (flag, n) in _lifeFlags)
@@ -1108,6 +1112,11 @@ public sealed class PlaytestReport
         L($"- 同一個事件在一生裡又出現（重複的次數）：{Dist(_repeats)}；一生裡同一個事件最多出現：{Dist(_maxRepeat)}");
         L("- 平均每一生出現最多次的事件：" + string.Join("、", _eventTimes.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(12)
             .Select(x => $"{x.Key}〈{_catalog.Events.First(e => e.Id == x.Key).Title}〉{(double)x.Value / Math.Max(1, Lives):0.#}")));
+        // 時-14（2026-12-23）：又出現的是哪些事件——推進路線、魔物池、其他。
+        string Kind(string id) => _catalog.ProgressEvents.Contains(id) ? "路線" : id.Contains('·') ? "魔物池" : "其他";
+        L("- 一生裡又出現的（平均每生）：" + string.Join("、", _repeatTotals.GroupBy(x => Kind(x.Key)).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => $"{g.Key} {(double)g.Sum(x => x.Value) / Math.Max(1, Lives):0.#}")) + "；最常又出現：" + string.Join("、", _repeatTotals.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(10)
+            .Select(x => $"{x.Key}〈{_catalog.Events.First(e => e.Id == x.Key).Title}〉{(double)x.Value / Math.Max(1, Lives):0.##}")));
         L("- 同一種世界局勢一生裡帶出幾個事件（遇過的人生平均／最多）：" + string.Join("、", _flagTotal.OrderByDescending(x => (double)x.Value / _flagLives[x.Key])
             .Select(x => $"{x.Key} {(double)x.Value / _flagLives[x.Key]:0.#}／{_flagMax[x.Key]}")));
         L();

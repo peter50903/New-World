@@ -25,6 +25,33 @@ public sealed class PacingTests
     }
 
     [Fact]
+    public void TheSameEventWaitsFifteenYearsBeforeComingBack()
+    {
+        // 時-14（2026-12-23）：同一個事件第二次出現至少隔 15 年；世界事件一生一次；魔物池整池一生最多 4 次。
+        foreach (var start in new ulong[] { 5, 6, 7 })
+        {
+            var s = Born(start);
+            var days = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            s.OnPresent = (e, _) =>
+            {
+                if (!days.TryGetValue(e.Id, out var list))
+                    days[e.Id] = list = new List<int>();
+                list.Add(s.WorldDay);
+            };
+            for (var i = 0; i < 1500 && !s.Ended; i++)
+                s.Choose(0);
+            var gap = LifeSession.TempAgainDays * s.Race.HalfYearsPerPeriod;
+            foreach (var (id, seen) in days.Where(x => x.Value.Count > 1 && !x.Key.Contains('·') && !LifeCatalog.Default.ProgressEvents.Contains(x.Key)))
+                Assert.True(seen[1] - seen[0] >= gap, $"{id} 隔了 {seen[1] - seen[0]} 天就又出現");
+            // 世界事件一生只出現一次。
+            foreach (var (id, seen) in days.Where(x => !x.Key.Contains('·') && LifeCatalog.Default.Events.First(e => e.Id == x.Key).Conditions.Any(c => c.Key == "世界")))
+                Assert.True(seen.Count <= LifeSession.TempWorldTimesPerLife, $"世界事件 {id} 出現了 {seen.Count} 次");
+            foreach (var pool in days.Keys.Where(id => id.Contains('·')).GroupBy(id => id[..id.IndexOf('·')]))
+                Assert.True(pool.Sum(id => days[id].Count) <= LifeSession.TempPoolTimesPerLife, $"{pool.Key} 整池出現太多次");
+        }
+    }
+
+    [Fact]
     public void StepsOnARouteCanRepeat()
     {
         // 時-14：搶地盤直到地盤>=3 才能割據一方（開國之君）——推進路線的事件不受一生兩次的限制。
