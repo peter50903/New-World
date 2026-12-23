@@ -1774,11 +1774,11 @@ public sealed partial class LifeSession
 
     private LifeEvent Weighted(IReadOnlyList<LifeEvent> events)
     {
-        var total = events.Sum(e => Math.Max(1, e.Weight) * Boost(e));
+        var total = events.Sum(e => Math.Max(1, e.Weight) * Boost(e) * Relevance(e)); // 晉-2、承-20、時-23
         var roll = Next(total);
         foreach (var e in events)
         {
-            roll -= Math.Max(1, e.Weight) * Boost(e);
+            roll -= Math.Max(1, e.Weight) * Boost(e) * Relevance(e);
             if (roll < 0)
                 return e;
         }
