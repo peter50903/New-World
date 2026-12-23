@@ -396,10 +396,14 @@ public sealed class LifeCatalog
         ProgressEvents = events.Where(e => !e.Once && e.Conditions.All(c => c.Key != "世界")
                 && e.Options.Any(o => o.Success.Concat(o.Failure).Any(x => x.Key == "計數" && x.Amount > 0 && gates.Contains(x.Target))))
             .Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        VersionPools = events.Where(e => LifeSession.IsVersion(e.Id)).Select(e => e.Id[..e.Id.IndexOf('·', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>時-14：推進路線的事件（不受「一生最多兩次」限制，冷卻照舊）。</summary>
     public IReadOnlySet<string> ProgressEvents { get; }
+
+    /// <summary>時-24：有好幾個版本的事件（原編號；版本是「原編號·2」「原編號·3」…）。</summary>
+    public IReadOnlySet<string> VersionPools { get; }
 
     /// <summary>測試用：多加幾個事件的牌庫（參-20 的檢查測試）。</summary>
     internal LifeCatalog WithEvents(IEnumerable<LifeEvent> extra) => new(Events.Concat(extra).ToList(), Focuses, Glossary);

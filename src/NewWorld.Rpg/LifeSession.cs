@@ -644,6 +644,30 @@ public sealed partial class LifeSession
     /// <summary>怪-12：抽怪遭遇展開後的編號「原編號·怪物」屬於哪一池（不是展開的＝自己）。</summary>
     private static string PoolOf(string id) => id.IndexOf('·', StringComparison.Ordinal) is var i and > 0 ? id[..i] : id;
 
+    /// <summary>時-24：同一件事的另一個版本（編號＝原編號·2、·3…）。</summary>
+    internal static bool IsVersion(string id)
+        => id.IndexOf('·', StringComparison.Ordinal) is var i and > 0 && i + 1 < id.Length && id[(i + 1)..].All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// 時-24：同一件事有好幾個版本時，這一段只留一個——最久沒出現的（沒出現過的優先，照編號），讓各版本輪著出現、頻率和只有一個版本時一樣。
+    /// </summary>
+    private List<LifeEvent> OneVersionEach(List<LifeEvent> events)
+    {
+        if (!events.Any(e => IsVersion(e.Id)))
+            return events;
+        var keep = events.Where(e => !_catalog.VersionPools.Contains(PoolOf(e.Id)))
+            .Concat(events.Where(e => _catalog.VersionPools.Contains(PoolOf(e.Id))).GroupBy(e => PoolOf(e.Id))
+                .Select(g => g.OrderBy(e => _lastSeenDay.TryGetValue(VersionKey(e.Id), out var day) ? day : int.MinValue).ThenBy(e => e.Id, StringComparer.Ordinal).First()))
+            .ToHashSet();
+        return events.Where(keep.Contains).ToList();
+    }
+
+    /// <summary>時-24：記每個版本自己上次出現的日子用的鍵（原版的編號同時是整件事的鍵，所以另外記）。</summary>
+    private static string VersionKey(string id) => "版本:" + id;
+
+    /// <summary>怪-12：魔物池展開的事件（一種怪物一個，不是同一件事的版本）。</summary>
+    private static bool MonsterPooled(string id) => PoolOf(id) != id && !IsVersion(id);
+
     private void QueueEvents(string stage, int count)
     {
         if (stage == "成年")
@@ -663,11 +687,12 @@ public sealed partial class LifeSession
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && !TooSoonAgain(e)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
+        possible = OneVersionEach(possible); // 時-24
         var candidates = possible.Where(e => Fated(e) || Boost(e) > 1).ToList(); // 時-20：人生的機緣；晉-2：重心加權的事件不受影響
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
         // 疫-2：此地或附近在鬧瘟疫（寫回世界的局勢）也和世界事件一樣優先。
-        var worldEvents = candidates.Where(e => WorldDriven(e) && PoolOf(e.Id) == e.Id && !Resting(e)).ToList();
+        var worldEvents = candidates.Where(e => WorldDriven(e) && !MonsterPooled(e.Id) && !Resting(e)).ToList();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
             // 局-2：世界記號、瘟疫帶出的事件先排；時局事件補剩下的名額（不搶走只在這一段才有的世界大事）。
@@ -680,10 +705,10 @@ public sealed partial class LifeSession
             var plague = PlagueDriven(pick);
             worldEvents.RemoveAll(e => e.Conditions.Any(c => c.Key == "世界" && flags.Contains(c.Value)) || plague && PlagueDriven(e));
         }
-        var rest = candidates.Where(e => !WorldDriven(e) || PoolOf(e.Id) != e.Id).ToList();
+        var rest = candidates.Where(e => !WorldDriven(e) || MonsterPooled(e.Id)).ToList();
         // 時-20：排不滿就讓這輩子遇不到的事件補上（節奏不變）。
         if (rest.Count < count)
-            rest.AddRange(possible.Where(e => !Fated(e) && (!WorldDriven(e) || PoolOf(e.Id) != e.Id)));
+            rest.AddRange(possible.Where(e => !Fated(e) && (!WorldDriven(e) || MonsterPooled(e.Id))));
         // 時-18：路線事件（權重 50 以上）條件一成立，就高機率先排進這一段。
         var routes = rest.Where(e => e.Weight >= RouteWeight).ToList();
         // 時-21：平靜的一段（0 個一般事件）路線事件照樣排得進來。
@@ -730,7 +755,7 @@ public sealed partial class LifeSession
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
                 || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
-        return FateRoll(e.Id) >= TempFateClosedPercent;
+        return FateRoll(IsVersion(e.Id) ? PoolOf(e.Id) : e.Id) >= TempFateClosedPercent; // 時-24：各版本同一個機緣
     }
 
     /// <summary>時-20：這個人生出生就定好的機緣（0～99；照名字、出生年月日與出生地算，存檔讀檔不變）。</summary>
@@ -762,15 +787,15 @@ public sealed partial class LifeSession
         if (_catalog.ProgressEvents.Contains(e.Id))
             return true;
         var pool = PoolOf(e.Id);
-        if (pool != e.Id)
+        if (MonsterPooled(e.Id))
             return TimesSeen(e.Id) < TempTimesPerLife && TimesSeen(pool) < TempPoolTimesPerLife;
-        return TimesSeen(e.Id) < (WorldDriven(e) ? TempWorldTimesPerLife : TempTimesPerLife);
+        return TimesSeen(pool) < (WorldDriven(e) ? TempWorldTimesPerLife : TempTimesPerLife); // 時-24：各版本合起來算
     }
 
     /// <summary>時-14（2026-12-23）：同一個事件第二次出現要隔 15 年（推進路線的、魔物池照舊）。</summary>
     private bool TooSoonAgain(LifeEvent e)
-        => PoolOf(e.Id) == e.Id && !_catalog.ProgressEvents.Contains(e.Id)
-            && _lastSeenDay.TryGetValue(e.Id, out var last) && _days - last < TempAgainDays * Race.HalfYearsPerPeriod;
+        => !MonsterPooled(e.Id) && !_catalog.ProgressEvents.Contains(e.Id)
+            && _lastSeenDay.TryGetValue(PoolOf(e.Id), out var last) && _days - last < TempAgainDays * Race.HalfYearsPerPeriod; // 時-24：各版本共用
 
     /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>
     public const int TempWorldCooldownDays = 2 * 365;
@@ -839,6 +864,8 @@ public sealed partial class LifeSession
             _flagLastDay[flag] = _days; // 時-15
         _lastSeenDay[e.Id] = _days;
         _lastSeenDay[PoolOf(e.Id)] = _days; // 怪-12
+        if (_catalog.VersionPools.Contains(PoolOf(e.Id)))
+            _lastSeenDay[VersionKey(e.Id)] = _days; // 時-24
         NoteCourtship(e); // 承-20
         _current = e;
         Bind(e); // 人-6
