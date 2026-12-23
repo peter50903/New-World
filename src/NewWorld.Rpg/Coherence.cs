@@ -55,6 +55,15 @@ public static class Coherence
     {
         ("你的商會", "商會"), ("你的商號", "商會"), ("你的工坊", "匠人"), ("你的鐵鋪", "匠人"), ("你的騎士團", "騎士團"), ("團長要你", "騎士團"),
         ("公會要你", "公會"), ("你的船", "船"), ("你的教派", "邪教"), ("你的信徒", "邪教或神職"),
+        // 2026-12-24 擴大：軍中、店鋪與作坊、田裡、主人、教區的處境。
+        ("你所在的軍隊", "軍中"), ("你的部隊", "軍中"), ("你的長官", "軍中"), ("隊長命令你", "軍中"), ("你的連隊", "軍中"), ("營裡的弟兄", "軍中"),
+        ("你的店", "店鋪"), ("你的攤", "店鋪"), ("你的鋪子", "店鋪"), ("你的客人", "店鋪"), ("你的作坊", "作坊"), ("你的學徒", "作坊"),
+        ("你的田", "田"), ("你的麥", "田"), ("你家的田", "田"), ("你的羊", "田"), ("你的牛", "田"),
+        ("你的主人", "奴隸"), ("主人要你", "奴隸"), ("主人叫你", "奴隸"), ("監工", "奴隸"),
+        ("你的教區", "神職"), ("你的信眾", "神職"), ("你講道", "神職"),
+        ("你家", "有家"), ("你的屋子", "有家"), ("你的房子", "有家"), ("回到家", "有家"), ("你住的", "有家"),
+        ("下田", "農事"), ("割麥", "農事"), ("犁田", "農事"), ("播種", "農事"), ("你的麥田", "農事"),
+        ("收你當學徒", "當學徒"), ("收你做學徒", "當學徒"), ("在找學徒", "當學徒"),
     };
 
     public static string Run(CoherenceOptions options, LifeCatalog? catalog = null, Action<int>? progress = null)
@@ -177,12 +186,40 @@ public static class Coherence
                 "公會" => Guilds.All.Any(g => s.Character.Flags.Contains(g.Flag) || s.Character.Flags.Contains(g.LeaderFlag)),
                 "船" => s.Character.Ship.Length > 0,
                 "邪教" => s.Character.Cult is not null,
+                "軍中" => rank == "士兵" || SocialRank.Expand("上流").Contains(rank) || s.Character.Flags.Contains("從軍") || s.Character.Flags.Contains("傭兵") || s.Character.KnightOrder != 0,
+                "店鋪" => rank is "商人" or "工匠" or "奴隸商人" || s.Character.House.Length > 0 || s.Character.Craft.Length > 0,
+                "作坊" => rank == "工匠" || s.Character.Craft.Length > 0,
+                "田" => rank is "農民" or "奴隸" || SocialRank.Expand("上流").Contains(rank),
+                "奴隸" => rank == "奴隸",
+                "神職" => rank == "神職" || s.Character.Flags.Contains("祭司"),
+                "有家" => rank != "流民",
+                "農事" => rank is "農民" or "奴隸" or "流民",
+                "當學徒" => !SocialRank.Expand("上流").Contains(rank),
                 _ => s.Character.Cult is not null || rank == "神職",
             };
-            if (!ok && !e.Conditions.Any(c => c.Key is "商會" or "匠人" or "騎士團" or "船" or "邪教" or "邪教身分" or "標記"))
-                yield return ("職業不合", $"「{word}」卻不是{need}的人");
+            var guaranteed = e.Conditions.Any(c => c.Key is "商會" or "匠人" or "騎士團" or "船" or "邪教" or "邪教身分" or "標記"
+                || c.Key == "身分" && c.Op == "=" && Situational(need) && SocialRank.Expand(c.Value).All(r => Fits(need, r)));
+            if (!ok && !guaranteed)
+                yield return (Situational(need) ? "處境與身分不合" : "職業不合", $"「{word}」，可是現在是{rank}");
         }
     }
+
+    /// <summary>參-24：看身分的處境（不是看加入了哪個組織）。</summary>
+    private static bool Situational(string need) => need is "軍中" or "店鋪" or "作坊" or "田" or "奴隸" or "神職" or "有家" or "農事" or "當學徒";
+
+    /// <summary>參-24：這個身分本來就合這種處境（事件的身分條件全是這種身分，就不必再檢查）。</summary>
+    private static bool Fits(string need, string rank) => need switch
+    {
+        "軍中" => rank == "士兵" || SocialRank.Expand("上流").Contains(rank),
+        "店鋪" => rank is "商人" or "工匠" or "奴隸商人",
+        "作坊" => rank == "工匠",
+        "田" => rank is "農民" or "奴隸" || SocialRank.Expand("上流").Contains(rank),
+        "奴隸" => rank == "奴隸",
+        "有家" => rank != "流民",
+        "農事" => rank is "農民" or "奴隸" or "流民",
+        "當學徒" => !SocialRank.Expand("上流").Contains(rank),
+        _ => rank == "神職",
+    };
 
     private sealed class Finding(LifeEvent e, string why, string where)
     {
@@ -200,7 +237,7 @@ public static class Coherence
         L($"# 銜接檢查（參-24）：{lives} 個人生（種子 {o.Seed}、{o.MapSize}、前史 {o.PrehistoryYears} 年；出身 × 人生重心輪流，凍結的世界）");
         L("");
         L("## 可疑的事件");
-        foreach (var kind in new[] { "平民處境給了貴族", "上流處境給了平民", "職業不合" })
+        foreach (var kind in new[] { "平民處境給了貴族", "上流處境給了平民", "處境與身分不合", "職業不合" })
         {
             var list = findings.GetValueOrDefault(kind)?.Values.OrderByDescending(f => f.Count).ToList() ?? new List<Finding>();
             L($"\n### {kind}（{list.Count} 種、{list.Sum(f => f.Count)} 次）");
