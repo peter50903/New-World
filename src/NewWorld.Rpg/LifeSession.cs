@@ -655,9 +655,10 @@ public sealed partial class LifeSession
         }
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
-            && (_eventTimes.GetValueOrDefault(e.Id) < TempTimesPerLife || _catalog.ProgressEvents.Contains(e.Id)) // 時-14：一生最多幾次（推進路線的不算）
+            && TimesLeft(e) // 時-14：一生最多幾次（推進路線的不算）
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
+            && !TooSoonAgain(e)
             && e.Conditions.All(Holds) && !Deterred(e)).ToList();
         var candidates = possible.Where(e => Fated(e) || Boost(e) > 1).ToList(); // 時-20：人生的機緣；晉-2：重心加權的事件不受影響
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
@@ -746,8 +747,27 @@ public sealed partial class LifeSession
         => e.Conditions.Where(c => c.Key == "世界").Any(c => _flagLastDay.TryGetValue(c.Value, out var day) && _days - day < FlagRestDays(c.Value)); // 時-22：強烈的時局裡休息短
 
 
-    /// <summary>時-14：這個事件這一生出現了幾次。</summary>
+    /// <summary>時-14：這個事件這一生出現了幾次（魔物池用池的編號＝整個池子）。</summary>
     internal int TimesSeen(string id) => _eventTimes.GetValueOrDefault(id);
+
+    /// <summary>【TEMP】時-14（2026-12-23）：同一個事件第二次出現至少要隔幾天（15 年）；魔物池一生最多幾次（4）；世界與時局事件一生最多幾次（1）。</summary>
+    public const int TempAgainDays = 15 * 365, TempPoolTimesPerLife = 4, TempWorldTimesPerLife = 1;
+
+    /// <summary>時-14：這個事件這一生還能不能再出現（推進路線的不限；魔物池整池另有上限）。</summary>
+    private bool TimesLeft(LifeEvent e)
+    {
+        if (_catalog.ProgressEvents.Contains(e.Id))
+            return true;
+        var pool = PoolOf(e.Id);
+        if (pool != e.Id)
+            return TimesSeen(e.Id) < TempTimesPerLife && TimesSeen(pool) < TempPoolTimesPerLife;
+        return TimesSeen(e.Id) < (WorldDriven(e) ? TempWorldTimesPerLife : TempTimesPerLife);
+    }
+
+    /// <summary>時-14（2026-12-23）：同一個事件第二次出現要隔 15 年（推進路線的、魔物池照舊）。</summary>
+    private bool TooSoonAgain(LifeEvent e)
+        => PoolOf(e.Id) == e.Id && !_catalog.ProgressEvents.Contains(e.Id)
+            && _lastSeenDay.TryGetValue(e.Id, out var last) && _days - last < TempAgainDays * Race.HalfYearsPerPeriod;
 
     /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>
     public const int TempWorldCooldownDays = 2 * 365;
@@ -810,6 +830,8 @@ public sealed partial class LifeSession
     {
         Character.SeenEvents.Add(e.Id);
         _eventTimes[e.Id] = _eventTimes.GetValueOrDefault(e.Id) + 1; // 時-14
+        if (PoolOf(e.Id) is var pool && pool != e.Id)
+            _eventTimes[pool] = _eventTimes.GetValueOrDefault(pool) + 1; // 時-14：魔物池整池的次數
         foreach (var flag in e.Conditions.Where(c => c.Key == "世界").Select(c => c.Value))
             _flagLastDay[flag] = _days; // 時-15
         _lastSeenDay[e.Id] = _days;

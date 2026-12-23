@@ -121,6 +121,8 @@ public partial class Main : Control
                 CloseMap();
                 GetViewport().SetInputAsHandled();
             }
+            else if (MapZoomKey(key.Keycode))
+                GetViewport().SetInputAsHandled(); // 介-18 縮放
             return;
         }
         if (_typing)
@@ -1723,6 +1725,15 @@ public partial class Main : Control
             await ToggleMap();
             if (!MapOpen || _mapLayer!.FindChildren("*", "TextureRect", true, false).Count == 0)
                 throw new InvalidOperationException("地圖沒有畫出來");
+            // 介-18：放得大、回得去整張。
+            var fit = MapPixelsForTest;
+            ZoomMap(TempMapZoomStep, null);
+            if (MapPixelsForTest <= fit)
+                throw new InvalidOperationException("地圖放不大");
+            ZoomToHere();
+            ZoomMap(0, null);
+            if (MapPixelsForTest != fit)
+                throw new InvalidOperationException("地圖回不到整張");
             CloseMap();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // 介-16、介-17：逐字顯示時選項先藏起來，按鍵先顯示完；數字鍵選得到選項。
