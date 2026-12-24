@@ -215,10 +215,8 @@ public static class NewLifeStarter
         {
             $"第 {player.BirthYear} 年 {player.BirthMonth} 月 {player.BirthDayOfMonth} 日，你出生了。",
             $"你是{player.Name}，{player.Race}，{BirthStatuses.Name(player.Status)}出身，{player.Father.Name}與{player.Mother.Name}的{child}。",
-            $"出生地：{place.Name}（{BirthStatuses.TierName(place.Tier)}，約 {place.Population} 人）。",
             $"父親：{Describe(player.Father)}",
             $"母親：{Describe(player.Mother)}",
-            world.RulerLine(place.SettlementId) is { Length: > 0 } ruler ? ruler : "這裡不屬於任何國度。",
         };
         if (player.Claim is not null)
         {
@@ -226,19 +224,7 @@ public static class NewLifeStarter
                 ? $"你身上流著統治家族的血。依{player.SuccessionLaw}，你是{player.Claim}的第 {rank} 順位繼承人。"
                 : $"你身上流著統治家族的血，但依{player.SuccessionLaw}，你沒有{player.Claim}的繼承權。");
         }
-        lines.AddRange(new[]
-        {
-            "",
-            "── 世界近況 ──",
-        });
-        var saga = DemoSaga.Write(world);
-        var last = -1;
-        for (var i = 0; i < saga.Count; i++)
-        {
-            if (saga[i].StartsWith("卷 ", StringComparison.Ordinal))
-                last = i;
-        }
-        lines.AddRange(last < 0 ? saga.Take(12) : saga.Skip(last).Take(12));
+        // 生-8（2026-12-25 遊玩反饋）：地名、國度、統治者與世界近況不在開場一次丟出來——之後在事件裡慢慢認識，也可以在史書、地圖頁看。
         return lines;
     }
 
@@ -336,7 +322,7 @@ public static class NewLifeStarter
     }
 
     private static string Describe(BirthParent parent)
-        => $"{parent.Name}（{parent.Age} 歲，{parent.Description}{(parent.PersonId != 0 ? "，史書人物" : "")}）";
+        => $"{parent.Name}（{parent.Age} 歲，{parent.Description}）";
 
     /// <summary>出生抽選：歷史引擎的實體局部亂數（CHARACTER 流），命名空間與世界本身的抽選分開。</summary>
     private sealed class Draws
