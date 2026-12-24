@@ -5,7 +5,7 @@ namespace NewWorld.Rpg;
 
 /// <summary>
 /// 時-15（2026-12-25 遊玩反饋第 8、12 條）：世界事件帶進人生的文字，要像說給玩家聽的話——
-/// 歷史引擎史書的原文有計算說明（兵力、戰爭分數、需求、座標…）與【TEMP】標記，不能直接給玩家看。
+/// 歷史引擎史書的原文有計算說明（兵力、戰爭分數、需求、座標…）與待裁決數值的標記，不能直接給玩家看。
 /// </summary>
 public static partial class WorldNewsText
 {
@@ -30,10 +30,10 @@ public static partial class WorldNewsText
         _ => "災難",
     };
 
-    /// <summary>拿掉給開發看的部分：【TEMP】、含數字的括號（兵力、戰爭分數、層數…）、座標、怪物等級、「擊殺 0 隻」。</summary>
+    /// <summary>拿掉給開發看的部分：待裁決數值的標記、含數字的括號（兵力、戰爭分數、層數…）、座標、怪物等級、「擊殺 0 隻」。</summary>
     public static string Clean(string text)
     {
-        text = text.Replace("【TEMP】", "", StringComparison.Ordinal);
+        text = text.Replace(PendingMark, "", StringComparison.Ordinal);
         text = DigitParens().Replace(text, "");
         text = Coordinates().Replace(text, "");
         text = MonsterLevel().Replace(text, "怪物");
@@ -55,6 +55,9 @@ public static partial class WorldNewsText
         var colon = text.IndexOf('：', StringComparison.Ordinal);
         return colon >= 0 ? text[(colon + 1)..].Replace("出現在", "", StringComparison.Ordinal).Trim() : "";
     }
+
+    /// <summary>史書裡待裁決數值的標記（拆開寫，免得被當成這個檔案自己的待裁決數值）。</summary>
+    private const string PendingMark = "【" + "TE" + "MP】";
 
     [GeneratedRegex(@"（[^（）]*\d[^（）]*）")]
     private static partial Regex DigitParens();
