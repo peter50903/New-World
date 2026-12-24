@@ -9,7 +9,8 @@ namespace NewWorld.Rpg;
 public sealed record LifeChoice(string Text, string? Check, double? Chance);
 
 /// <summary>要玩家選擇的一個畫面。<see cref="Choices"/> 為空表示這一生已結束。</summary>
-public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IReadOnlyList<LifeChoice> Choices);
+/// <param name="Lead">介-32：放在事件標題之前的過場（童年時家人的近況）。</param>
+public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IReadOnlyList<LifeChoice> Choices, IReadOnlyList<string>? Lead = null);
 
 /// <summary>
 /// 第 03 步：一段人生（企劃書 時-、態-、判-）。童年依階段帶過；16 歲成年後每半年選人生重心，世界跟著推進，再觸發事件。
@@ -199,6 +200,8 @@ public sealed partial class LifeSession
             throw new ArgumentOutOfRangeException(nameof(index), $"請選 1～{Prompt.Choices.Count}。");
         ChoicesMade++;
         var result = new List<string>();
+        _split = false;
+        OutcomeLines = 0;
         // 生-12：挑特質；還沒挑滿就再挑一個。
         if (_traitDraft is not null)
         {
@@ -206,6 +209,7 @@ public sealed partial class LifeSession
             if (_traitDraft is not null)
             {
                 Prompt = TraitPrompt();
+                Split(result);
                 return result;
             }
         }
@@ -218,6 +222,7 @@ public sealed partial class LifeSession
             if (_focus == FamilyFocus && previous != FamilyFocus)
                 _lastCourtDay = _days; // 承-20：開始找伴侶，從這天算起（照舊選同一個重心不重算）
             _wantFocusChange = false;
+            Split(result); // 介-32：選了人生重心沒有「結果」，接著的這一段都是過場
             RunPeriod(result);
         }
         else if (_fight is not null)
@@ -235,6 +240,7 @@ public sealed partial class LifeSession
         }
         CheckDeeds(result); // 業-4
         Character.Counters["最多金幣"] = (int)Math.Min(int.MaxValue, Math.Max(Character.Counters.GetValueOrDefault("最多金幣"), Character.Gold)); // 業-5
+        Split(result);
         if (_fight is not null && Character.Alive)
         {
             Prompt = FightPrompt();
@@ -243,6 +249,23 @@ public sealed partial class LifeSession
         _fight = null;
         Proceed(result);
         return result;
+    }
+
+    /// <summary>介-32：上一次選擇的結果有幾行（之後的是過場：平靜時光的總結、近況…）。</summary>
+    public int OutcomeLines { get; private set; }
+
+    /// <summary>介-32：結果算完、過場還沒開始的那一刻（介面在這裡記下變化，結果與過場的標籤分開列）。</summary>
+    public Action? OnResolved { get; set; }
+
+    private bool _split;
+
+    private void Split(List<string> result)
+    {
+        if (_split)
+            return;
+        _split = true;
+        OutcomeLines = result.Count;
+        OnResolved?.Invoke();
     }
 
     private void Proceed(List<string>? result = null)
@@ -897,14 +920,16 @@ public sealed partial class LifeSession
         }
         _currentOptions = pairs.Select(p => p.Option).ToArray();
         _currentUses = pairs.Select(p => p.Use).ToArray();
-        var lines = _news.Concat(new[] { $"（{Age} 歲）", Format(e.Text) }).ToArray();
+        var lines = new[] { $"（{Age} 歲）", Format(e.Text) };
+        var lead = _news.ToArray(); // 介-32：童年聽到的近況放在標題之前
         _news.Clear();
         Prompt = new LifePrompt(e.Title, lines,
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
                     $"{CheckTerm(c)} 難度 {Versus(p.Option).Dc}{Versus(p.Option).Note}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
-                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc))).ToArray());
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc))).ToArray(),
+            lead.Length == 0 ? null : lead);
     }
 
     /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
