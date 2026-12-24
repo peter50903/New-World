@@ -23,6 +23,9 @@ public sealed partial class LifeSession
     internal bool Courts(LifeEvent e)
     {
         var lover = HasLover;
+        // 承-21：已經有戀人時，只算「和這位戀人成婚」的事件。
+        if (lover)
+            return e.Conditions.Any(c => c.Key == "關係" && c.Value == "戀人") && e.Options.SelectMany(o => o.Success).Any(x => x.Key == "成婚");
         return e.Options.SelectMany(o => o.Success).Any(x => x.Key is "成婚" or "配偶"
             || x.Key == "標記" && (x.Target == "已婚" || !lover && x.Target == "有婚約")
             || !lover && x.Key == "結識" && x.Target.StartsWith("戀人", StringComparison.Ordinal));

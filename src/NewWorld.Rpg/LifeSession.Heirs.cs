@@ -82,6 +82,7 @@ public sealed partial class LifeSession
             result?.Add("這裡的信仰只容許一位配偶，你沒辦法再成婚。");
             return false;
         }
+        Jilt(name, result); // 承-21：戀人不是這個人，就會離開你
         if (!married)
             c.Spouse = name;
         c.Biography.Add(married ? $"{Age} 歲：又與{name}成婚。" : $"{Age} 歲：與{name}成婚。");
@@ -107,6 +108,34 @@ public sealed partial class LifeSession
             });
         }
         return true;
+    }
+
+    /// <summary>【TEMP】承-21：戀人聽說你和別人成婚——好感降到多少、幾成會成為你的對手。</summary>
+    public const int TempJiltedOpinion = -20, TempJiltRivalPercent = 30;
+
+    /// <summary>承-21：有戀人卻和別人成婚，戀人聽說後離開你（有時成為對手）。</summary>
+    private void Jilt(string spouse, List<string>? result)
+    {
+        foreach (var lover in Character.People.Where(p => p.Alive && p.Relation == "戀人" && p.Name != spouse).ToList())
+        {
+            var who = LifeText.Mark("人物", lover.Name);
+            Remember(lover, $"{Age} 歲：聽說你和{spouse}成婚");
+            Character.Biography.Add($"{Age} 歲：{lover.Name}聽說你和{spouse}成婚，離開了你。");
+            if (Next(100) < TempJiltRivalPercent)
+            {
+                lover.Relation = Enmity(lover, "對手");
+                lover.Opinion = Relations.BaseOpinion(lover.Relation);
+                lover.Reason = $"你拋下了{(lover.Sex == WorldSimulation.Core.World.Demo.DemoTempSex.Female ? "她" : "他")}，和{spouse}成婚";
+                Arm(lover);
+                result?.Add($"{who}聽說你和{spouse}成婚，從此成了你的{Relations.Label(lover.Relation)}。");
+            }
+            else
+            {
+                lover.Relation = "";
+                lover.Opinion = Math.Min(lover.Opinion, TempJiltedOpinion);
+                result?.Add($"{who}聽說你和{spouse}成婚，傷心地離開了你。");
+            }
+        }
     }
 
     /// <summary>承-14：所在地主要信仰的婚姻教義（沒有信仰＝一夫一妻）。</summary>
