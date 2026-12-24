@@ -62,6 +62,7 @@ public partial class Main : Control
         _fontSize = LoadFontSize();
         _typewriter = LoadSetting("typewriter", false);
         LoadTips(); // 介-21
+        LoadScreen(); // 介-34
         Theme = Pixel.Build(_fontSize); // 介-23～介-26
         MigrateLegacySave();
         var back = new ColorRect { Color = Pixel.Back, MouseFilter = MouseFilterEnum.Ignore };
@@ -111,6 +112,13 @@ public partial class Main : Control
     /// </summary>
     public override void _UnhandledInput(InputEvent @event)
     {
+        // 介-34：F11 切換全螢幕（開局畫面也可以）。
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F11 })
+        {
+            SetFullscreen(GetWindow().Mode != Window.ModeEnum.Fullscreen);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (@event is not InputEventKey { Pressed: true, Echo: false } key || _session is null)
             return;
         // 介-18：M 開關地圖、Esc 關地圖；地圖開著時不做別的事。
@@ -1101,6 +1109,7 @@ public partial class Main : Control
         var settings = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
         settings.AddThemeConstantOverride("separation", 12);
         settings.AddChild(FontButtons());
+        settings.AddChild(ScreenButtons()); // 介-34
         var help = new Button { Text = "怎麼玩", SizeFlagsHorizontal = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
         help.Pressed += ShowHowToPlay;
         settings.AddChild(help);
@@ -1211,7 +1220,7 @@ public partial class Main : Control
         UpdateFocusButton();
         RefreshStatus();
         RefreshItems();
-        _scene.Texture = Art.Scene(SceneKind.Of(session)); // 介-30
+        _scene.Texture = Art.Scene(SceneKind.Look(session)); // 介-30：時間、季節、時局
         RefreshSheet();
         var prompt = session.Prompt;
         // 介-32：過場（童年聽到的近況）放在標題之前，淡色另成一段。
@@ -1736,6 +1745,22 @@ public partial class Main : Control
                 if (!Art.HasScene(kind))
                     throw new InvalidOperationException($"沒有「{kind}」的場景圖");
             }
+            // 介-30 第二版樣張：日夜、四季、時局、霧都畫得出來。
+            foreach (var time in new[] { "白天", "黃昏", "夜晚" })
+            {
+                foreach (var (season, trouble) in new[] { ("春", ""), ("夏", "戰爭"), ("秋", "饑荒"), ("冬", "瘟疫") })
+                {
+                    foreach (var kind in new[] { "村莊", "城堡", "渡口" })
+                    {
+                        var texture = Art.Scene(new SceneLook(kind, time, season, trouble, season == "冬"));
+                        if (texture.GetWidth() != 480 || texture.GetHeight() != 264)
+                            throw new InvalidOperationException($"「{kind}」的場景圖大小不對");
+                    }
+                }
+            }
+            // 介-34：兩種畫面模式都切得過去。
+            SetScreenMode("清晰像素");
+            SetScreenMode("填滿視窗");
             // 介-32：選完事件會先停在結果，按繼續才往下。
             if (!_sawPause)
                 throw new InvalidOperationException("選完事件沒有停在結果");
