@@ -32,9 +32,9 @@ public sealed class ActionsTests
         Assert.Equal(-100, c.Courage);
         Assert.True(s.HoldsForTest("陣營=守序中立"));
         Assert.True(s.HoldsForTest("性格=膽怯"));
-        // 行-4：違背本性，偏過 20 的部分每 2 點少 1。
-        Assert.Equal(5, Temperament.Penalty(c, new[] { "守序" }));
-        Assert.Equal(40 + 0, Temperament.Penalty(c, new[] { "膽怯", "勇敢" }));
+        // 行-4：違背本性，偏過 20 的部分每 10 點少 1（d20，判-4）。
+        Assert.Equal(1, Temperament.Penalty(c, new[] { "守序" }));
+        Assert.Equal(8 + 0, Temperament.Penalty(c, new[] { "膽怯", "勇敢" }));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("性格=暴躁", "測試"));
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("陣營=守序", "測試"));
     }
