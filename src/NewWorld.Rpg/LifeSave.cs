@@ -383,7 +383,7 @@ public sealed partial class LifeSession
                 ? new EventScreenSave(e.Id, Prompt.Title, Prompt.Lines.ToArray(),
                     Prompt.Choices.Select(x => new ChoiceSave(x.Text, x.Check, x.Chance)).ToArray(),
                     _currentOptions.Select(o => o.No).ToArray(), _currentUses.ToArray(),
-                    _bound is { } b ? c.People.IndexOf(b) : -1, _currentNewsText, _currentNewsPlace, _pending.Select(x => x.Id).ToArray())
+                    _bound is { } b ? c.People.IndexOf(b) : -1, _currentNewsText, _currentNewsPlace, _pending.Select(x => x.Id).ToArray(), _currentDisaster)
                 : null,
         };
     }
@@ -511,6 +511,7 @@ public sealed partial class LifeSession
             _bound = screen.Bound >= 0 && screen.Bound < c.People.Count ? c.People[screen.Bound] : null;
             _currentNewsText = screen.NewsText;
             _currentNewsPlace = screen.NewsPlace;
+            _currentDisaster = screen.Disaster;
             foreach (var id in screen.Pending)
                 _pending.Enqueue(_catalog.Events.First(x => x.Id == id));
             Prompt = new LifePrompt(screen.Title, screen.Lines, screen.Choices.Select(x => new LifeChoice(x.Text, x.Check, x.Chance)).ToArray());
@@ -523,7 +524,7 @@ public sealed partial class LifeSession
 
 /// <summary>介-10：存檔時畫面上的事件（畫面文字、選項對應、找上門的人、世界消息、還沒輪到的事件）。</summary>
 public sealed record EventScreenSave(string EventId, string Title, string[] Lines, ChoiceSave[] Choices, int[] OptionNos, string?[] Uses,
-    int Bound, string? NewsText, string? NewsPlace, string[] Pending);
+    int Bound, string? NewsText, string? NewsPlace, string[] Pending, string? Disaster = null);
 
 public sealed record ChoiceSave(string Text, string? Check, double? Chance);
 
