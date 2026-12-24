@@ -74,7 +74,7 @@ public sealed class TraitTests
         var before = s.MaxHealth;
         s.Character.Traits.Add("不死之身");
         Assert.Equal(before + 30, s.MaxHealth);
-        Assert.Equal(15, s.Character.GearBonus("體質", LifeCatalog.Default));
+        Assert.Equal(3, s.Character.GearBonus("體質", LifeCatalog.Default)); // d20，判-9
         s.Character.Traits.Add("狂血");
         Assert.Equal(before + 20, s.MaxHealth);
     }
