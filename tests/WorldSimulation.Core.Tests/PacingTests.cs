@@ -20,8 +20,44 @@ public sealed class PacingTests
         for (var i = 0; i < 500 && !s.Ended; i++)
             s.Choose(0);
         Assert.NotEmpty(s.Character.SeenEvents);
-        Assert.All(s.Character.SeenEvents.Where(id => !LifeCatalog.Default.ProgressEvents.Contains(id)),
+        Assert.All(s.Character.SeenEvents.Where(id => !LifeCatalog.Default.ProgressEvents.Contains(id) && !LifeCatalog.Default.Texts.ContainsKey(id)),
             id => Assert.InRange(s.TimesSeen(id), 1, LifeSession.TempTimesPerLife));
+        // 時-14（2026-12-24）：累積的日常每個版本平均最多 2 次（各版本合起來 2 × 版本數）。
+        Assert.All(s.Character.SeenEvents.Where(id => LifeCatalog.Default.ProgressEvents.Contains(id) && !LifeCatalog.Default.RouteEvents.Contains(id) && !id.Contains('·')),
+            id => Assert.InRange(s.TimesSeen(id), 1, LifeSession.TempTimesPerLife * LifeCatalog.Default.Texts.GetValueOrDefault(id, 1)));
+    }
+
+    [Fact]
+    public void ChoresThatAddUpWaitSixYearsAndRunOut()
+    {
+        // 時-14（2026-12-24）：累積計數的日常（不是路線的一步）各版本合起來隔 6 年，一生最多 2 × 版本數次。
+        var catalog = LifeCatalog.Default;
+        string Pool(string id) => LifeSession.IsVersion(id) ? id[..id.IndexOf('·')] : id;
+        var chores = 0;
+        foreach (var start in new ulong[] { 5, 6, 7 })
+        {
+            var s = Born(start);
+            var days = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            s.OnPresent = (e, _) =>
+            {
+                if (!catalog.ProgressEvents.Contains(e.Id) || catalog.RouteEvents.Contains(e.Id) || e.Id.Contains('·') && !LifeSession.IsVersion(e.Id))
+                    return;
+                if (!days.TryGetValue(Pool(e.Id), out var list))
+                    days[Pool(e.Id)] = list = new List<int>();
+                list.Add(s.WorldDay);
+            };
+            for (var i = 0; i < 1500 && !s.Ended; i++)
+                s.Choose(0);
+            var gap = LifeSession.TempChoreAgainDays * s.Race.HalfYearsPerPeriod;
+            foreach (var (pool, seen) in days)
+            {
+                chores++;
+                Assert.True(seen.Count <= LifeSession.TempTimesPerLife * catalog.Texts.GetValueOrDefault(pool, 1), $"{pool} 出現了 {seen.Count} 次");
+                for (var k = 1; k < seen.Count; k++)
+                    Assert.True(seen[k] - seen[k - 1] >= gap, $"{pool} 隔了 {seen[k] - seen[k - 1]} 天就又出現");
+            }
+        }
+        Assert.True(chores > 0, "三生都沒有遇到累積的日常");
     }
 
     [Fact]
@@ -66,6 +102,16 @@ public sealed class PacingTests
         // 時-14：搶地盤直到地盤>=3 才能割據一方（開國之君）——推進路線的事件不受一生兩次的限制。
         var progress = LifeCatalog.Default.ProgressEvents;
         Assert.Contains("D1_B3", progress);
+        // 2026-12-24：沒走到就一直來的是路線的一步（不限次數）；其他累積計數的日常有間隔與上限。
+        var steps = LifeCatalog.Default.RouteEvents;
+        Assert.Contains("D1_B3", steps);   // 計數:地盤<3
+        Assert.Contains("D1_B3·2", steps);
+        Assert.Contains("U1_01", steps);   // 計數:勝場<3
+        Assert.Contains("S3_009", steps);  // 無標記:勇者同盟
+        Assert.Contains("CL2_01", steps);  // 晉升時要付掉的功勞（賜封領地要 功勞>=12，受封扣掉）
+        Assert.Contains("PF1_06", progress);
+        Assert.DoesNotContain("PF1_06", steps); // 求子的婦人：累積信仰的日常
+        Assert.True(steps.IsSubsetOf(progress));
         Assert.DoesNotContain(progress, id => LifeCatalog.Default.Events.First(e => e.Id == id).Once);
         Assert.DoesNotContain(progress, id => LifeCatalog.Default.Events.First(e => e.Id == id).Conditions.Any(c => c.Key == "世界"));
     }

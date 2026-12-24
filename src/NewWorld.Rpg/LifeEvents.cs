@@ -397,6 +397,56 @@ public sealed class LifeCatalog
                 && e.Options.Any(o => o.Success.Concat(o.Failure).Any(x => x.Key == "計數" && x.Amount > 0 && gates.Contains(x.Target))))
             .Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         VersionPools = events.Where(e => LifeSession.IsVersion(e.Id)).Select(e => e.Id[..e.Id.IndexOf('·', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
+        Texts = events.GroupBy(e => LifeSession.IsVersion(e.Id) ? e.Id[..e.Id.IndexOf('·', StringComparison.Ordinal)] : e.Id, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        RouteEvents = RouteSteps(events, ProgressEvents);
+    }
+
+    /// <summary>時-14（2026-12-24）：推進路線裡「路線的一步」（不限次數，隔 4 年）；其他推進路線的事件是「累積的日常」。</summary>
+    public IReadOnlySet<string> RouteEvents { get; }
+
+    /// <summary>時-24：有好幾個版本的事件，一共有幾段文字（原版也算一個）。</summary>
+    public IReadOnlyDictionary<string, int> Texts { get; }
+
+    /// <summary>【TEMP】時-14：計數只靠「一生兩次」累積不到最高門檻的幾倍時，加這個計數的事件算路線的一步。</summary>
+    public const double TempRouteMargin = 1.5;
+
+    private static HashSet<string> RouteSteps(IReadOnlyList<LifeEvent> events, IReadOnlySet<string> progress)
+    {
+        static int Raise(LifeEvent e, string counter) => e.Options.SelectMany(o => o.Success.Concat(o.Failure))
+            .Where(x => x.Key == "計數" && x.Target == counter && x.Amount > 0).Select(x => x.Amount).DefaultIfEmpty(0).Max();
+        // 沒走到就一直來：條件限制了它自己在推進的計數（計數:地盤<3），或要沒有它自己會給的標記（無標記:勇者同盟）。
+        static bool Step(LifeEvent e) => e.Conditions.Any(c => c.Key.StartsWith("計數:", StringComparison.Ordinal) && c.Op is "<" or "<=" && Raise(e, c.Key[3..]) > 0)
+            || e.Conditions.Any(c => c.Key == "無標記" && e.Options.Any(o => o.Success.Any(x => x.Key == "標記" && x.Target == c.Value)));
+        var steps = events.Where(e => progress.Contains(e.Id) && Step(e)).ToHashSet();
+        // 晉升時要付掉的計數（例：跪下受封要 功勞>=6，受封就扣 功勞-6）：每一級都要從頭累積，加它的事件都算路線的一步。
+        var spent = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var e in events)
+        {
+            var gated = e.Conditions.Where(c => c.Key.StartsWith("計數:", StringComparison.Ordinal) && c.Op is ">=" or ">").Select(c => c.Key[3..]).ToList();
+            foreach (var o in e.Options)
+            {
+                var paid = gated.Concat(o.Conditions.Where(c => c.Key.StartsWith("計數:", StringComparison.Ordinal) && c.Op is ">=" or ">").Select(c => c.Key[3..])).ToHashSet(StringComparer.Ordinal);
+                spent.UnionWith(o.Success.Where(x => x.Key == "計數" && x.Amount < 0 && paid.Contains(x.Target)).Select(x => x.Target));
+            }
+        }
+        steps.UnionWith(events.Where(e => !e.Once && progress.Contains(e.Id) && spent.Any(c => Raise(e, c) > 0)));
+        // 最高的門檻（>=N 是 N，>N 是 N+1）。
+        var highest = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var c in events.SelectMany(e => e.Conditions.Concat(e.Options.SelectMany(o => o.Conditions)))
+                     .Where(c => c.Key.StartsWith("計數:", StringComparison.Ordinal) && c.Op is ">=" or ">" && int.TryParse(c.Value, out _)))
+            highest[c.Key[3..]] = Math.Max(highest.GetValueOrDefault(c.Key[3..]), int.Parse(c.Value, System.Globalization.CultureInfo.InvariantCulture) + (c.Op == ">" ? 1 : 0));
+        // 只靠「一生兩次」累積不到的計數：加它的推進事件都算路線的一步（有路線的一步在加它就不必）。
+        foreach (var (counter, top) in highest.Where(x => !spent.Contains(x.Key)))
+        {
+            var feeders = events.Where(e => !e.Once && progress.Contains(e.Id) && Raise(e, counter) > 0).ToList();
+            if (feeders.Count == 0 || feeders.Any(steps.Contains))
+                continue;
+            var reach = events.Where(e => e.Once).Sum(e => Raise(e, counter)) + feeders.Sum(e => LifeSession.TempTimesPerLife * Raise(e, counter));
+            if (reach < TempRouteMargin * top)
+                steps.UnionWith(feeders);
+        }
+        return steps.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>時-14：推進路線的事件（不受「一生最多兩次」限制，冷卻照舊）。</summary>
