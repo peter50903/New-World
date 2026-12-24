@@ -322,13 +322,17 @@ public sealed partial class LifeSession
     /// <summary>承-18：測試可以指定震懾成不成。</summary>
     internal bool? DeterForTest { get; set; }
 
+    /// <summary>【TEMP】介-32：幾歲起才會「聽說」家人與有關係的人的近況。</summary>
+    public const int TempHearsayAge = 6;
+
     /// <summary>人-5：家人與有關係的人，重要的變化寫進故事紀錄與年表。</summary>
     private void News(Person p, string text, List<string> result, bool always = false)
     {
         if (!always && p.Kin.Length == 0 && p.Relation.Length == 0)
             return;
         var who = $"{WhoIs(p)}{LifeText.Mark("人物", p.Name)}";
-        result.Add($"你聽說{who}{text}。");
+        if (Age >= TempHearsayAge)
+            result.Add($"你聽說{who}{text}。"); // 介-32：太小的孩子聽不懂這些，只寫進紀錄
         Character.Biography.Add($"{Age} 歲：{LifeText.Plain(who)}{text}。");
     }
 

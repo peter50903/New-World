@@ -35,6 +35,8 @@ public static class PlayCommand
         {
             var prompt = session.Prompt;
             output.WriteLine();
+            foreach (var line in prompt.Lead ?? Array.Empty<string>())
+                output.WriteLine(LifeText.Plain(line)); // 介-32：過場在標題之前
             output.WriteLine($"【{prompt.Title}】");
             foreach (var line in prompt.Lines)
                 output.WriteLine(LifeText.Plain(line));

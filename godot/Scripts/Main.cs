@@ -1214,6 +1214,13 @@ public partial class Main : Control
         _scene.Texture = Art.Scene(SceneKind.Of(session)); // 介-30
         RefreshSheet();
         var prompt = session.Prompt;
+        // 介-32：過場（童年聽到的近況）放在標題之前，淡色另成一段。
+        if (prompt.Lead is { Count: > 0 } lead)
+        {
+            _log.AddText("\n");
+            foreach (var line in lead)
+                _log.AppendText($"[color=#{Pixel.Dim.ToHtml(false)}]{Rich(line)}[/color]\n");
+        }
         // 介-24：事件標題用金色大字。
         _log.AddText("\n");
         _log.PushFontSize(_fontSize * 3 / 2);
@@ -1285,21 +1292,83 @@ public partial class Main : Control
                 await _digest; // 介-11
             var session = _session;
             var chosen = session.Prompt.Choices[index].Text;
+            var title = session.Prompt.Title;
+            var wasFight = session.InFight;
             var before = LifeSnapshot.Of(session); // 介-27
+            LifeSnapshot? resolved = null;
+            session.OnResolved = () => resolved = LifeSnapshot.Of(session); // 介-32：結果與過場的變化分開列
             var result = await Task.Run(() => session.Choose(index));
+            session.OnResolved = null;
+            var after = LifeSnapshot.Of(session);
+            var mid = resolved ?? after;
+            var split = Math.Clamp(session.OutcomeLines, 0, result.Count);
             _typeFrom = _log.GetTotalCharacterCount();
             _log.PushColor(Pixel.Chosen);
             _log.AddText($"→ {LifeText.Plain(chosen)}\n");
             _log.Pop();
-            foreach (var line in result)
+            foreach (var line in result.Take(split))
                 _log.AppendText(Rich(line) + "\n");
-            AppendTags(before.Changes(session));
+            var outcomeTags = LifeSnapshot.Changes(before, mid);
+            AppendTags(outcomeTags);
+            var interlude = result.Skip(split).ToList();
+            var interludeTags = LifeSnapshot.Changes(mid, after);
+            // 介-32：事件選完先停在結果，按「繼續」才往下（開局挑特質、選人生重心、戰鬥中的回合不停）。
+            var pause = (split > 0 || outcomeTags.Count > 0) && title is not ("特質" or "人生重心" or "新的一生") && !session.InFight && !wasFight
+                || wasFight && !session.InFight;
+            if (pause)
+            {
+                ClearCommands();
+                AddCommand("繼續", null, null, "按 Enter、空白鍵或點一下", () => ContinueAfterResult(interlude, interludeTags));
+                if (_typeFrom >= 0)
+                    StartTyping(_typeFrom);
+                _awaitingContinue = true;
+                _sawPause = true;
+                return;
+            }
+            ShowInterlude(interlude, interludeTags);
             ShowPrompt();
         }
         finally
         {
             _busy = false;
         }
+    }
+
+    private bool _awaitingContinue, _sawPause;
+
+    /// <summary>介-32：按了「繼續」——先列過場（平靜時光、近況），再出現下一段。</summary>
+    private void ContinueAfterResult(IReadOnlyList<string> interlude, IReadOnlyList<ChangeTag> tags)
+    {
+        if (!_awaitingContinue || _session is null)
+            return;
+        _awaitingContinue = false;
+        _typeFrom = _log.GetTotalCharacterCount();
+        ShowInterlude(interlude, tags);
+        ShowPrompt();
+    }
+
+    /// <summary>介-32：過場淡色另成一段，標籤另列。</summary>
+    private void ShowInterlude(IReadOnlyList<string> interlude, IReadOnlyList<ChangeTag> tags)
+    {
+        if (interlude.Count == 0 && tags.Count == 0)
+            return;
+        _log.AddText("\n");
+        foreach (var line in interlude)
+            _log.AppendText($"[color=#{Pixel.Dim.ToHtml(false)}]{Rich(line)}[/color]\n");
+        AppendTags(tags);
+    }
+
+    /// <summary>介-32：自動玩（冒煙測試、截圖）用——停在結果就先按繼續，再選。</summary>
+    private async Task Pick(int index)
+    {
+        ResumeIfPaused();
+        await Choose(index);
+    }
+
+    private void ResumeIfPaused()
+    {
+        if (_awaitingContinue)
+            _commands[0].Run();
     }
 
     /// <summary>介-27：結果下面一行變化標籤（變好綠、變壞紅、大事金、其他淡色）。</summary>
@@ -1589,8 +1658,9 @@ public partial class Main : Control
             {
                 if (_session.Age >= _session.AdultYears && _session.Prompt.Choices.Count(c => c.Check is not null) >= 2)
                     break;
-                await Choose(0);
+                await Pick(0);
             }
+            ResumeIfPaused();
             MoveCursor(1);
             await Shot("2-event");
             // 只在截圖時塞幾件道具，看道具窗的圖示（金框＝穿戴中、紫框＝世界道具）。
@@ -1612,7 +1682,8 @@ public partial class Main : Control
             CloseMap();
             // 介-28：一路玩到死，看墓碑畫面。
             for (var i = 0; i < 900 && !_session!.Ended; i++)
-                await Choose(0);
+                await Pick(0);
+            ResumeIfPaused(); // 介-32：最後的結果看完才是墓碑
             await Shot("5-tomb");
             ShowDeedBook();
             await Shot("6-deedbook");
@@ -1643,9 +1714,10 @@ public partial class Main : Control
                 sawTags = false;
                 for (var i = 0; i < 40 && !_session!.Ended; i++)
                 {
-                    await Choose(0);
+                    await Pick(0);
                     sawTags |= !_session.Ended && _log.GetParsedText().Contains("〕", StringComparison.Ordinal);
                 }
+                ResumeIfPaused();
                 if (!_session!.Ended)
                     break;
                 GD.Print($"NEW_WORLD_SMOKE_NOTE: 第 {start} 個人生選 40 次內就結束了（{_session.Character.CauseOfDeath}，{_session.Age} 歲），換下一個。");
@@ -1664,6 +1736,9 @@ public partial class Main : Control
                 if (!Art.HasScene(kind))
                     throw new InvalidOperationException($"沒有「{kind}」的場景圖");
             }
+            // 介-32：選完事件會先停在結果，按繼續才往下。
+            if (!_sawPause)
+                throw new InvalidOperationException("選完事件沒有停在結果");
             // 介-27：選過之後有變化標籤。
             if (!sawTags)
                 throw new InvalidOperationException("沒有出現結果變化標籤");
@@ -1717,7 +1792,8 @@ public partial class Main : Control
                 if (!_session.FocusChangeRequested)
                     throw new InvalidOperationException("換人生重心沒有作用");
                 for (var i = 0; i < 20 && !_session.Ended && _session.Prompt.Title != "人生重心"; i++)
-                    await Choose(0);
+                    await Pick(0);
+                ResumeIfPaused();
                 if (!_session.Ended && _session.Prompt.Title != "人生重心")
                     throw new InvalidOperationException("按了換人生重心，下一段沒有請你重選");
             }
