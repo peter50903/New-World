@@ -169,4 +169,31 @@ public sealed class OrgTests
         s.PresentForTest(ds);
         Assert.Contains("軍隊", string.Join("", s.Prompt.Lines), StringComparison.Ordinal); // {叛逃組織}
     }
+
+    [Fact]
+    public void ResidentsOnlyMeetHomeEventsOnLeave()
+    {
+        // 組-7：住在組織裡的人，家鄉、村子的事只在探親那一段遇到；組-8：組織供吃住。
+        Assert.True(LifeSession.HomeScene(LifeCatalog.Default.Events.First(e => e.Id == "J1_01"))); // 旱季：田裡的麥子、鄰居
+        var s = Adult();
+        Assert.True(s.HoldsForTest("吃住=無"));
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        Assert.True(s.Resident);
+        Assert.True(s.HoldsForTest("吃住=有"));
+        Assert.True(s.HoldsForTest("探親=否"));
+        s.OnLeaveForTest = false;
+        var away = Enumerable.Range(0, 40).SelectMany(_ => s.QueueForTest(3)).ToList();
+        Assert.DoesNotContain(away, LifeSession.HomeScene);
+        s.OnLeaveForTest = true;
+        Assert.True(s.HoldsForTest("探親=是"));
+        var home = Enumerable.Range(0, 40).SelectMany(_ => s.QueueForTest(3)).ToList();
+        Assert.Contains(home, LifeSession.HomeScene);
+        // 匠人的作坊在家鄉，不算住在組織裡。
+        var t = Adult(4);
+        t.ApplyForTest("學藝:鐵匠");
+        t.SyncOrgsForTest();
+        Assert.Equal("匠人", t.Character.Loyalty);
+        Assert.False(t.Resident);
+    }
 }

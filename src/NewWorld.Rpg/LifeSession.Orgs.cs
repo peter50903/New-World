@@ -76,7 +76,7 @@ public sealed partial class LifeSession
         => eventFocus is null || eventFocus == _focus || Orgs.OfFocus(_focus) is { } org && org.Focuses.Contains(eventFocus);
 
     /// <summary>組-3：效忠的重心下，寫著這個組織的事件與帶進來的重心事件算對上重心。</summary>
-    private bool OnFocus(LifeEvent e)
+    internal bool OnFocus(LifeEvent e)
         => e.Focus is not null && e.Focus == _focus
             || Orgs.OfFocus(_focus) is { } org && (e.Focus is not null && org.Focuses.Contains(e.Focus) || AboutOrg(e, org.Name));
 
@@ -93,6 +93,41 @@ public sealed partial class LifeSession
             "宮廷" => c.Key is "宮廷" && c.Value != "無" && c.Op != "!=",
             _ => false,
         } || c.Key == "組織" && (c.Value == org || c.Value == "任何"));
+
+    // ── 組-7、組-8：住處、探親、吃住 ──
+
+    /// <summary>組-7：住在組織裡（騎士團、軍隊、傭兵團、神殿、商會、宮廷）。</summary>
+    internal bool Resident => Orgs.Residential.Contains(Character.Loyalty);
+
+    /// <summary>組-7：這一段在探親（告假回家）。</summary>
+    private bool _onLeave;
+
+    /// <summary>組-7：上次告假回家是哪一天（人生的第幾天）。</summary>
+    private int _lastLeaveDay;
+
+    /// <summary>組-7：每段開始時看要不要告假回家（每 <see cref="Orgs.TempLeaveYears"/> 年一次）。</summary>
+    private void NoteLeave(List<string> result)
+    {
+        _onLeave = false;
+        if (!Resident)
+        {
+            _lastLeaveDay = _days;
+            return;
+        }
+        if (_days - _lastLeaveDay < Orgs.TempLeaveYears * DemoSettlementHistory.DaysPerYear)
+            return;
+        _onLeave = true;
+        _lastLeaveDay = _days;
+        result.Add($"你向{Character.Loyalty}告了假，回到家鄉住了一陣子。");
+    }
+
+    /// <summary>組-7：寫在家鄉、村子、家裡的事件（看標題與內文；寫著組織的事件不算）。</summary>
+    internal static bool HomeScene(LifeEvent e)
+        => Orgs.HomeWords.Any(w => e.Title.Contains(w, StringComparison.Ordinal) || e.Text.Contains(w, StringComparison.Ordinal))
+            && !Orgs.All.Any(o => AboutOrg(e, o.Name));
+
+    /// <summary>組-7：住在組織裡、又沒在探親時，家鄉的事件不會出現。</summary>
+    private bool AwayFromHome(LifeEvent e) => Resident && !_onLeave && HomeScene(e);
 
     // ── 組-4、組-5：脫離組織 ──
 
@@ -280,9 +315,11 @@ public sealed partial class LifeSession
             Desert(org, result);
     }
 
-    /// <summary>條件「組織」「叛逃」。</summary>
+    /// <summary>條件「組織」「叛逃」「吃住」「探親」。</summary>
     private bool HoldsOrg(LifeCondition condition) => condition.Key switch
     {
+        "吃住" => (condition.Value == "有") == Resident, // 組-8
+        "探親" => (condition.Value == "是") == _onLeave, // 組-7
         "組織" => condition.Value switch
         {
             "無" => Character.Loyalty.Length == 0,
@@ -298,6 +335,8 @@ public sealed partial class LifeSession
     };
 
     internal void SyncOrgsForTest() => SyncOrgs(new List<string>());
+
+    internal bool OnLeaveForTest { set => _onLeave = value; }
 
     internal void OpenFocusMenuForTest()
     {
