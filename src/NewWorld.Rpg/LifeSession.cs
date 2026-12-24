@@ -513,7 +513,7 @@ public sealed partial class LifeSession
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
-        WorldNewsMap.Select(m => m.Flag).Append("附近有龍巢").Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Distinct().ToArray();
+        WorldNewsMap.Select(m => m.Flag).Append("附近有龍巢").Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Append("親友出事").Distinct().ToArray(); // 人-19
 
     private void CollectWorldNews()
     {
@@ -1219,6 +1219,9 @@ public sealed partial class LifeSession
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
                 break;
+            case "化解":
+                Resolved(result); // 人-19
+                break;
             case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分" or "對方已婚" or "姦情敗露":
                 ApplyPerson(effect, result); // 人-2～人-6
                 break;
@@ -1407,6 +1410,8 @@ public sealed partial class LifeSession
         var c = Character;
         if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮" or "手足" or "偷情")
             return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
+        if (condition.Key is "出事" or "宿敵出事")
+            return HoldsTrouble(condition); // 人-19
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
         {

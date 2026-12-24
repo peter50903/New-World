@@ -696,6 +696,7 @@
 | `src/NewWorld.Rpg/LifeSession.Pages.cs` | 1 | New-World 介-11：史書分頁列幾個國度、幾條大事、看幾年 |
 | `src/NewWorld.Rpg/LifeSession.Heirs.cs` | 2 | New-World 承-21（2026-12-25）：戀人聽說你和別人成婚後的好感、幾成成為對手；New-World 承-6：父母惡名 5 以上，子女有家族仇敵 |
 | `src/NewWorld.Rpg/LifeSession.Situations.cs` | 1 | New-World 時-22：會拖上一陣子的時局持續幾天（1 年）；平淡事件的名額在輕微、強烈時局裡被拿掉的機率（30%、70%）；強烈時局裡同類世界記號的休息天數（1 年）；戰火逼近算強烈的距離（1 格內） |
+| `src/NewWorld.Rpg/LifeSession.Troubles.cs` | 1 | New-World 人-19：重要的人每段生病、受傷、入獄、被通緝、被欺負的機會，打仗時受傷乘幾倍 |
 | `src/NewWorld.Rpg/LifeSession.Unrest.cs` | 1 | New-World 怨-2：這一生記下的民怨持續幾天（365 天；怨-7 平了之後世界自己的民怨也這麼久不再算）；怨-7 苛徵滿幾週國內才有民怨（26 週） |
 | `src/NewWorld.Rpg/LifeSession.Career.cs` | 1 | New-World 介-31：狀態窗最多顯示幾個職業名號（2） |
 | `src/NewWorld.Rpg/LifeSession.Climb.cs` | 1 | New-World 晉-2：爭取晉升時晉升事件權重幾倍（3）；晉-3：每段先排一個爭取晉升事件的機率（15%） |
