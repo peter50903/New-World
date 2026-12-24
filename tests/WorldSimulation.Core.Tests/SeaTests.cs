@@ -42,7 +42,7 @@ public sealed class SeaTests
         Assert.True(s.HoldsForTest("船級>=2"));
         s.ApplyForTest("船:戰艦");
         Assert.Equal("戰艦", s.Character.Ship); // 同一時間只有一艘
-        Assert.Equal(before + 15, s.Character.Target("威嚇", LifeCatalog.Default)); // 船的加成常駐
+        Assert.Equal(before + 3, s.Character.Target("威嚇", LifeCatalog.Default)); // 船的加成常駐（d20，判-9）
         Assert.Contains(s.SeaLines(), l => l.Contains("戰艦", StringComparison.Ordinal));
 
         // 海-2：存檔帶著船。

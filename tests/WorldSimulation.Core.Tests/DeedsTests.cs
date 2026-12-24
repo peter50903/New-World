@@ -38,11 +38,11 @@ public sealed class DeedsTests
         var s = Adult();
         Assert.Equal(0, s.FameBonus("說服"));
         s.Character.GoodFame = 80;
-        Assert.Equal(10, s.FameBonus("說服"));
-        Assert.Equal(10, s.FameBonus("求饒"));
+        Assert.Equal(2, s.FameBonus("說服")); // 80 ÷ 40（d20，判-4）
+        Assert.Equal(2, s.FameBonus("求饒"));
         s.Character.BadFame = 200;
-        Assert.Equal(0, s.FameBonus("說服")); // 10 − 10
-        Assert.Equal(15, s.FameBonus("恐嚇"));
+        Assert.Equal(0, s.FameBonus("說服")); // 2 − 2
+        Assert.Equal(3, s.FameBonus("恐嚇")); // 最多 +3
         Assert.Equal(0, s.FameBonus("戰鬥"));
         Assert.Equal(0, s.FameBonus(null));
     }

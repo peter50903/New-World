@@ -61,6 +61,7 @@ public partial class Main : Control
     {
         _fontSize = LoadFontSize();
         _typewriter = LoadSetting("typewriter", false);
+        _diceAnimation = LoadSetting("dice", true); // 介-33
         LoadTips(); // 介-21
         Theme = Pixel.Build(_fontSize); // 介-23～介-26
         MigrateLegacySave();
@@ -113,6 +114,12 @@ public partial class Main : Control
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key || _session is null)
             return;
+        // 介-33：擲骰窗開著時，任意鍵跳到下一顆、Esc 全部跳過。
+        if (DiceKey(key.Keycode))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // 介-18：M 開關地圖、Esc 關地圖；地圖開著時不做別的事。
         if (MapOpen)
         {
@@ -386,6 +393,7 @@ public partial class Main : Control
         };
         row.AddChild(typing);
         row.AddChild(TipsToggle()); // 介-21
+        row.AddChild(DiceToggle()); // 介-33
         return row;
     }
 
@@ -1299,6 +1307,10 @@ public partial class Main : Control
             session.OnResolved = () => resolved = LifeSnapshot.Of(session); // 介-32：結果與過場的變化分開列
             var result = await Task.Run(() => session.Choose(index));
             session.OnResolved = null;
+            // 介-33：先播擲骰動畫，再顯示結果。
+            var rolls = session.Rolls.ToList();
+            _rollsSeen += rolls.Count;
+            await PlayDice(rolls);
             var after = LifeSnapshot.Of(session);
             var mid = resolved ?? after;
             var split = Math.Clamp(session.OutcomeLines, 0, result.Count);
@@ -1335,6 +1347,9 @@ public partial class Main : Control
     }
 
     private bool _awaitingContinue, _sawPause;
+
+    /// <summary>冒煙測試：一共擲了幾次骰（介-33）。</summary>
+    private int _rollsSeen;
 
     /// <summary>介-32：按了「繼續」——先列過場（平靜時光、近況），再出現下一段。</summary>
     private void ContinueAfterResult(IReadOnlyList<string> interlude, IReadOnlyList<ChangeTag> tags)
@@ -1447,7 +1462,7 @@ public partial class Main : Control
         foreach (var a in Enum.GetValues<Ability>())
         {
             var score = c.EffectiveScore(a, LifeCatalog.Default);
-            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{score,3}{(score != c.Score(a) ? "＊" : "")}（天賦 {c.Talent[(int)a]}）");
+            lines.Add($"{LifeText.Mark("屬性", Rules.Name(a))}　{score,2}{(score != c.Score(a) ? "＊" : "")}（加值 {Rules.Signed(Rules.Modifier(score))}，天賦 {c.Talent[(int)a]}）"); // 判-12
         }
         lines.Add("");
         // 態-19、態-20：陣營與性格只顯示文字。
@@ -1638,6 +1653,7 @@ public partial class Main : Control
 
     private async Task Shots(string folder)
     {
+        _diceInstant = true; // 介-33：截圖不等擲骰動畫
         try
         {
             Directory.CreateDirectory(folder);
@@ -1703,6 +1719,7 @@ public partial class Main : Control
         try
         {
             // 冒煙測試要一個選 40 次還活著的人生（後面的檢查都在遊戲畫面上做）；選第一個選項可能早死，就換下一個人生。
+            _diceInstant = true; // 介-33：擲骰窗照樣建出來，但不等
             var sawTags = false;
             for (ulong start = 1; start <= 6; start++)
             {
@@ -1739,6 +1756,9 @@ public partial class Main : Control
             // 介-32：選完事件會先停在結果，按繼續才往下。
             if (!_sawPause)
                 throw new InvalidOperationException("選完事件沒有停在結果");
+            // 介-33：擲了骰就有擲骰窗，播完會關掉。
+            if (_rollsSeen > 0 && !_sawDice || DiceOpen)
+                throw new InvalidOperationException("擲骰動畫沒有播或沒有關掉");
             // 介-27：選過之後有變化標籤。
             if (!sawTags)
                 throw new InvalidOperationException("沒有出現結果變化標籤");

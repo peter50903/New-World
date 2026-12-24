@@ -88,7 +88,7 @@ public sealed class CombatTests
         var before = s.Character.Target("運動", LifeCatalog.Default);
         s.ApplyForTest("殘疾:斷臂;殘疾:斷臂");
         Assert.Single(s.Character.Disabilities);
-        Assert.Equal(before - 20, s.Character.Target("運動", LifeCatalog.Default));
+        Assert.Equal(before - 4, s.Character.Target("運動", LifeCatalog.Default)); // d20，判-9
         Assert.True(s.HoldsForTest("殘疾>=1"));
         Assert.True(s.HoldsForTest("有殘疾:斷臂"));
         s.ApplyForTest("殘疾:獨眼;治癒");
