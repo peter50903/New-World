@@ -9,7 +9,8 @@ namespace NewWorld.Rpg;
 public sealed record LifeChoice(string Text, string? Check, double? Chance);
 
 /// <summary>要玩家選擇的一個畫面。<see cref="Choices"/> 為空表示這一生已結束。</summary>
-public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IReadOnlyList<LifeChoice> Choices);
+/// <param name="Lead">介-32：放在事件標題之前的過場（童年時家人的近況）。</param>
+public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IReadOnlyList<LifeChoice> Choices, IReadOnlyList<string>? Lead = null);
 
 /// <summary>
 /// 第 03 步：一段人生（企劃書 時-、態-、判-）。童年依階段帶過；16 歲成年後每半年選人生重心，世界跟著推進，再觸發事件。
@@ -75,7 +76,7 @@ public sealed partial class LifeSession
     private int _quietPeriods, _quietIncome, _quietCost, _quietAt;
 
     /// <summary>事件畫面上的世界消息（存檔用文字存，讀回一字不差）。</summary>
-    private string? _currentNewsText, _currentNewsPlace;
+    private string? _currentNewsText, _currentNewsPlace, _currentDisaster;
     private bool _choosingFocus;
     private long _ruler;
     private int _worldAheadDays;
@@ -199,6 +200,8 @@ public sealed partial class LifeSession
             throw new ArgumentOutOfRangeException(nameof(index), $"請選 1～{Prompt.Choices.Count}。");
         ChoicesMade++;
         var result = new List<string>();
+        _split = false;
+        OutcomeLines = 0;
         // 生-12：挑特質；還沒挑滿就再挑一個。
         if (_traitDraft is not null)
         {
@@ -206,6 +209,7 @@ public sealed partial class LifeSession
             if (_traitDraft is not null)
             {
                 Prompt = TraitPrompt();
+                Split(result);
                 return result;
             }
         }
@@ -218,6 +222,7 @@ public sealed partial class LifeSession
             if (_focus == FamilyFocus && previous != FamilyFocus)
                 _lastCourtDay = _days; // 承-20：開始找伴侶，從這天算起（照舊選同一個重心不重算）
             _wantFocusChange = false;
+            Split(result); // 介-32：選了人生重心沒有「結果」，接著的這一段都是過場
             RunPeriod(result);
         }
         else if (_fight is not null)
@@ -235,6 +240,7 @@ public sealed partial class LifeSession
         }
         CheckDeeds(result); // 業-4
         Character.Counters["最多金幣"] = (int)Math.Min(int.MaxValue, Math.Max(Character.Counters.GetValueOrDefault("最多金幣"), Character.Gold)); // 業-5
+        Split(result);
         if (_fight is not null && Character.Alive)
         {
             Prompt = FightPrompt();
@@ -243,6 +249,23 @@ public sealed partial class LifeSession
         _fight = null;
         Proceed(result);
         return result;
+    }
+
+    /// <summary>介-32：上一次選擇的結果有幾行（之後的是過場：平靜時光的總結、近況…）。</summary>
+    public int OutcomeLines { get; private set; }
+
+    /// <summary>介-32：結果算完、過場還沒開始的那一刻（介面在這裡記下變化，結果與過場的標籤分開列）。</summary>
+    public Action? OnResolved { get; set; }
+
+    private bool _split;
+
+    private void Split(List<string> result)
+    {
+        if (_split)
+            return;
+        _split = true;
+        OutcomeLines = result.Count;
+        OnResolved?.Invoke();
     }
 
     private void Proceed(List<string>? result = null)
@@ -471,6 +494,9 @@ public sealed partial class LifeSession
         (DemoSettlementEventKind.DragonOccupied, "附近", "龍患"), // 2026-12-13：龍患的事件寫的是龍就在附近
         (DemoSettlementEventKind.DragonSlain, "天下", "屠龍"),
     };
+
+    /// <summary>時-15：會變成世界記號的世界事件種類（測試用）。</summary>
+    internal static IEnumerable<DemoSettlementEventKind> WorldNewsKinds => WorldNewsMap.Select(m => m.Kind).Distinct();
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
@@ -884,6 +910,7 @@ public sealed partial class LifeSession
         var news = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
         _currentNewsText = news is null ? null : NewsText(news);
         _currentNewsPlace = news?.SettlementName;
+        _currentDisaster = WorldNewsText.Disaster(news); // 時-15：{天災}
         var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         OnPresent?.Invoke(e, available);
         // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
@@ -897,14 +924,16 @@ public sealed partial class LifeSession
         }
         _currentOptions = pairs.Select(p => p.Option).ToArray();
         _currentUses = pairs.Select(p => p.Use).ToArray();
-        var lines = _news.Concat(new[] { $"（{Age} 歲）", Format(e.Text) }).ToArray();
+        var lines = new[] { $"（{Age} 歲）", Format(e.Text) };
+        var lead = _news.ToArray(); // 介-32：童年聽到的近況放在標題之前
         _news.Clear();
         Prompt = new LifePrompt(e.Title, lines,
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
                     $"{CheckTerm(c)} 難度 {Versus(p.Option).Dc}{Versus(p.Option).Note}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
-                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc))).ToArray());
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc))).ToArray(),
+            lead.Length == 0 ? null : lead);
     }
 
     /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
@@ -1547,12 +1576,8 @@ public sealed partial class LifeSession
     };
 
     /// <summary>世界事件的敘述（去掉引擎記錄的「第 N 天｜」前綴）。</summary>
-    private static string NewsText(DemoSettlementEvent e)
-    {
-        var text = e.Describe();
-        var bar = text.IndexOf('|', StringComparison.Ordinal);
-        return (bar >= 0 ? text[(bar + 1)..] : text).Trim();
-    }
+    /// <summary>時-15：{世界事件}——給玩家看的一句話（2026-12-25：不再直接用史書原文）。</summary>
+    private static string NewsText(DemoSettlementEvent e) => WorldNewsText.For(e);
 
     private static string CheckTerm(string check) => LifeText.Mark(Rules.Skill(check) is null ? "屬性" : "技能", check);
 
@@ -1565,6 +1590,7 @@ public sealed partial class LifeSession
             .Replace("{君主}", RulerName())
             .Replace("{統治者}", World.RulerLine(Here) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
             .Replace("{世界事件}", _currentNewsText ?? "")
+            .Replace("{天災}", _currentDisaster ?? "災難")
             .Replace("{事件地點}", LifeText.Mark("地點", _currentNewsPlace ?? c.Birth.SettlementName))
             .Replace("{身分}", c.Rank).Replace("{種族}", c.Birth.Race);
         // 教-9：{邪神}、{教派}＝你現在的邪教；{當地邪教}＝所在聚落的邪教信仰。
