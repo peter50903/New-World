@@ -75,7 +75,7 @@ public sealed partial class LifeSession
     private int _quietPeriods, _quietIncome, _quietCost, _quietAt;
 
     /// <summary>事件畫面上的世界消息（存檔用文字存，讀回一字不差）。</summary>
-    private string? _currentNewsText, _currentNewsPlace;
+    private string? _currentNewsText, _currentNewsPlace, _currentDisaster;
     private bool _choosingFocus;
     private long _ruler;
     private int _worldAheadDays;
@@ -471,6 +471,9 @@ public sealed partial class LifeSession
         (DemoSettlementEventKind.DragonOccupied, "附近", "龍患"), // 2026-12-13：龍患的事件寫的是龍就在附近
         (DemoSettlementEventKind.DragonSlain, "天下", "屠龍"),
     };
+
+    /// <summary>時-15：會變成世界記號的世界事件種類（測試用）。</summary>
+    internal static IEnumerable<DemoSettlementEventKind> WorldNewsKinds => WorldNewsMap.Select(m => m.Kind).Distinct();
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
@@ -884,6 +887,7 @@ public sealed partial class LifeSession
         var news = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
         _currentNewsText = news is null ? null : NewsText(news);
         _currentNewsPlace = news?.SettlementName;
+        _currentDisaster = WorldNewsText.Disaster(news); // 時-15：{天災}
         var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         OnPresent?.Invoke(e, available);
         // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
@@ -1547,12 +1551,8 @@ public sealed partial class LifeSession
     };
 
     /// <summary>世界事件的敘述（去掉引擎記錄的「第 N 天｜」前綴）。</summary>
-    private static string NewsText(DemoSettlementEvent e)
-    {
-        var text = e.Describe();
-        var bar = text.IndexOf('|', StringComparison.Ordinal);
-        return (bar >= 0 ? text[(bar + 1)..] : text).Trim();
-    }
+    /// <summary>時-15：{世界事件}——給玩家看的一句話（2026-12-25：不再直接用史書原文）。</summary>
+    private static string NewsText(DemoSettlementEvent e) => WorldNewsText.For(e);
 
     private static string CheckTerm(string check) => LifeText.Mark(Rules.Skill(check) is null ? "屬性" : "技能", check);
 
@@ -1565,6 +1565,7 @@ public sealed partial class LifeSession
             .Replace("{君主}", RulerName())
             .Replace("{統治者}", World.RulerLine(Here) is { Length: > 0 } r ? r : "這裡不屬於任何國度。")
             .Replace("{世界事件}", _currentNewsText ?? "")
+            .Replace("{天災}", _currentDisaster ?? "災難")
             .Replace("{事件地點}", LifeText.Mark("地點", _currentNewsPlace ?? c.Birth.SettlementName))
             .Replace("{身分}", c.Rank).Replace("{種族}", c.Birth.Race);
         // 教-9：{邪神}、{教派}＝你現在的邪教；{當地邪教}＝所在聚落的邪教信仰。
