@@ -94,6 +94,15 @@ public sealed partial class LifeSession
         return now;
     }
 
+    /// <summary>介-30：場景圖要疊上的時局（戰爭、瘟疫、饑荒裡最強的一個；沒有＝空字串）。每次放上事件時算好，介面直接讀。</summary>
+    public string SceneTrouble { get; private set; } = "";
+
+    private void NoteSceneTrouble()
+    {
+        var now = Situations();
+        SceneTrouble = new[] { "戰爭", "瘟疫", "饑荒" }.Where(now.ContainsKey).OrderByDescending(k => now[k]).FirstOrDefault() ?? "";
+    }
+
     /// <summary>時-22：最強的一級（0 無、1 輕微、2 強烈）。</summary>
     internal int SituationLevel => Situations().Values.DefaultIfEmpty(0).Max();
 

@@ -14,6 +14,7 @@ public sealed class SceneKindTests
     [InlineData("秋收", "今年的麥子結得很好，全家都下田幫忙。", "村莊")]
     [InlineData("意外的訪客", "一艘破船靠了岸。", "港口")] // 標題沒有就看內文
     [InlineData("洞窟的賞金", "", "地城")]
+    [InlineData("霧夜的渡口", "起霧的夜裡，擺渡人托馬在河邊提燈收船。", "渡口")] // 渡船也有「船」，渡口排在港口前面
     public void ClassifiesByTitleThenText(string title, string text, string scene)
         => Assert.Equal(scene, SceneKind.Classify(title, text, fight: false));
 
@@ -25,9 +26,9 @@ public sealed class SceneKindTests
     }
 
     [Fact]
-    public void TwelveScenes()
+    public void ThirteenScenes()
     {
-        Assert.Equal(12, SceneKind.All.Count);
+        Assert.Equal(13, SceneKind.All.Count);
         Assert.Contains(SceneKind.Default, SceneKind.All);
     }
 
@@ -43,6 +44,20 @@ public sealed class SceneKindTests
     }
 
     [Fact]
+    public void TimeSeasonAndFogComeFromTheTextAndTheCalendar()
+    {
+        // 介-30：夜裡、黃昏看內文；季節看世界日，寫著雪就是冬天。
+        Assert.Equal("夜晚", SceneKind.TimeOf("霧夜的渡口\n起霧的夜裡，擺渡人托馬在河邊提燈收船。"));
+        Assert.Equal("黃昏", SceneKind.TimeOf("傍晚，牧羊人趕著羊回來。"));
+        Assert.Equal("白天", SceneKind.TimeOf("一夜之間，整個萊恩森都白了。"));
+        Assert.Equal("冬", SceneKind.SeasonOf(15, ""));
+        Assert.Equal("春", SceneKind.SeasonOf(31 + 28 + 31 + 10, ""));
+        Assert.Equal("夏", SceneKind.SeasonOf(365 + 200, ""));
+        Assert.Equal("秋", SceneKind.SeasonOf(300, ""));
+        Assert.Equal("冬", SceneKind.SeasonOf(200, "第一場雪落下來了。"));
+    }
+
+    [Fact]
     public void ALiveSessionHasAScene()
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 5 };
@@ -50,6 +65,10 @@ public sealed class SceneKindTests
         for (var i = 0; i < 60 && !s.Ended; i++)
         {
             Assert.Contains(SceneKind.Of(s), SceneKind.All);
+            var look = SceneKind.Look(s);
+            Assert.Contains(look.Time, new[] { "白天", "黃昏", "夜晚" });
+            Assert.Contains(look.Season, new[] { "春", "夏", "秋", "冬" });
+            Assert.Contains(look.Trouble, new[] { "", "戰爭", "瘟疫", "饑荒" });
             s.Choose(0);
         }
     }
