@@ -32,7 +32,7 @@ public sealed class BloodTests
         Assert.True(s.HoldsForTest("血脈=吸血鬼"));
         Assert.True(s.HoldsForTest("血脈=任何"));
         Assert.True(s.HoldsForTest("血脈名=吸血鬼"));
-        Assert.Equal(before + 10, s.Character.Target("隱匿", LifeCatalog.Default)); // 血脈的加成常駐
+        Assert.Equal(before + 2, s.Character.Target("隱匿", LifeCatalog.Default)); // 血脈的加成常駐（d20，判-9）
         s.ApplyForTest("轉化:狼人");
         Assert.Equal("吸血鬼", s.Character.Bloodline); // 只能有一種
         Assert.False(s.Ageless);

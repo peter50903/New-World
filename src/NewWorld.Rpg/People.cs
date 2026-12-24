@@ -184,7 +184,7 @@ public static class Harem
     public static readonly IReadOnlyList<string> AffairStates = new[] { "進行中" };
 
     /// <summary>【TEMP】承-18：姦情敗露時的震懾——難度、地位每差一階的加減、不敢聲張的人剩下的好感。</summary>
-    public const int TempCuckoldDc = 13, TempCuckoldStandingStep = 10, TempCuckoldOpinion = -40;
+    public const int TempCuckoldDc = 13, TempCuckoldStandingStep = 2, TempCuckoldOpinion = -40;
 
     /// <summary>承-14：婚姻教義的三種說法（條件 婚姻=X）。</summary>
     public static readonly IReadOnlyList<string> Norms = new[] { "一夫一妻", "複數婚姻", "婚姻自由" };
@@ -232,7 +232,7 @@ public static class Nemesis
     public static readonly IReadOnlyList<string> States = new[] { "歸來", "背叛", "得勢", "弱點不明", "弱點已知" };
 
     /// <summary>【TEMP】人-12、人-13：和他較量時，每級威勢加多少難度；強項加多少；已知弱點減多少；效忠的人給的加成。</summary>
-    public const int TempDcPerPower = 1, TempStrengthDc = 2, TempWeaknessDc = 3, TempSwornBonus = 5;
+    public const int TempDcPerPower = 1, TempStrengthDc = 2, TempWeaknessDc = 3, TempSwornBonus = 1;
 
     public static string SkillOf(string trait)
         => Strengths.Concat(Weaknesses).FirstOrDefault(t => t.Name == trait).Skill ?? "";

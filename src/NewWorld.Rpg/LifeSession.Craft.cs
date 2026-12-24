@@ -39,6 +39,13 @@ public sealed partial class LifeSession
                 c.Craft = "";
                 LeaveOrg("匠人", result); // 態-21、組-4
                 break;
+            case "打壞" when _forgeCritical < 0:
+                // 判-10：大失敗——帶著的材料全毀了。
+                var lost = Craft.Materials.Select(m => m.Item).Where(c.Items.Contains).Distinct().ToList();
+                c.Items.RemoveAll(lost.Contains);
+                result.Add(lost.Count == 0 ? "手一滑，整件東西毀了，什麼也沒做出來。"
+                    : $"手一滑，整爐都毀了——你帶著的{string.Join("、", lost.Select(i => LifeText.Mark("道具", i)))}全沒了，什麼也沒做出來。");
+                break;
             case "打壞":
                 if (Craft.Materials.Where(m => c.Items.Contains(m.Item)).OrderByDescending(m => Craft.Tier(m.Rarity)).Select(m => m.Item).FirstOrDefault() is { } wasted)
                 {
@@ -77,13 +84,19 @@ public sealed partial class LifeSession
             if (kind != "藥水")
                 enchant = Craft.EnchantSkills[Next(Craft.EnchantSkills.Count)];
         }
+        // 判-10：大成功——品質再往上一級（可以超過手藝與材料的上限）。
+        if (_forgeCritical > 0 && tier < Gear.Rarities.Count - 1)
+        {
+            tier++;
+            result.Add("這一次手感出奇地好——做出來的東西比你平常做得到的還要好。");
+        }
         var item = Craft.Products[kind][tier];
         Tally("作品");
         Apply(new LifeEffect("道具", item, 0), result);
         if (enchant is not null)
         {
             c.Enchants[item] = enchant;
-            result.Add($"打好的時候，它微微發著光——附上了魔力（{LifeText.Mark("技能", enchant)}+{Craft.TempEnchantBonus}）。");
+            result.Add($"打好的時候，它微微發著光——附上了魔力（{LifeText.Mark("技能", enchant)}{Rules.Signed(Craft.TempEnchantBonus)}）。");
         }
         if (tier >= Craft.Tier(Craft.LegendRarity) && kind != "藥水")
         {

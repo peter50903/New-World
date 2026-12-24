@@ -33,7 +33,7 @@ public sealed class Character
     public void Recompute(int age, int adultAge, LifeCatalog? catalog)
     {
         for (var a = 0; a < 6; a++)
-            Abilities[a] = Math.Clamp((int)Math.Round(Talent[a] * Growth(age, adultAge)) + Trained[a] - Aging[a], 0, ScoreCap(catalog));
+            Abilities[a] = Math.Clamp((int)Math.Round(Talent[a] * Growth(age, adultAge)) + Trained[a] - Aging[a], 1, ScoreCap(catalog)); // 判-1：最低 1
     }
 
     public PlayerCharacter Birth { get; }
@@ -244,17 +244,29 @@ public sealed class Character
     /// <summary>屬性值（含道具與專長的屬性加成，不超過位階上限）。</summary>
     public int EffectiveScore(Ability a, LifeCatalog? catalog) => Math.Min(ScoreCap(catalog), Score(a) + GearBonus(Rules.Name(a), catalog));
 
-    /// <summary>判-8：屬性上限依位階：凡人 99、英雄 119、傳說 149、半神 無上限（「超凡+N」取最高）。</summary>
+    /// <summary>判-8：屬性上限依位階：凡人 20、英雄 24、傳說 30、半神 無上限（「超凡+N」取最高）。</summary>
     public int ScoreCap(LifeCatalog? catalog) => Rules.ScoreCap(GearMax("超凡", catalog));
 
-    /// <summary>判-4、判-9：檢定的目標值（未含難度修正）＝屬性＋技能等級＋道具與專長的技能加成。檢定可以是技能或直接用屬性。</summary>
-    public int Target(string check, LifeCatalog? catalog = null)
+    /// <summary>
+    /// 判-4、判-9、判-12：檢定的加值（d20 上加的數）＝屬性加值＋熟練加值＋道具與專長的技能加成。檢定可以是技能或直接用屬性。
+    /// extraScore：判-7 幼年、少年事件補回還沒長完的那一段屬性（先加在屬性上再換成加值）。
+    /// </summary>
+    public int Target(string check, LifeCatalog? catalog = null, int extraScore = 0)
+        => CheckParts(check, catalog, extraScore).Sum(p => p.Value);
+
+    /// <summary>判-2：加值的組成（擲骰動畫逐項列出）：屬性、熟練或專精、道具與專長。</summary>
+    public IReadOnlyList<(string Label, int Value)> CheckParts(string check, LifeCatalog? catalog = null, int extraScore = 0)
     {
+        var ability = Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check) ?? throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));
+        var parts = new List<(string Label, int Value)> { (Rules.Name(ability), Rules.Modifier(Math.Min(ScoreCap(catalog), EffectiveScore(ability, catalog) + extraScore))) };
         if (Rules.Skill(check) is { } skill)
-            return EffectiveScore(skill.Ability, catalog) + SkillTrainingBonus(skill.Name) + GearBonus(skill.Name, catalog);
-        if (Rules.ParseAbility(check) is { } ability)
-            return EffectiveScore(ability, catalog);
-        throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));
+        {
+            if (SkillTrainingBonus(skill.Name) is > 0 and var training)
+                parts.Add((Expertise.Contains(skill.Name) ? "專精" : "熟練", training));
+            if (GearBonus(skill.Name, catalog) is not 0 and var gear)
+                parts.Add(("道具與專長", gear));
+        }
+        return parts;
     }
 }
 
