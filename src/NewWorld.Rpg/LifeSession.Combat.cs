@@ -145,11 +145,14 @@ public sealed partial class LifeSession
         return true;
     }
 
-    /// <summary>判-10：大失敗——露出致命的破綻，挨兩倍的傷，這一記沒有最後的機會。回傳＝還能繼續選擇。</summary>
+    /// <summary>
+    /// 判-10：大失敗——露出致命的破綻，挨兩倍的傷。重要戰鬥（強敵）這一記沒有最後的機會，可能當場喪命；
+    /// 小衝突照樣先停在 1、給最後的機會（2026-12-25 試玩：小衝突也不給時，戰死從 3.3% 升到 8.4%）。回傳＝還能繼續選擇。
+    /// </summary>
     private bool Blundered(FightState f, List<string> result)
     {
         result.Add($"你腳下一滑，露出了致命的破綻——{f.Foe.Name}狠狠地擊中了你。");
-        return Hit(f, f.Wound * TempBlunderWound, result, fatal: true);
+        return Hit(f, f.Wound * TempBlunderWound, result, fatal: f.Major);
     }
 
     /// <summary>戰-3：選了戰鬥的選項——開打。小衝突先交手一次；重要戰鬥進入一輪一輪的選擇。</summary>
