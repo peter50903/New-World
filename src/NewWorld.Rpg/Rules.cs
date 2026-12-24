@@ -14,7 +14,7 @@ public enum Ability
 /// <summary>SRD 5.2.1 的技能與對應屬性。</summary>
 public sealed record SkillDef(string Name, Ability Ability);
 
-/// <summary>企劃書 判-1、判-3～判-5：判定規則。</summary>
+/// <summary>企劃書 判-1、判-3～判-5、判-10、判-12：判定規則（2026-12-25 起屬性 1～20、d20 檢定）。</summary>
 public static class Rules
 {
     private static readonly string[] AbilityNames = { "力量", "敏捷", "體質", "智力", "感知", "魅力" };
@@ -30,16 +30,19 @@ public static class Rules
         new("欺瞞", Ability.Charisma), new("威嚇", Ability.Charisma), new("表演", Ability.Charisma), new("說服", Ability.Charisma),
     };
 
-    /// <summary>【TEMP】判-6：熟練 +10（專精兩倍）。</summary>
-    public const int TempProficiencyBonus = 10;
+    /// <summary>【TEMP】判-6：熟練 +2（專精兩倍）。</summary>
+    public const int TempProficiencyBonus = 2;
 
-    /// <summary>判-8：屬性位階上限：凡人 99、英雄 119、傳說 149、半神 無上限。</summary>
+    /// <summary>判-4：d20。</summary>
+    public const int Die = 20;
+
+    /// <summary>判-8：屬性位階上限：凡人 20、英雄 24、傳說 30、半神 無上限。</summary>
     public static int ScoreCap(int tier) => tier switch
     {
-        <= 0 => 99,
-        1 => 119,
-        2 => 149,
-        _ => 9999,
+        <= 0 => 20,
+        1 => 24,
+        2 => 30,
+        _ => 999,
     };
 
     /// <summary>判-8：位階名稱。</summary>
@@ -51,11 +54,11 @@ public static class Rules
         _ => "半神",
     };
 
-    /// <summary>【TEMP】判-3：天賦＝4d6 去掉最低一顆的和，換算成 20～80。</summary>
-    public static int Talent(int threeBestOfFourD6) => (threeBestOfFourD6 - 3) * 4 + 20;
+    /// <summary>【TEMP】判-3：天賦＝4d6 去掉最低一顆的和（3～18）。</summary>
+    public static int Talent(int threeBestOfFourD6) => threeBestOfFourD6;
 
-    /// <summary>【TEMP】判-5：難度（1～30）換算成目標值修正＝5×（11－難度）。</summary>
-    public static int DifficultyModifier(int dc) => 5 * (11 - dc);
+    /// <summary>【TEMP】判-12：屬性加值＝（屬性－10）÷2，無條件捨去。</summary>
+    public static int Modifier(int score) => (int)Math.Floor((score - 10) / 2.0);
 
     public static string Name(Ability ability) => AbilityNames[(int)ability];
 
@@ -67,15 +70,22 @@ public static class Rules
 
     public static SkillDef? Skill(string name) => Skills.FirstOrDefault(s => s.Name == name);
 
-    /// <summary>判-4：百分骰擲出 ≤ 目標值就成功；擲 1 必成、擲 100 必敗。</summary>
-    public static int SuccessThreshold(int target, int dc) => Math.Clamp(target + DifficultyModifier(dc), 1, 99);
+    /// <summary>判-4、判-10：d20＋加值 ≥ 難度就成功；crits（戰鬥、製作）時擲出 20 一定成功、擲出 1 一定失敗。</summary>
+    public static bool Succeeds(int roll, int bonus, int dc, bool crits)
+        => crits && roll == Die || !(crits && roll == 1) && roll + bonus >= dc;
 
-    /// <summary>判-4：成功機率。advantage：1＝優勢（擲兩次取低）、－1＝劣勢（取高）。</summary>
-    public static double Chance(int target, int dc, int advantage = 0)
+    /// <summary>判-10：大成功（＋1）、大失敗（－1）、都不是（0）。</summary>
+    public static int Critical(int roll, bool crits) => !crits ? 0 : roll == Die ? 1 : roll == 1 ? -1 : 0;
+
+    /// <summary>判-4：成功機率（一般事件 0～100%；戰鬥與製作 5%～95%，判-10）。</summary>
+    public static double Chance(int bonus, int dc, bool crits = false)
     {
-        var p = SuccessThreshold(target, dc) / 100.0;
-        return advantage > 0 ? 1 - (1 - p) * (1 - p) : advantage < 0 ? p * p : p;
+        var faces = Math.Clamp(Die + 1 - (dc - bonus), 0, Die);
+        return (crits ? Math.Clamp(faces, 1, Die - 1) : faces) / (double)Die;
     }
+
+    /// <summary>判-2：「＋5」「－1」「＋0」。</summary>
+    public static string Signed(int value) => value < 0 ? $"－{-value}" : $"＋{value}";
 
     /// <summary>【TEMP】態-7：本心的區間名稱。</summary>
     public static string MoralityName(int morality) => morality switch

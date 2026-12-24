@@ -25,8 +25,8 @@ public sealed partial class LifeSession
     /// <summary>業-10：馴服來的部屬（monsters.csv「馴服」欄）。</summary>
     private static readonly Lazy<IReadOnlySet<string>> TamedFollowers = new(() => Encounters.Beings.Values.Where(b => b.Tame.Length > 0).Select(b => b.Tame).ToHashSet(StringComparer.Ordinal));
 
-    /// <summary>【TEMP】業-6：名聲換成功率——善名、惡名每 8 點 +1（最多 +15）；惡名每 10 點讓好言相勸 -1（最多 -10）。試玩：死時善名中位 79、前兩成 126 以上。</summary>
-    public const int TempFameDivisor = 8, TempFameMax = 15, TempInfamyDivisor = 10, TempInfamyMax = 10;
+    /// <summary>【TEMP】業-6：名聲換檢定加值（判-4 d20）——善名、惡名每 40 點 +1（最多 +3）；惡名每 50 點讓好言相勸 -1（最多 -2）。試玩：死時善名中位 79、前兩成 126 以上。</summary>
+    public const int TempFameDivisor = 40, TempFameMax = 3, TempInfamyDivisor = 50, TempInfamyMax = 2;
 
     /// <summary>【TEMP】業-7：惡名每 2 點，敵意的人找上門的遭遇有 1% 不會發生；最多幾 %。</summary>
     public const int TempDeterInfamyPerPercent = 2, TempDeterMax = 60;

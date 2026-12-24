@@ -41,7 +41,7 @@ public static class Craft
     /// <summary>
     /// 【TEMP】匠-2：匠人每段接到委託的機會（%）、每階多拿的錢；匠-4：附魔的機會（%，名匠、大師、神匠）、附魔加的技能點。
     /// </summary>
-    public const int TempCommissionPercent = 10, TempCommissionGold = 5, TempEnchantBonus = 5;
+    public const int TempCommissionPercent = 10, TempCommissionGold = 5, TempEnchantBonus = 1;
 
     public static readonly IReadOnlyList<int> EnchantPercents = new[] { 0, 0, 15, 25, 40 };
 
