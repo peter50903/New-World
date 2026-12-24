@@ -1,0 +1,47 @@
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 時-15（2026-12-25 遊玩反饋第 8、12 條）：{世界事件} 是給玩家看的一句話，{天災} 是天災的種類。</summary>
+public sealed class WorldNewsTextTests
+{
+    private static DemoSettlementEvent E(DemoSettlementEventKind kind, string cause) => new(1, TimeSpan.FromDays(7), 1, "萊恩森", kind, 1, cause);
+
+    [Fact]
+    public void EngineNotesAndTempMarksAreGone()
+    {
+        Assert.Equal("巫祝", WorldNewsText.For(E(DemoSettlementEventKind.KnowledgeLearned, "學會巫祝：鄰近 1 個已習得巫祝的聚落傳來做法，加上 2 人的經驗，學者帶領研究【TEMP】")));
+        Assert.Equal("雅瑟林向黛恩林宣戰，要把異族納入版圖，要征服整個黛恩林",
+            WorldNewsText.For(E(DemoSettlementEventKind.WarDeclared, "雅瑟林向黛恩林宣戰，要把異族納入版圖，要征服整個黛恩林（兵力 21 對 10）【TEMP】")));
+        Assert.Equal("雅瑟林征服了黛恩林與它的整個勢力",
+            WorldNewsText.For(E(DemoSettlementEventKind.Conquered, "雅瑟林征服了黛恩林與它的整個勢力（戰爭分數 100；攻方死 13、守方死 25）【TEMP】")));
+        Assert.Equal("艾登洞窟", WorldNewsText.For(E(DemoSettlementEventKind.DungeonAppeared, "附近的森林裂開了一道入口：艾登洞窟（2 層地下城）出現在 (4,5)【TEMP】")));
+        Assert.Equal("艾登洞窟的獸潮來襲，村民死守，3 人罹難", WorldNewsText.For(E(DemoSettlementEventKind.MonsterSwarm, "艾登洞窟的獸潮（16 隻 2 級怪物）來襲，村民死守，擊殺 0 隻，3 人罹難")));
+        Assert.Equal("艾登洞窟的怪物來襲，村民擊殺 1 隻，1 人罹難", WorldNewsText.For(E(DemoSettlementEventKind.MonsterRaid, "艾登洞窟的 2 級怪物來襲，村民擊殺 1 隻，1 人罹難")));
+        Assert.Equal("港口", WorldNewsText.For(E(DemoSettlementEventKind.BuildingCompleted, "建成港口")));
+        Assert.DoesNotContain("需求", WorldNewsText.For(E(DemoSettlementEventKind.Hunger, "飢餓：缺糧 131（需求 1230，可取得 1099，飢餓債 2→133）")));
+        Assert.Equal("地震", WorldNewsText.Disaster(E(DemoSettlementEventKind.Earthquake, "大地震動，房舍倒塌，2 人罹難")));
+        Assert.Equal("洪水", WorldNewsText.Disaster(E(DemoSettlementEventKind.Flood, "河水暴漲")));
+        Assert.Equal("災難", WorldNewsText.Disaster(null));
+    }
+
+    [Fact]
+    public void RealWorldEventsReadLikeNews()
+    {
+        // 真的跑一段歷史：會變成世界記號的事件，給玩家看的文字都不能有【TEMP】、帶數字的括號或座標。
+        var life = NewLifeStarter.Start(new NewLifeOptions { Seed = 7, MapSize = DemoMapSize.Small, PrehistoryYears = 120, StartNumber = 1 });
+        var kinds = LifeSession.WorldNewsKinds.ToHashSet();
+        var checkedCount = 0;
+        foreach (var e in life.World.WeekReports().SelectMany(w => w.Events).Where(e => kinds.Contains(e.Kind)))
+        {
+            var text = WorldNewsText.For(e);
+            Assert.DoesNotContain("TEMP", text);
+            Assert.False(System.Text.RegularExpressions.Regex.IsMatch(text, @"（[^（）]*\d[^（）]*）|\(\s*\d+\s*,\s*\d+\s*\)"), text);
+            Assert.False(string.IsNullOrWhiteSpace(text), e.Describe());
+            checkedCount++;
+        }
+        Assert.True(checkedCount > 20, $"只檢查到 {checkedCount} 件世界事件");
+    }
+}
