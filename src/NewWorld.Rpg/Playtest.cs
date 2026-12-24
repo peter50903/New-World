@@ -1113,7 +1113,7 @@ public sealed class PlaytestReport
         L("- 平均每一生出現最多次的事件：" + string.Join("、", _eventTimes.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(12)
             .Select(x => $"{x.Key}〈{_catalog.Events.First(e => e.Id == x.Key).Title}〉{(double)x.Value / Math.Max(1, Lives):0.#}")));
         // 時-14（2026-12-23）：又出現的是哪些事件——推進路線、魔物池、其他。
-        string Kind(string id) => _catalog.ProgressEvents.Contains(id) ? "路線" : id.Contains('·') ? "魔物池" : "其他";
+        string Kind(string id) => _catalog.RouteEvents.Contains(id) ? "路線" : _catalog.ProgressEvents.Contains(id) ? "累積日常" : id.Contains('·') && !LifeSession.IsVersion(id) ? "魔物池" : "其他";
         L("- 一生裡又出現的（平均每生）：" + string.Join("、", _repeatTotals.GroupBy(x => Kind(x.Key)).OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => $"{g.Key} {(double)g.Sum(x => x.Value) / Math.Max(1, Lives):0.#}")) + "；最常又出現：" + string.Join("、", _repeatTotals.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(10)
             .Select(x => $"{x.Key}〈{_catalog.Events.First(e => e.Id == x.Key).Title}〉{(double)x.Value / Math.Max(1, Lives):0.##}")));

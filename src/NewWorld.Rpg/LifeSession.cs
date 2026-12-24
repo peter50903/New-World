@@ -781,21 +781,33 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】時-14（2026-12-23）：同一個事件第二次出現至少要隔幾天（15 年）；魔物池一生最多幾次（4）；世界與時局事件一生最多幾次（1）。</summary>
     public const int TempAgainDays = 15 * 365, TempPoolTimesPerLife = 4, TempWorldTimesPerLife = 1;
 
-    /// <summary>時-14：這個事件這一生還能不能再出現（推進路線的不限；魔物池整池另有上限）。</summary>
+    /// <summary>【TEMP】時-14（2026-12-24）：累積的日常（各版本合起來）隔幾天才再出現（6 年）；一生最多「2 × 版本數」次。</summary>
+    public const int TempChoreAgainDays = 6 * 365;
+
+    /// <summary>時-14（2026-12-24）：會累積計數、卻不是「路線的一步」的日常。</summary>
+    private bool Chore(LifeEvent e) => _catalog.ProgressEvents.Contains(e.Id) && !_catalog.RouteEvents.Contains(e.Id);
+
+    /// <summary>時-24：這件事一共有幾段文字（沒有別的版本就是 1）。</summary>
+    private int Texts(string pool) => _catalog.Texts.GetValueOrDefault(pool, 1);
+
+    /// <summary>時-14：這個事件這一生還能不能再出現（路線的一步不限；魔物池整池另有上限；累積的日常最多 2 × 版本數）。</summary>
     private bool TimesLeft(LifeEvent e)
     {
-        if (_catalog.ProgressEvents.Contains(e.Id))
+        if (_catalog.RouteEvents.Contains(e.Id))
             return true;
         var pool = PoolOf(e.Id);
         if (MonsterPooled(e.Id))
             return TimesSeen(e.Id) < TempTimesPerLife && TimesSeen(pool) < TempPoolTimesPerLife;
+        if (Chore(e))
+            return TimesSeen(pool) < TempTimesPerLife * Texts(pool); // 2026-12-24：累積的日常，每個版本平均最多 2 次
         return TimesSeen(pool) < (WorldDriven(e) ? TempWorldTimesPerLife : TempTimesPerLife); // 時-24：各版本合起來算
     }
 
     /// <summary>時-14（2026-12-23）：同一個事件第二次出現要隔 15 年（推進路線的、魔物池照舊）。</summary>
     private bool TooSoonAgain(LifeEvent e)
-        => !MonsterPooled(e.Id) && !_catalog.ProgressEvents.Contains(e.Id)
-            && _lastSeenDay.TryGetValue(PoolOf(e.Id), out var last) && _days - last < TempAgainDays * Race.HalfYearsPerPeriod; // 時-24：各版本共用
+        => !MonsterPooled(e.Id) && !_catalog.RouteEvents.Contains(e.Id)
+            && _lastSeenDay.TryGetValue(PoolOf(e.Id), out var last)
+            && _days - last < (Chore(e) ? TempChoreAgainDays : TempAgainDays) * Race.HalfYearsPerPeriod; // 時-24：各版本共用；2026-12-24：累積的日常隔 6 年
 
     /// <summary>【TEMP】時-15：同一個世界事件至少隔幾天才再出現（2 年）。</summary>
     public const int TempWorldCooldownDays = 2 * 365;
