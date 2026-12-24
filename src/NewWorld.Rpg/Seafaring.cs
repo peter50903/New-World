@@ -18,8 +18,8 @@ public static class Seafaring
     /// <summary>海-5：劫掠的對象。</summary>
     public static readonly IReadOnlyList<string> Prey = new[] { "商船", "港口" };
 
-    /// <summary>【TEMP】海-3：船級每級加多少成功率；快船揚帆逃走再加多少；打輸時沉船的機會（%）。</summary>
-    public const int TempTierBonus = 5, TempSwiftBonus = 15, TempSinkPercent = 50;
+    /// <summary>【TEMP】海-3：船級每級加多少檢定加值（d20）；快船揚帆逃走再加多少；打輸時沉船的機會（%）。</summary>
+    public const int TempTierBonus = 1, TempSwiftBonus = 3, TempSinkPercent = 50;
 
     /// <summary>
     /// 【TEMP】海-8：私掠船長要拿著許可劫掠幾次；海-4：

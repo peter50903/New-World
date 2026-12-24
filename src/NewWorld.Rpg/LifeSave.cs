@@ -168,7 +168,8 @@ public sealed record LifeSaveData
 /// </summary>
 public static class LifeSave
 {
-    public const int Version = 1;
+    /// <summary>第 2 版（2026-12-25）：屬性改成 1～20（判-1、判-11）。</summary>
+    public const int Version = 2;
     public const string LifeFileName = "life.json";
     public const string WorldFileName = "world.json.gz";
 
@@ -193,6 +194,8 @@ public static class LifeSave
         ArgumentNullException.ThrowIfNull(life);
         ArgumentNullException.ThrowIfNull(world);
         var data = JsonSerializer.Deserialize<LifeSaveData>(life, Json) ?? throw new InvalidDataException("人生存檔是空的。");
+        if (data.Version == 1)
+            data = FromPercentScale(data);
         if (data.Version != Version)
             throw new InvalidDataException($"人生存檔的版本不符（存檔第 {data.Version} 版，目前第 {Version} 版）。");
         if (data.Birth is null || data.Talent.Length != 6 || data.Trained.Length != 6 || data.Aging.Length != 6)
@@ -201,6 +204,19 @@ public static class LifeSave
             ? DemoObserverWorld.ImportPreverifiedTempSave(world)
             : DemoObserverWorld.ImportTempSave(world);
         return LifeSession.Restore(data, loaded, catalog ?? LifeCatalog.Default);
+    }
+
+    /// <summary>判-11：第 1 版存檔的屬性是 0～99——天賦＝（舊天賦－20）÷4＋3，鍛鍊與衰老÷5，四捨五入。</summary>
+    internal static LifeSaveData FromPercentScale(LifeSaveData data)
+    {
+        static int Round(double x) => (int)Math.Round(x, MidpointRounding.AwayFromZero);
+        return data with
+        {
+            Version = Version,
+            Talent = data.Talent.Select(t => Math.Clamp(Round((t - 20) / 4.0) + 3, 1, Rules.ScoreCap(0))).ToArray(),
+            Trained = data.Trained.Select(t => Round(t / 5.0)).ToArray(),
+            Aging = data.Aging.Select(t => Round(t / 5.0)).ToArray(),
+        };
     }
 
     /// <summary>存到資料夾（覆蓋）。先寫暫存檔再換名，存到一半中斷也不會弄壞舊存檔。</summary>

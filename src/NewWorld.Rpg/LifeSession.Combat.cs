@@ -9,8 +9,11 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】戰-6：重要戰鬥要擊中對方幾次、最多幾輪。</summary>
     public const int TempFoeEndurance = 3, TempMaxRounds = 6;
 
-    /// <summary>【TEMP】戰-6：穩紮穩打加多少成功率。</summary>
-    public const int TempSteadyBonus = 15;
+    /// <summary>【TEMP】戰-6：穩紮穩打的檢定加值（d20，判-4）。</summary>
+    public const int TempSteadyBonus = 3;
+
+    /// <summary>【TEMP】判-10、戰-11：大失敗挨幾倍的傷。</summary>
+    public const int TempBlunderWound = 2;
 
     /// <summary>【TEMP】戰-7：失敗效果沒寫健康損失時，一記全傷多少；對方戰力每點加多少。</summary>
     public const int TempBaseWound = 15, TempWoundPerMight = 2;
@@ -80,49 +83,73 @@ public sealed partial class LifeSession
         => new[] { "奧秘", "宗教" }.Where(s => Character.Proficiencies.Contains(s) || Character.Expertise.Contains(s))
             .OrderByDescending(s => Character.Target(s, _catalog)).FirstOrDefault();
 
-    /// <summary>一個策略的檢定：技能、難度、目標值。</summary>
-    private (string Check, int Dc, int Target) MoveCheck(FightState f, string move, string? use)
+    /// <summary>一個策略的檢定：技能、難度、加值（判-4 d20），以及屬性、熟練、道具以外的加值（給擲骰動畫）。</summary>
+    private (string Check, int Dc, int Target, (string Label, int Value)[] Extras) MoveCheck(FightState f, string move, string? use)
     {
         var o = f.Option;
         var penalty = Temperament.Penalty(Character, o.Against);
-        int With(string check, int target) => target + (use is null ? 0 : UseBonus(use, check));
         var ship = ShipBonus(f); // 海-3
-        return move switch
+        var (check, dc, extras) = move switch
         {
-            "穩紮穩打" => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + TempSteadyBonus + ship)),
-            "施法" when SpellSkill() is { } spell => (spell, o.Dc, With(spell, CheckTarget(f.Event, spell) - penalty + ship)),
-            "談判" => ("說服", ParleyDc(f.Foe), With("說服", CheckTarget(f.Event, "說服") + FameBonus("說服"))), // 業-6
-            "逃跑" or "撤退" when f.Arena => ("表演", FleeDc(f.Foe), With("表演", CheckTarget(f.Event, "表演"))), // 鬥-2：看觀眾給不給活路
-            "逃跑" or "撤退" when f.Naval => ("求生", FleeDc(f.Foe), With("求生", CheckTarget(f.Event, "求生")
-                + (Seafaring.Swift(Character.Ship) ? Seafaring.TempSwiftBonus : 0))), // 海-3：揚帆逃走
-            "逃跑" or "撤退" => ("特技", FleeDc(f.Foe), With("特技", CheckTarget(f.Event, "特技"))),
-            _ => (o.Check!, o.Dc, With(o.Check!, CheckTarget(f.Event, o.Check!) - penalty + ship)), // 猛攻、再拚一次、拚死一搏
+            "穩紮穩打" => (o.Check!, o.Dc, new[] { ("違背本性", -penalty), ("穩紮穩打", TempSteadyBonus), ("船", ship) }),
+            "施法" when SpellSkill() is { } spell => (spell, o.Dc, new[] { ("違背本性", -penalty), ("船", ship) }),
+            "談判" => ("說服", ParleyDc(f.Foe), new[] { ("名聲", FameBonus("說服")) }), // 業-6
+            "逃跑" or "撤退" when f.Arena => ("表演", FleeDc(f.Foe), Array.Empty<(string, int)>()), // 鬥-2：看觀眾給不給活路
+            "逃跑" or "撤退" when f.Naval => ("求生", FleeDc(f.Foe), new[] { ("快船", Seafaring.Swift(Character.Ship) ? Seafaring.TempSwiftBonus : 0) }), // 海-3：揚帆逃走
+            "逃跑" or "撤退" => ("特技", FleeDc(f.Foe), Array.Empty<(string, int)>()),
+            _ => (o.Check!, o.Dc, new[] { ("違背本性", -penalty), ("船", ship) }), // 猛攻、再拚一次、拚死一搏
         };
+        if (use is not null)
+            extras = extras.Append((use, UseBonus(use, check))).ToArray();
+        return (check, dc, CheckTarget(f.Event, check) + extras.Sum(x => x.Item2), extras);
     }
+
+    /// <summary>判-10：會一擊分出勝負的策略（逃跑、撤退、談判擲出 20、1 只是一定成功、一定失敗）。</summary>
+    private static bool Strikes(string move) => move is not ("逃跑" or "撤退" or "談判");
 
     private double MoveChance(FightState f, string move, string? use)
     {
         if (Yields(f, move))
             return 1.0;
-        var (check, dc, target) = MoveCheck(f, move, use);
-        return InfiniteFor(check) ? 1.0 : Rules.Chance(target, dc);
+        var (check, dc, target, _) = MoveCheck(f, move, use);
+        return InfiniteFor(check) ? 1.0 : Rules.Chance(target, dc, crits: true);
     }
 
-    /// <summary>交手一次：擲骰、寫進結果，回傳成功與否（用掉消耗品）。</summary>
+    /// <summary>判-10：上一次交手的大成功（＋1）、大失敗（－1）。</summary>
+    private int _strike;
+
+    /// <summary>交手一次：擲骰、寫進結果，回傳成功與否（用掉消耗品）。判-10：攻擊的策略擲出 20、1 記在 _strike。</summary>
     private bool Exchange(FightState f, string move, string? use, List<string> result)
     {
+        _strike = 0;
         if (use is not null && Character.Items.Remove(use))
             result.Add($"你用了{LifeText.Mark("道具", use)}。");
         if (move == "施法")
             Tally("施法"); // 業-5
-        var (check, dc, target) = MoveCheck(f, move, use);
+        var (check, dc, target, extras) = MoveCheck(f, move, use);
         if (InfiniteFor(check))
             return true;
-        var threshold = Rules.SuccessThreshold(target, dc);
-        var roll = Next(100) + 1;
-        var success = roll <= threshold;
-        result.Add($"{move}——{CheckTerm(check)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
+        var (success, critical) = RollCheck(check, target, dc, crits: true, result, extras, ChildExtra(f.Event, check), $"{move}——");
+        if (Strikes(move))
+            _strike = critical;
         return success;
+    }
+
+    /// <summary>判-10：大成功——一擊打倒對手。</summary>
+    private bool Felled(FightState f, List<string> result)
+    {
+        if (_strike <= 0)
+            return false;
+        Tally("一擊制敵");
+        result.Add($"你抓住了一瞬間的破綻——一擊就打倒了{f.Foe.Name}。");
+        return true;
+    }
+
+    /// <summary>判-10：大失敗——露出致命的破綻，挨兩倍的傷，這一記沒有最後的機會。回傳＝還能繼續選擇。</summary>
+    private bool Blundered(FightState f, List<string> result)
+    {
+        result.Add($"你腳下一滑，露出了致命的破綻——{f.Foe.Name}狠狠地擊中了你。");
+        return Hit(f, f.Wound * TempBlunderWound, result, fatal: true);
     }
 
     /// <summary>戰-3：選了戰鬥的選項——開打。小衝突先交手一次；重要戰鬥進入一輪一輪的選擇。</summary>
@@ -150,18 +177,26 @@ public sealed partial class LifeSession
         }
         if (Exchange(f, "猛攻", use, result))
         {
+            Felled(f, result);
             Win(f, result);
             return;
         }
-        // 戰-5：輸了先挨一記半傷，再給第二次機會。
-        result.Add("你吃了一記。");
-        if (Hit(f, f.Wound / 2, result) && f.Phase != FightPhase.LastChance)
-            f.Phase = FightPhase.Second;
+        // 戰-5：輸了先挨一記半傷，再給第二次機會。判-10：大失敗挨兩倍的傷。
+        if (_strike < 0 ? Blundered(f, result) : Hit(f, f.Wound / 2, result, announce: "你吃了一記。"))
+        {
+            if (f.Phase != FightPhase.LastChance)
+                f.Phase = FightPhase.Second;
+        }
     }
 
-    /// <summary>戰-7、戰-8：挨一記。會致命時（藥水、不死之身擋不住）先停在 1，進入最後的機會。回傳＝還能繼續選擇。</summary>
-    private bool Hit(FightState f, int amount, List<string> result)
+    /// <summary>
+    /// 戰-7、戰-8：挨一記。會致命時（藥水、不死之身擋不住）先停在 1，進入最後的機會。回傳＝還能繼續選擇。
+    /// 判-10：fatal＝大失敗的一記，不給最後的機會。
+    /// </summary>
+    private bool Hit(FightState f, int amount, List<string> result, bool fatal = false, string? announce = null)
     {
+        if (announce is not null)
+            result.Add(announce);
         var lethal = Character.Health - amount <= 0;
         if (lethal && f.Bout)
         {
@@ -173,7 +208,7 @@ public sealed partial class LifeSession
             return false;
         }
         var saved = Undying(FightDeath(f)) || Character.Items.Any(i => _catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Consume.Any(x => x.Key == "健康" && x.Amount > 0));
-        if (lethal && !saved && !f.LastChanceUsed)
+        if (lethal && !saved && !f.LastChanceUsed && !fatal)
         {
             Character.Health = 1;
             f.LastChanceUsed = true;
@@ -217,6 +252,7 @@ public sealed partial class LifeSession
                 else if (Exchange(f, move, use, result))
                 {
                     Tally("死裡逃生"); // 業-10
+                    Felled(f, result);
                     Win(f, result, desperate: true);
                 }
                 else
@@ -228,10 +264,15 @@ public sealed partial class LifeSession
                     if (move == "逃跑")
                         Escape(f, result);
                     else
+                    {
+                        Felled(f, result);
                         Win(f, result);
+                    }
                     return;
                 }
-                LoseMinor(f, result);
+                if (_strike < 0 && !Blundered(f, result))
+                    return;
+                LoseMinor(f, result, hurt: _strike >= 0);
                 return;
         }
         // 戰-6：重要戰鬥的一輪。
@@ -246,6 +287,13 @@ public sealed partial class LifeSession
             case "撤退" when success:
                 Escape(f, result);
                 return;
+            case not ("談判" or "撤退") when success && Felled(f, result):
+                Win(f, result);
+                return;
+            case not ("談判" or "撤退") when !success && _strike < 0:
+                if (!Blundered(f, result) || f.Phase == FightPhase.LastChance)
+                    return;
+                break;
             case "猛攻" or "施法" when success:
                 f.Hits += 2;
                 result.Add($"你重重擊中了{f.Foe.Name}。");
@@ -271,11 +319,11 @@ public sealed partial class LifeSession
     }
 
     /// <summary>戰-5：小衝突第二次也輸了——照失敗效果（傷害換成一記全傷）。</summary>
-    private void LoseMinor(FightState f, List<string> result)
+    private void LoseMinor(FightState f, List<string> result, bool hurt = true)
     {
         if (f.Option.FailureText.Length > 0)
             result.Add(Format(f.Option.FailureText));
-        if (!Hit(f, f.Wound, result) || f.Phase == FightPhase.LastChance)
+        if (hurt && !Hit(f, f.Wound, result) || f.Phase == FightPhase.LastChance)
             return;
         foreach (var effect in f.Option.Failure.Where(x => x.Key != "健康"))
             Apply(effect, result);
@@ -411,7 +459,7 @@ public sealed partial class LifeSession
         var choices = new List<LifeChoice>();
         foreach (var move in moves)
         {
-            var (check, _, _) = MoveCheck(f, move, null);
+            var (check, _, _, _) = MoveCheck(f, move, null);
             var uses = InfiniteFor(check) || Yields(f, move) ? Array.Empty<string?>()
                 : Character.Items.Distinct().Where(i => UseBonus(i, check) > 0).OrderBy(i => i, StringComparer.Ordinal).Select(i => (string?)i).ToArray();
             foreach (var use in new string?[] { null }.Concat(uses))

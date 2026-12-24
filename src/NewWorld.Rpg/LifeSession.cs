@@ -12,6 +12,12 @@ public sealed record LifeChoice(string Text, string? Check, double? Chance);
 /// <param name="Lead">介-32：放在事件標題之前的過場（童年時家人的近況）。</param>
 public sealed record LifePrompt(string Title, IReadOnlyList<string> Lines, IReadOnlyList<LifeChoice> Choices, IReadOnlyList<string>? Lead = null);
 
+/// <summary>判-2、介-33：一次擲骰——檢定、擲出的點數、加值的組成與總和、難度、成敗、大成功（＋1）或大失敗（－1）。</summary>
+public sealed record DiceRoll(string Check, int Roll, IReadOnlyList<(string Label, int Value)> Parts, int Bonus, int Dc, bool Success, int Critical)
+{
+    public int Total => Roll + Bonus;
+}
+
 /// <summary>
 /// 第 03 步：一段人生（企劃書 時-、態-、判-）。童年依階段帶過；16 歲成年後每半年選人生重心，世界跟著推進，再觸發事件。
 /// 同一個世界存檔＋同樣的開局設定＋同樣的選擇＝同樣的人生（總綱法則 8）。
@@ -104,8 +110,8 @@ public sealed partial class LifeSession
             .Where(x => x.Age > 0 && x.Age < AdultYears && x.Age > _days / DemoSettlementHistory.DaysPerYear)); // 承-4：接續的子女跳過已經過去的童年
         _random = EntityLocalRandom.Create(RngRegistry.Create(options.Seed), EntityId.From(checked((ulong)Math.Max(1, life.Player.SettlementId))),
             RngStreams.Character, $"{RngNamespace}#{options.StartNumber}");
-        // 族-7：天賦加上種族加值（0～99）。
-        var abilities = Enum.GetValues<Ability>().Select(a => Math.Clamp(RollAbility() + Race.Bonuses.GetValueOrDefault(Rules.Name(a)), 0, 99)).ToArray();
+        // 族-7：天賦加上種族加值（1～20）。
+        var abilities = Enum.GetValues<Ability>().Select(a => Math.Clamp(RollAbility() + Race.Bonuses.GetValueOrDefault(Rules.Name(a)), 1, Rules.ScoreCap(0))).ToArray();
         Character = new Character(life.Player, abilities, StartingGold(life.Player.Status))
         {
             Rank = SocialRank.AtBirth(life.Player),
@@ -126,7 +132,7 @@ public sealed partial class LifeSession
         {
             "",
             "── 天賦 ──",
-            string.Join("　", Enum.GetValues<Ability>().Select(a => $"{LifeText.Mark("屬性", Rules.Name(a))} {Character.Score(a)}")),
+            string.Join("　", Enum.GetValues<Ability>().Select(a => $"{LifeText.Mark("屬性", Rules.Name(a))} {Character.Score(a)}（{Rules.Signed(Rules.Modifier(Character.Score(a)))}）")),
             $"{Race.Name}的種族特長：{LifeText.Mark("專長", Race.Feat)}；{AdultYears} 歲成年，一般能活到 {Race.Lifespan} 歲。",
         }).ToArray();
         // 生-12：開場接著挑特質（特質表是空的才直接開始）。
@@ -202,6 +208,7 @@ public sealed partial class LifeSession
         var result = new List<string>();
         _split = false;
         OutcomeLines = 0;
+        Rolls.Clear(); // 介-33
         // 生-12：挑特質；還沒挑滿就再挑一個。
         if (_traitDraft is not null)
         {
@@ -253,6 +260,12 @@ public sealed partial class LifeSession
 
     /// <summary>介-32：上一次選擇的結果有幾行（之後的是過場：平靜時光的總結、近況…）。</summary>
     public int OutcomeLines { get; private set; }
+
+    /// <summary>判-2、介-33：這次選擇擲了哪些骰（給擲骰動畫；每次選擇前清空）。</summary>
+    public List<DiceRoll> Rolls { get; } = new();
+
+    /// <summary>判-10：這次製作的大成功（＋1）、大失敗（－1）。</summary>
+    private int _forgeCritical;
 
     /// <summary>介-32：結果算完、過場還沒開始的那一刻（介面在這裡記下變化，結果與過場的標籤分開列）。</summary>
     public Action? OnResolved { get; set; }
@@ -347,20 +360,20 @@ public sealed partial class LifeSession
     private void AdvanceTo(int age) => AdvanceDays(age * DemoSettlementHistory.DaysPerYear - _days);
 
     /// <summary>
-    /// 【TEMP】判-7：人類 50 歲起力量、敏捷、體質每年 −1；60 歲起智力、感知、魅力每三年 −1。時-12：40 歲後每年健康上限 −1。
+    /// 【TEMP】判-7：人類 50 歲起力量、敏捷、體質每五年 −1；60 歲起智力、感知、魅力每十五年 −1。時-12：40 歲後每年健康上限 −1。
     /// 族-4：其他種族看相當的人類年齡，每多過一個「人類年」才算一次。
     /// </summary>
     private void AgeAbilities()
     {
         for (var h = _agedHumanYears + 1; h <= HumanAge; h++)
         {
-            if (h >= 50)
+            if (h >= 50 && h % 5 == 0)
             {
                 Character.Aging[(int)Ability.Strength]++;
                 Character.Aging[(int)Ability.Dexterity]++;
                 Character.Aging[(int)Ability.Constitution]++;
             }
-            if (h >= 60 && h % 3 == 0)
+            if (h >= 60 && h % 15 == 0)
             {
                 Character.Aging[(int)Ability.Intelligence]++;
                 Character.Aging[(int)Ability.Wisdom]++;
@@ -928,18 +941,57 @@ public sealed partial class LifeSession
                 ? new LifeChoice(Format(p.Option.Text), null, null)
                 : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
                     $"{CheckTerm(c)} 難度 {Versus(p.Option).Dc}{Versus(p.Option).Note}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
-                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc))).ToArray(),
+                    InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc, Crits(p.Option)))).ToArray(),
             lead.Length == 0 ? null : lead);
     }
 
-    /// <summary>判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性；「少年起」的路線事件照成人標準。</summary>
-    private int CheckTarget(LifeEvent e, string check)
+    /// <summary>判-4：檢定的加值。判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性再算加值；「少年起」的路線事件照成人標準。</summary>
+    private int CheckTarget(LifeEvent e, string check) => Character.Target(check, _catalog, ChildExtra(e, check));
+
+    private int ChildExtra(LifeEvent e, string check)
     {
-        var target = Character.Target(check, _catalog);
         if (e.Stage is not ("幼年" or "少年"))
-            return target;
+            return 0;
         var ability = Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check)!.Value;
-        return target + (int)Math.Round(Character.Talent[(int)ability] * (1 - Character.Growth(Age, AdultYears)));
+        return (int)Math.Round(Character.Talent[(int)ability] * (1 - Character.Growth(Age, AdultYears)));
+    }
+
+    /// <summary>測試用：固定 d20 擲出的點數。</summary>
+    internal int? DieForTest { get; set; }
+
+    /// <summary>判-10：戰鬥與製作才有大成功、大失敗。</summary>
+    private static bool Crits(LifeEventOption option) => option.Foe is not null || IsForge(option);
+
+    /// <summary>判-10：製作的檢定（成功效果有「打造」）。</summary>
+    private static bool IsForge(LifeEventOption option) => option.Success.Any(x => x.Key == "打造");
+
+    /// <summary>
+    /// 判-2、判-4、判-10：擲一次 d20，寫進結果與擲骰紀錄（介-33）。extras：加值裡屬性、熟練、道具以外的部分（違背本性、名聲、消耗品……）。
+    /// 回傳成功與否和大成功（＋1）、大失敗（－1）。
+    /// </summary>
+    private (bool Success, int Critical) RollCheck(string check, int bonus, int dc, bool crits, List<string> result,
+        IEnumerable<(string Label, int Value)> extras, int extraScore = 0, string lead = "")
+    {
+        var roll = DieForTest ?? Next(Rules.Die) + 1;
+        var success = Rules.Succeeds(roll, bonus, dc, crits);
+        var critical = Rules.Critical(roll, crits);
+        var parts = Character.CheckParts(check, _catalog, extraScore).Concat(extras.Where(x => x.Value != 0)).ToList();
+        if (bonus - parts.Sum(p => p.Value) is not 0 and var rest)
+            parts.Add(("其他", rest));
+        Rolls.Add(new DiceRoll(check, roll, parts, bonus, dc, success, critical));
+        var word = critical > 0 ? "大成功" : critical < 0 ? "大失敗" : success ? "成功" : "失敗";
+        result.Add($"{lead}{CheckTerm(check)}檢定：擲出 {roll}{Rules.Signed(bonus)}＝{roll + bonus}，難度 {dc}，{word}。");
+        return (success, critical);
+    }
+
+    /// <summary>行-4、業-6、物-5：選項的加值修正，逐項給擲骰動畫。</summary>
+    private IEnumerable<(string Label, int Value)> OptionExtras(LifeEventOption option, string? use, string check)
+    {
+        yield return ("違背本性", -Temperament.Penalty(Character, option.Against));
+        var fame = FameBonus(option.Action);
+        yield return (fame >= 0 ? "名聲" : "惡名", fame);
+        if (use is not null)
+            yield return (use, UseBonus(use, check));
     }
 
     /// <summary>物-5：這件消耗品對這個檢定的加成（技能或它的屬性；不是消耗品＝0）。</summary>
@@ -965,13 +1017,11 @@ public sealed partial class LifeSession
         }
         else if (option.Check is { } rolled)
         {
-            // 行-4：違背本性，成功率降低。
-            var threshold = Rules.SuccessThreshold(CheckTarget(e, rolled) - Bias(option) + (use is null ? 0 : UseBonus(use, rolled)), Versus(option).Dc); // 人-12
+            // 行-4：違背本性，成功率降低。判-10：製作有大成功、大失敗。
+            var bonus = CheckTarget(e, rolled) - Bias(option) + (use is null ? 0 : UseBonus(use, rolled));
             if (rolled is "奧秘" or "宗教")
                 Tally("施法"); // 業-5
-            var roll = Next(100) + 1;
-            success = roll <= threshold;
-            result.Add($"{CheckTerm(rolled)}檢定：擲出 {roll}，需要 {threshold} 以下，{(success ? "成功" : "失敗")}。");
+            (success, _forgeCritical) = RollCheck(rolled, bonus, Versus(option).Dc, IsForge(option), result, OptionExtras(option, use, rolled), ChildExtra(e, rolled)); // 人-12
         }
         OnResolve?.Invoke(e, option, success);
         var text = success ? option.SuccessText : option.FailureText;
@@ -982,6 +1032,9 @@ public sealed partial class LifeSession
         _resolving = true; // 人-15
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
+        if (_forgeCritical < 0 && !option.Failure.Any(x => x.Key == "打壞"))
+            Apply(new LifeEffect("打壞", "", 0), result); // 判-10：大失敗，材料全毀
+        _forgeCritical = 0;
         _resolving = false;
         RememberChoice(e, option); // 人-4
         // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
@@ -1829,7 +1882,7 @@ public sealed partial class LifeSession
             Temperament.Add(Character, k, (Roll(2) == 0 ? 1 : -1) * (20 + Roll(21)));
     }
 
-    /// <summary>判-3：天賦＝4d6 去掉最低一顆，換算成 20～80。</summary>
+    /// <summary>判-3：天賦＝4d6 去掉最低一顆（3～18）。</summary>
     private int RollAbility()
     {
         var dice = Enumerable.Range(0, 4).Select(_ => Next(6) + 1).OrderBy(d => d).ToArray();
