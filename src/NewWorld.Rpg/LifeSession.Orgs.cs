@@ -253,6 +253,14 @@ public sealed partial class LifeSession
             _worldFlags.Add("追兵");
     }
 
+    /// <summary>組-6：文字裡的 {叛逃組織}——最近一次還沒化解的叛逃（匠人寫成行會）。</summary>
+    private string DesertedText => (LiveDesertions.LastOrDefault()?.Org ?? Character.Desertions.LastOrDefault()?.Org) switch
+    {
+        "匠人" => "行會",
+        null => "你背棄過的人",
+        var org => org,
+    };
+
     /// <summary>組-6：贖罪——化解最近一次叛逃，撤銷那個國度的通緝。</summary>
     private void Atone(List<string> result)
     {

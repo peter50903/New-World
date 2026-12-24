@@ -1630,6 +1630,8 @@ public sealed partial class LifeSession
             text = text.Replace("{騎士團}", OrderText);
         if (text.Contains("{商會}", StringComparison.Ordinal))
             text = text.Replace("{商會}", HouseText); // 商-1
+        if (text.Contains("{叛逃組織}", StringComparison.Ordinal))
+            text = text.Replace("{叛逃組織}", DesertedText); // 組-6
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }
