@@ -30,5 +30,9 @@ public sealed class RelevanceTests
         s.Character.Rank = "農民";
         Assert.Equal(1, s.Relevance(adventure));
         Assert.Equal(1, s.Relevance(soldierly));
+        // 2026-12-24：家庭的事件（要已婚、要有子女）也算有關。
+        var birth = events.First(e => e.Id == "H1_01"); // 產房外：標記:已婚
+        Assert.Equal(LifeSession.TempFamilyWeight, s.Relevance(birth));
+        Assert.True(s.Relevant(birth));
     }
 }
