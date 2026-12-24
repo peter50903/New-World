@@ -23,7 +23,10 @@ public sealed class NewLifeTests
         Assert.True(place.RaceOdds.GetValueOrDefault(life.Player.Race) > 0); // 族-10：生為當地有的種族
         Assert.Equal(NewLifeStarter.CurrentYear(life.World), life.Player.BirthYear);
         Assert.StartsWith($"第 {life.Player.BirthYear} 年", life.Opening[0], StringComparison.Ordinal);
-        Assert.Contains("── 世界近況 ──", life.Opening);
+        // 生-8（2026-12-25）：開場只講你是誰、生在什麼樣的家；地名、國度與世界近況之後再慢慢認識。
+        Assert.DoesNotContain("── 世界近況 ──", life.Opening);
+        Assert.DoesNotContain(life.Opening, l => l.StartsWith("出生地", StringComparison.Ordinal));
+        Assert.True(life.Opening.Count <= 6, string.Join("\n", life.Opening));
     }
 
     [Fact]
