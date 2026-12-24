@@ -27,9 +27,9 @@ public sealed partial class LifeSession
 
     /// <summary>時-23：這個事件的權重要加幾倍（重心、身分、職業、家庭對上就加，相乘）。</summary>
     internal int Relevance(LifeEvent e)
-        => (e.Focus is not null && e.Focus == _focus ? TempFocusWeight : 1) * (FitsRank(e) ? TempRankWeight : 1) * (AboutCareer(e) ? TempCareerWeight : 1)
+        => (OnFocus(e) ? TempFocusWeight : 1) * (FitsRank(e) ? TempRankWeight : 1) * (AboutCareer(e) ? TempCareerWeight : 1) // 組-3：效忠的重心也算
             * (AboutFamily(e) ? TempFamilyWeight : 1);
 
     /// <summary>時-23：只看重心、身分、職業、家庭對上的事件（銜接檢查器用）。</summary>
-    internal bool Relevant(LifeEvent e) => e.Focus is not null && e.Focus == _focus || FitsRank(e) || AboutCareer(e) || AboutFamily(e);
+    internal bool Relevant(LifeEvent e) => OnFocus(e) || FitsRank(e) || AboutCareer(e) || AboutFamily(e);
 }

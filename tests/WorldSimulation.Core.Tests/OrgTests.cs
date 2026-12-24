@@ -1,0 +1,156 @@
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 組-1～組-6：效忠的重心、在組織裡的重心選單、正規與非正規脫離、叛逃與追兵。</summary>
+public sealed class OrgTests
+{
+    private static LifeSession Adult(ulong start = 3)
+    {
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var son = new ChildInfo { Name = "成年子·忠", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 8) * 365 };
+        s.Character.Children.Add(son);
+        s.ApplyForTest("死亡:測試");
+        var h = LifeSession.ContinueAs(s, son);
+        while (h.DraftingTraits)
+            h.Choose(0);
+        return h;
+    }
+
+    private static int ChoiceIndex(LifeSession s, string start)
+    {
+        var i = s.Prompt.Choices.ToList().FindIndex(c => LifeText.Plain(c.Text).Contains(start, StringComparison.Ordinal));
+        Assert.True(i >= 0, string.Join(" / ", s.Prompt.Choices.Select(c => c.Text)));
+        return i;
+    }
+
+    [Fact]
+    public void JoiningSwitchesTheFocusAndNarrowsTheMenu()
+    {
+        var s = Adult();
+        s.FocusForTest("外出冒險");
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        Assert.Equal("軍隊", s.Character.Loyalty);
+        Assert.Equal("效忠軍隊", s.Focus);
+        Assert.True(s.HoldsForTest("組織=軍隊"));
+        Assert.True(s.HoldsForTest("組織=任何"));
+        s.OpenFocusMenuForTest();
+        var names = s.Prompt.Choices.Select(c => LifeText.Plain(c.Text)).ToList();
+        Assert.Contains(names, n => n.Contains("效忠軍隊", StringComparison.Ordinal));
+        Assert.Contains(names, n => n.Contains(Orgs.LeaveFocus, StringComparison.Ordinal));
+        Assert.DoesNotContain(names, n => n.Contains("外出冒險", StringComparison.Ordinal) || n.Contains("遠行他鄉", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LoyalLivesDoNotGetAdventuresButGetDrill()
+    {
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        var queued = Enumerable.Range(0, 30).SelectMany(_ => s.QueueForTest(3)).ToList();
+        Assert.DoesNotContain(queued, e => e.Focus == "外出冒險");
+        Assert.DoesNotContain(queued, e => e.Focus == "營生工作");
+    }
+
+    [Fact]
+    public void LeavingFormallyRestoresTheRankAndFreesTheMenu()
+    {
+        var s = Adult();
+        var rank = s.Character.Rank;
+        s.ApplyForTest("標記:傭兵");
+        s.SyncOrgsForTest();
+        Assert.Equal("士兵", s.Character.Rank);
+        s.OpenFocusMenuForTest();
+        s.Choose(ChoiceIndex(s, Orgs.LeaveFocus));
+        Assert.Equal(Orgs.LeaveFocus, s.Prompt.Title);
+        var lines = s.Choose(0);
+        Assert.Contains(lines, l => l.Contains("工錢", StringComparison.Ordinal));
+        Assert.Equal("", s.Character.Loyalty);
+        Assert.Equal(rank, s.Character.Rank);
+        Assert.False(s.HoldsForTest("叛逃=任何"));
+        Assert.Equal("人生重心", s.Prompt.Title);
+        Assert.DoesNotContain(s.Prompt.Choices, c => c.Text.Contains(Orgs.LeaveFocus, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheArmyMustBeServedBeforeRetiring()
+    {
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        s.OpenFocusMenuForTest();
+        s.Choose(ChoiceIndex(s, Orgs.LeaveFocus));
+        Assert.Contains("還不能退", s.Prompt.Choices[0].Text, StringComparison.Ordinal);
+        s.Choose(0);
+        Assert.Equal("軍隊", s.Character.Loyalty); // 沒滿四年，還在軍隊裡
+        s.PassYearsForTest(Orgs.TempArmyYears);
+        s.OpenFocusMenuForTest();
+        s.Choose(ChoiceIndex(s, Orgs.LeaveFocus));
+        s.Choose(0);
+        Assert.Equal("", s.Character.Loyalty);
+    }
+
+    [Fact]
+    public void DesertersAreWantedPursuedAndCanAtone()
+    {
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        s.OpenFocusMenuForTest();
+        s.Choose(ChoiceIndex(s, Orgs.LeaveFocus));
+        var lines = s.Choose(1);
+        Assert.Contains(lines, l => l.Contains("逃出了軍營", StringComparison.Ordinal));
+        Assert.Equal("", s.Character.Loyalty);
+        Assert.True(s.HoldsForTest("叛逃=軍隊"));
+        Assert.True(s.HoldsForTest("通緝=此地"));
+        Assert.True(s.PursuitPercent() > 0);
+        s.PassYearsForTest(Orgs.TempPursuitYears);
+        Assert.Equal(0, s.PursuitPercent());
+        Assert.False(s.HoldsForTest("叛逃=任何")); // 十幾年後淡掉了
+        var t = Adult(4);
+        t.ApplyForTest("加入騎士團");
+        t.SyncOrgsForTest();
+        if (t.Character.Loyalty == "騎士團")
+        {
+            t.DesertForTest();
+            Assert.True(t.HoldsForTest("叛逃=騎士團"));
+            t.ApplyForTest("贖罪");
+            Assert.False(t.HoldsForTest("叛逃=任何"));
+            Assert.False(t.HoldsForTest("通緝=此地"));
+        }
+    }
+
+    [Fact]
+    public void LoyaltySurvivesASave()
+    {
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        s.DesertForTest();
+        s.ApplyForTest("學藝:鐵匠");
+        s.SyncOrgsForTest();
+        Assert.Equal("匠人", s.Character.Loyalty);
+        s.OpenFocusMenuForTest();
+        var (life, world) = LifeSave.Export(s);
+        var back = LifeSave.Import(life, world);
+        Assert.Equal("匠人", back.Character.Loyalty);
+        Assert.True(back.Character.OrgJoined.ContainsKey("匠人"));
+        Assert.Single(back.Character.Desertions);
+        Assert.True(back.HoldsForTest("叛逃=軍隊"));
+    }
+
+    [Fact]
+    public void OrgConditionsParse()
+    {
+        Assert.Equal(new LifeCondition("組織", "=", "騎士團|軍隊"), LifeCondition.Parse("組織=騎士團|軍隊", "測試"));
+        Assert.Equal(new LifeCondition("叛逃", "=", "任何"), LifeCondition.Parse("叛逃=任何", "測試"));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("組織=海盜", "測試"));
+        Assert.Equal(new LifeEffect("贖罪", "", 0), LifeEffect.Parse("贖罪", "測試"));
+        Assert.Contains("追兵", LifeSession.WorldFlags);
+        Assert.All(Orgs.All, o => Assert.Contains(LifeCatalog.Default.Focuses, f => f.Name == o.Focus));
+    }
+}

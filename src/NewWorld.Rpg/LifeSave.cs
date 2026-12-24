@@ -72,6 +72,11 @@ public sealed record LifeSaveData
 
     /// <summary>謀-1、謀-2：宮廷的職位與陰謀（舊存檔沒有＝沒有）。</summary>
     public string? Court { get; init; }
+
+    /// <summary>組-1、組-5：效忠的組織、加入的日子、叛逃紀錄（舊存檔沒有＝空）。</summary>
+    public string? Loyalty { get; init; }
+    public Dictionary<string, int>? OrgJoined { get; init; }
+    public List<DesertionSave>? Desertions { get; init; }
     public string? Scheme { get; init; }
     public int SchemeSeat { get; init; }
     public string? SchemeVictim { get; init; }
@@ -314,6 +319,9 @@ public sealed partial class LifeSession
             Enchants = c.Enchants.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}|{kv.Value}").ToArray(),
             Relics = c.Relics.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}|{kv.Value}").ToArray(),
             Court = c.Court,
+            Loyalty = c.Loyalty,
+            OrgJoined = new Dictionary<string, int>(c.OrgJoined),
+            Desertions = c.Desertions.Select(d => new DesertionSave(d.Org, d.Realm, d.Day, d.Atoned)).ToList(),
             Scheme = c.Scheme,
             SchemeSeat = c.SchemeSeat,
             SchemeVictim = c.SchemeVictim,
@@ -440,6 +448,13 @@ public sealed partial class LifeSession
         foreach (var pair in (data.Relics ?? Array.Empty<string>()).Select(x => x.Split('|')).Where(x => x.Length == 2))
             c.Relics[pair[0]] = pair[1];
         c.Court = data.Court is { } post && Court.Posts.Contains(post) ? post : "";
+        c.Loyalty = data.Loyalty is { } loyal && Orgs.Of(loyal) is not null ? loyal : "";
+        foreach (var (org, day) in data.OrgJoined ?? new Dictionary<string, int>())
+            if (Orgs.Of(org) is not null)
+                c.OrgJoined[org] = day;
+        foreach (var d in data.Desertions ?? new List<DesertionSave>())
+            if (Orgs.Of(d.Org) is not null)
+                c.Desertions.Add(new DesertionRecord(d.Org, d.Realm, d.Day) { Atoned = d.Atoned });
         c.Scheme = data.Scheme is { } scheme && Court.Targets.Contains(scheme) ? scheme : "";
         c.SchemeSeat = c.Scheme.Length == 0 ? 0 : data.SchemeSeat;
         c.SchemeVictim = c.Scheme.Length == 0 ? "" : data.SchemeVictim ?? "";
@@ -526,3 +541,6 @@ public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, 
 
 /// <summary>介-13：存檔欄位的摘要。</summary>
 public sealed record SaveSummary(string Name, string Race, int Age, string Rank, DateTime SavedAt);
+
+/// <summary>組-5：存檔裡的一次叛逃。</summary>
+public sealed record DesertionSave(string Org, int Realm, int Day, bool Atoned);

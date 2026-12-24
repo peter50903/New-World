@@ -171,6 +171,15 @@ public sealed class Character
 
     /// <summary>謀-1：宮廷的職位（不在宮廷＝空）；謀-2：陰謀的目標、對象所在（聚落）、對象（沒有陰謀＝空）。</summary>
     public string Court { get; set; } = "";
+
+    /// <summary>組-1：目前效忠的組織（沒有＝空字串）。</summary>
+    public string Loyalty { get; set; } = "";
+
+    /// <summary>組-1、組-4：在哪些組織裡、哪一天（人生的第幾天）加入的。</summary>
+    public Dictionary<string, int> OrgJoined { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>組-5、組-6：叛逃的紀錄。</summary>
+    public List<DesertionRecord> Desertions { get; } = new();
     public string Scheme { get; set; } = "";
     public int SchemeSeat { get; set; }
     public string SchemeVictim { get; set; } = "";
