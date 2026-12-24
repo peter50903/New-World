@@ -24,6 +24,30 @@ public static class Orgs
     /// <summary>【TEMP】組-7：每幾年告假回家一次。</summary>
     public const int TempLeaveYears = 2;
 
+    /// <summary>【TEMP】組-9：對方受過你的恩——好感多少以上（或摯友）才能兼學。</summary>
+    public const int TempMentorOpinion = 60;
+
+    /// <summary>組-9：入行的效果 → 入的是哪個組織或行當、只學皮毛時得到哪項技能的熟練。</summary>
+    public static (string Career, string Skill)? Entry(LifeEffect effect) => effect.Key switch
+    {
+        "標記" => effect.Target switch
+        {
+            "醫者" => ("醫者", "醫藥"),
+            "從軍" => ("軍隊", "運動"),
+            "傭兵" => ("傭兵團", "運動"),
+            "祭司" => ("神殿", "宗教"),
+            _ => null,
+        },
+        "學藝" => ("匠人", effect.Target == "煉金術士" ? "奧秘" : "巧手"),
+        "加入商會" or "創立商會" => ("商會", "說服"),
+        "加入騎士團" => ("騎士團", "運動"),
+        "進宮" => ("宮廷", "洞察"),
+        _ => null,
+    };
+
+    /// <summary>組-9：存檔裡記選項序號時，只學皮毛、先離開再入行的選項另外加上這兩個數。</summary>
+    public const int ShallowNo = 1000, LeaveNo = 2000;
+
     /// <summary>組-2：在組織裡也能選的重心。</summary>
     public static readonly IReadOnlyList<string> CompatibleFocuses = new[] { "經營人脈與家庭", "爭取晉升" };
 

@@ -513,7 +513,7 @@ public sealed partial class LifeSession
             // 介-10：讀回事件畫面，一字不差（不重新抽人物、不重算選項）。
             var e = _catalog.Events.First(x => x.Id == screen.EventId);
             _current = e;
-            _currentOptions = screen.OptionNos.Select(no => e.Options.First(o => o.No == no)).ToArray();
+            _currentOptions = screen.OptionNos.Select(no => RestoreOption(e, no)).ToArray(); // 組-9
             _currentUses = screen.Uses.ToArray();
             _bound = screen.Bound >= 0 && screen.Bound < c.People.Count ? c.People[screen.Bound] : null;
             _currentNewsText = screen.NewsText;

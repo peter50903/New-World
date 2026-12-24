@@ -934,7 +934,7 @@ public sealed partial class LifeSession
         OnPresent?.Invoke(e, available);
         // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
         var pairs = new List<(LifeEventOption Option, string? Use)>();
-        foreach (var o in available)
+        foreach (var o in available.SelectMany(OrgEntryOptions)) // 組-9：在組織裡遇到入行的機會
         {
             pairs.Add((o, null));
             if (o.Check is { } check && !InfiniteFor(check))
@@ -1180,6 +1180,9 @@ public sealed partial class LifeSession
                 break;
             case "叛逃":
                 DesertByEvent(result); // 組-5
+                break;
+            case "正規脫離":
+                LeaveByEvent(result); // 組-9
                 break;
             case "贖罪":
                 Atone(result); // 組-6
