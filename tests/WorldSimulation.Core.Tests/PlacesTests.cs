@@ -69,8 +69,8 @@ public sealed class PlacesTests
         Assert.True(s.HoldsForTest("無稱號:傭兵團長"));
         s.ApplyForTest("稱號:傭兵團長");
         Assert.True(s.HoldsForTest("稱號:傭兵團長"));
-        Assert.Equal(before.Threat + 10, s.Character.GearBonus("威嚇", catalog));
-        Assert.Equal(before.Talk - 5, s.Character.GearBonus("說服", catalog));
+        Assert.Equal(before.Threat + 2, s.Character.GearBonus("威嚇", catalog)); // d20，判-9
+        Assert.Equal(before.Talk - 1, s.Character.GearBonus("說服", catalog));
         Assert.Contains("身為此稱號", catalog.Describe("稱號", "傭兵團長"), StringComparison.Ordinal);
         s.ApplyForTest("失去稱號:傭兵團長");
         Assert.Equal(before.Threat, s.Character.GearBonus("威嚇", catalog));

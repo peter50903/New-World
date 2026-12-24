@@ -22,8 +22,8 @@ public static class Temperament
     /// <summary>【TEMP】態-19、態-20：偏過幾點才算有這個傾向（陣營的界線與性格「有點」的門檻）。</summary>
     public const int TempLeanThreshold = 20;
 
-    /// <summary>【TEMP】行-4：違背本性時，偏過門檻的部分每幾點讓目標值少 1。</summary>
-    public const int TempPenaltyDivisor = 2;
+    /// <summary>【TEMP】行-4：違背本性時，偏過門檻的部分每幾點讓檢定加值少 1（判-4 d20）。</summary>
+    public const int TempPenaltyDivisor = 10;
 
     private static readonly IReadOnlyDictionary<string, string> Strong = new Dictionary<string, string>(StringComparer.Ordinal)
     {

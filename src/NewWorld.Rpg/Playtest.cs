@@ -1277,7 +1277,7 @@ public sealed class PlaytestReport
         L("## 結局");
         L("- 死時的身分：" + string.Join("、", _ranks.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Pct(x.Value)}")));
         L("- 位階：" + string.Join("、", _tiers.OrderBy(x => x.Key).Select(x => $"{Rules.TierName(x.Key)} {Pct(x.Value)}")));
-        L($"- 最高屬性（含加成）：中位 {Median(_bestScore):0}；達 90 的 {Pct(_bestScore.Count(x => x >= 90))}、破 100 的 {Pct(_bestScore.Count(x => x >= 100))}");
+        L($"- 最高屬性（含加成）：中位 {Median(_bestScore):0}；達 18 的 {Pct(_bestScore.Count(x => x >= 18))}、破 20 的 {Pct(_bestScore.Count(x => x > 20))}");
         L($"- 專長數：中位 {Median(_featCounts):0}、最多 {(_featCounts.Count == 0 ? 0 : _featCounts.Max())}；遺產金幣：中位 {Median(_gold):0}、最多 {(_gold.Count == 0 ? 0 : _gold.Max())}");
         L("- 最常拿到的專長：" + string.Join("、", _feats.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(15).Select(x => $"{x.Key} {Pct(x.Value)}")));
         L("- 最常拿到的道具：" + string.Join("、", _items.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(15).Select(x => $"{x.Key} {Pct(x.Value)}")));
