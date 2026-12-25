@@ -15,6 +15,15 @@ public static class Orgs
         new("宮廷", "效力宮廷", new[] { "權謀算計" }, "辭官", "逃出宮廷"),
     };
 
+    /// <summary>組-7、組-8：住在組織裡、由組織供吃住的組織（匠人的作坊在家鄉，不算）。</summary>
+    public static readonly IReadOnlySet<string> Residential = new HashSet<string>(new[] { "騎士團", "軍隊", "傭兵團", "神殿", "商會", "宮廷" }, StringComparer.Ordinal);
+
+    /// <summary>【TEMP】組-7：寫著這些字的事件發生在家鄉、村子、家裡（住在組織裡的人只在探親時遇到）。</summary>
+    public static readonly IReadOnlyList<string> HomeWords = new[] { "村裡", "村子", "村口", "村民", "全村", "鄰居", "鄰村", "隔壁", "媒人", "田裡", "田埂", "麥田", "家門口", "院子" };
+
+    /// <summary>【TEMP】組-7：每幾年告假回家一次。</summary>
+    public const int TempLeaveYears = 2;
+
     /// <summary>組-2：在組織裡也能選的重心。</summary>
     public static readonly IReadOnlyList<string> CompatibleFocuses = new[] { "經營人脈與家庭", "爭取晉升" };
 

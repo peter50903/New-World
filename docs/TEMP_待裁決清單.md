@@ -680,7 +680,7 @@
 | `src/NewWorld.Rpg/Birth.cs` | 2 | New-World 生-4：全隨機開局的出身權重；預設前史 150 年（世-4） |
 | `src/NewWorld.Rpg/Gear.cs` | 1 | New-World 物-1：比較裝備好壞用加成總和（位階×100、每年回復×3） |
 | `src/NewWorld.Rpg/NewLifeStarter.cs` | 5 | New-World 生-5：當父母的年齡（父 18～55、母 18～45，其他種族照 族-4 換算）；一般人父母的年齡（父 18～40、母 18～37）；一般人出身依人口加權抽出生地；統治家族成員（其他子女、叔伯與他們的孩子）的人數與年齡（繼承順位用） |
-| `src/NewWorld.Rpg/Orgs.cs` | 3 | New-World 組-4～組-6：軍隊服役年限、離團與贖身的金幣、叛逃帶走的金幣、追兵的機會、淡掉的年數與「很遠」的格數 |
+| `src/NewWorld.Rpg/Orgs.cs` | 5 | New-World 組-4～組-7：軍隊服役年限、離團與贖身的金幣、叛逃帶走的金幣、追兵的機會、淡掉的年數與「很遠」的格數、家鄉事件的關鍵字、幾年告假回家一次 |
 | `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
 | `src/NewWorld.Rpg/Playtest.cs` | 3 | New-World 參-11：自動試玩凍結世界時的世界記號頻率——實測表（會動的世界）、表上沒有的用罕見大事 3‰；關掉實測時一律 40‰；參-23：平行跑人生的執行緒堆疊 16 MB |
 | `src/NewWorld.Rpg/LifeSession.People.cs` | 8 | New-World 介-32（2026-12-25）：幾歲起才「聽說」近況；人-17：對手升成宿敵的好感、命中可能有宿敵的人生比例；人-1、人-3～人-5：兄弟姊妹人數權重；好感淡去速度、共同記憶筆數、人物每段死於世界大事／成婚／升遷／落魄的機率；人-10、人-11、人-13、人-14：打敗宿敵留傷疤、死裡逃生的機率、幾段後回來、饒他／羞辱他的好感變化、背叛機率、宿敵每段活動的機率與權重；人-16：戰鬥後對手成為宿敵的機率與上限 |
@@ -715,6 +715,7 @@
 | `src/NewWorld.Rpg/Plague.cs` | 2 | New-World 疫-1、疫-3、疫-4：染疫每段扣的健康、撐過去與留下病根的機會、家人被傳染的機會；醫者每段救人的機會與酬勞；凍結世界裡瘟疫持續幾天（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/Knights.cs` | 1 | New-World 團-1、團-2、團-4：上流出身起算的團功、每段出任務的機會、清貧誓言留下的金幣、坐大的團功門檻、國君多疑時每段起疑的機會（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/Trade.cs` | 7 | New-World 商-1～商-8：商會的人每段做成生意的機會與分到的錢；貨物的底價與行情；一次進幾擔、跑商多遠、行情好壞的門檻；投資、放貸、囤糧、分號、借債的金額與利息、破產與抄家的門檻；商隊、船隊的分紅與風險；賴帳的機會；商路開拓者要幾間分號（名號門檻移到 config/rpg/professions.csv，職-6） |
+| `src/NewWorld.Rpg/Coherence.cs` | 1 | New-World 組-10：檢查器把多少金幣以上算有錢 |
 | `src/NewWorld.Rpg/Court.cs` | 1 | New-World 謀-2～謀-5：陰謀進度多少能動手、每段走漏的機會；有權有勢的人被盯上的機會、中毒扣的健康；「毒師」要毒殺幾個人 |
 | `src/NewWorld.Rpg/Craft.cs` | 2 | New-World 匠-2、匠-4：各名號做得出的最高品質；接委託的機會與錢、附魔加的技能點（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/SceneKind.cs` | 1 | New-World 介-30：場景圖的夜晚、黃昏關鍵字 |

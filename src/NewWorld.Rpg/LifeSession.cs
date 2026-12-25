@@ -306,6 +306,9 @@ public sealed partial class LifeSession
                 Prompt = DeathPrompt();
                 return;
             }
+            // 組-7：這一段中途加入了組織、住進去了——排好的家鄉事件就不會遇到了。
+            while (_pending.Count > 0 && AwayFromHome(_pending.Peek()))
+                _pending.Dequeue();
             if (_pending.Count > 0)
             {
                 FlushQuiet(result);
@@ -689,6 +692,7 @@ public sealed partial class LifeSession
         TradeTick(result); // 商-3、商-4、商-7
         CourtTick(result); // 謀-2、謀-4
         CraftTick(); // 匠-2
+        NoteLeave(result); // 組-7：告假回家
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -740,7 +744,7 @@ public sealed partial class LifeSession
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && !TooSoonAgain(e)
-            && e.Conditions.All(Holds) && !Deterred(e)).ToList();
+            && e.Conditions.All(Holds) && !Deterred(e) && !AwayFromHome(e)).ToList(); // 組-7
         possible = OneVersionEach(possible); // 時-24
         var candidates = possible.Where(e => Fated(e) || Boost(e) > 1).ToList(); // 時-20：人生的機緣；晉-2：重心加權的事件不受影響
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
@@ -1428,8 +1432,8 @@ public sealed partial class LifeSession
         var c = Character;
         if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮" or "手足" or "偷情")
             return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
-        if (condition.Key is "組織" or "叛逃")
-            return HoldsOrg(condition); // 組-1、組-6
+        if (condition.Key is "組織" or "叛逃" or "吃住" or "探親")
+            return HoldsOrg(condition); // 組-1、組-6～組-8
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
         {
