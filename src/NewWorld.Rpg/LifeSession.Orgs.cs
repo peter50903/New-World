@@ -1,0 +1,312 @@
+using WorldSimulation.Core.World.Demo;
+
+namespace NewWorld.Rpg;
+
+/// <summary>New-World 組-1～組-6：效忠的重心、在組織裡的重心選單、正規與非正規脫離、叛逃與追兵。</summary>
+public sealed partial class LifeSession
+{
+    /// <summary>組-1：現在在不在這個組織裡（照各自的狀態：騎士團、記號、商號、行當、宮廷的職位）。</summary>
+    internal bool InOrg(string org) => org switch
+    {
+        "騎士團" => OrderFaith is not null,
+        "軍隊" => Character.Flags.Contains("從軍"),
+        "傭兵團" => Character.Flags.Contains("傭兵"),
+        "神殿" => Character.Flags.Contains("祭司"),
+        "商會" => Character.House.Length > 0,
+        "匠人" => Character.Craft.Length > 0,
+        "宮廷" => Character.Court.Length > 0,
+        _ => false,
+    };
+
+    /// <summary>組-1：目前效忠的組織的資料（沒有＝null）。</summary>
+    private OrgInfo? Loyal => Character.Loyalty.Length == 0 ? null : Orgs.Of(Character.Loyalty);
+
+    /// <summary>
+    /// 組-1：對照現在在哪些組織裡——新加入的記下日子、換成效忠它（成年後重心跟著換）；離開了的劃掉，效忠的換成還在的、最近加入的那一個。
+    /// 每次選擇的效果套完之後呼叫。
+    /// </summary>
+    private void SyncOrgs(List<string> result)
+    {
+        var c = Character;
+        foreach (var org in Orgs.All.Select(o => o.Name))
+        {
+            var member = InOrg(org);
+            if (member && !c.OrgJoined.ContainsKey(org))
+            {
+                c.OrgJoined[org] = _days;
+                Swear(Orgs.Of(org)!, result);
+            }
+            else if (!member && c.OrgJoined.Remove(org) && c.Loyalty == org)
+            {
+                c.Loyalty = c.OrgJoined.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).FirstOrDefault() ?? "";
+                if (Loyal is { } next && Age >= AdultYears)
+                {
+                    _focus = next.Focus;
+                    _focusSinceDay = _days;
+                    result.Add($"你的日子改成圍繞著{next.Name}（人生重心：{next.Focus}）。");
+                }
+            }
+        }
+    }
+
+    /// <summary>組-1：效忠一個組織——成年後人生重心自動換成它的「效忠」重心。</summary>
+    private void Swear(OrgInfo org, List<string> result)
+    {
+        Character.Loyalty = org.Name;
+        if (Age < AdultYears || _focus == org.Focus)
+            return;
+        _focus = org.Focus;
+        _focusSinceDay = _days;
+        _wantFocusChange = false;
+        result.Add($"從此你的日子圍繞著{org.Name}打轉（人生重心換成「{org.Focus}」；想離開可以在重心選單選「{Orgs.LeaveFocus}」）。");
+    }
+
+    /// <summary>組-2：在組織裡，重心只剩效忠、脫離組織與少數不衝突的；不在組織裡，沒有效忠與脫離。</summary>
+    private bool FocusAllowed(LifeFocus f)
+    {
+        var loyal = Loyal;
+        var isLoyalty = Orgs.OfFocus(f.Name) is not null;
+        if (loyal is null)
+            return !isLoyalty && f.Name != Orgs.LeaveFocus;
+        return f.Name == loyal.Focus || f.Name == Orgs.LeaveFocus || Orgs.CompatibleFocuses.Contains(f.Name);
+    }
+
+    /// <summary>組-3：這個重心的事件在目前的重心下會不會出現（效忠的重心帶進和組織生活相合的重心）。</summary>
+    private bool FocusAdmits(string? eventFocus)
+        => eventFocus is null || eventFocus == _focus || Orgs.OfFocus(_focus) is { } org && org.Focuses.Contains(eventFocus);
+
+    /// <summary>組-3：效忠的重心下，寫著這個組織的事件與帶進來的重心事件算對上重心。</summary>
+    private bool OnFocus(LifeEvent e)
+        => e.Focus is not null && e.Focus == _focus
+            || Orgs.OfFocus(_focus) is { } org && (e.Focus is not null && org.Focuses.Contains(e.Focus) || AboutOrg(e, org.Name));
+
+    /// <summary>組-3：事件的條件寫著這個組織。</summary>
+    internal static bool AboutOrg(LifeEvent e, string org)
+        => e.Conditions.Any(c => org switch
+        {
+            "騎士團" => c.Key is "騎士團" && c.Value != "無" && c.Op != "!=" || c.Key is "騎士團階級" or "誓言",
+            "軍隊" => c.Key == "標記" && c.Value == "從軍",
+            "傭兵團" => c.Key == "標記" && c.Value == "傭兵",
+            "神殿" => c.Key == "標記" && c.Value == "祭司",
+            "商會" => c.Key is "商會" && c.Value != "無" && c.Op != "!=" || c.Key == "商會階級",
+            "匠人" => c.Key is "匠人" && c.Value != "無" && c.Op != "!=" || c.Key == "匠人階級",
+            "宮廷" => c.Key is "宮廷" && c.Value != "無" && c.Op != "!=",
+            _ => false,
+        } || c.Key == "組織" && (c.Value == org || c.Value == "任何"));
+
+    // ── 組-4、組-5：脫離組織 ──
+
+    private bool _leaving;
+
+    /// <summary>組-4：正規脫離能不能用（軍隊要服滿年限）。</summary>
+    private bool CanLeaveFormally(OrgInfo org)
+        => org.Name != "軍隊" || _days - Character.OrgJoined.GetValueOrDefault(org.Name, _days) >= Orgs.TempArmyYears * DemoSettlementHistory.DaysPerYear;
+
+    /// <summary>組-4：正規脫離的代價（給玩家看的說明）。</summary>
+    private string FormalCost(OrgInfo org) => org.Name switch
+    {
+        "騎士團" => $"金幣 −{Orgs.TempOrderReturnGold}，功勞歸零",
+        "商會" => HouseMaster ? "收掉自己的商號" : $"金幣 −{Orgs.TempHouseRansomGold}",
+        "匠人" => "手藝還在，但不再是匠人",
+        _ => "沒有代價",
+    };
+
+    private LifePrompt LeavePrompt()
+    {
+        var org = Loyal!;
+        var realm = Places.NameOf(World, Places.RealmOf(World, Here));
+        var lines = new List<string>
+        {
+            $"你在{org.Name}待了 {(_days - Character.OrgJoined.GetValueOrDefault(org.Name, _days)) / DemoSettlementHistory.DaysPerYear} 年。要離開嗎？",
+            "正規離開沒什麼代價；不告而別的人會被通緝，組織也會派人來找你。",
+        };
+        var choices = new List<LifeChoice>();
+        choices.Add(CanLeaveFormally(org)
+            ? new LifeChoice($"{org.FormalLeave}（{FormalCost(org)}）", null, null)
+            : new LifeChoice($"{org.FormalLeave}（要服滿 {Orgs.TempArmyYears} 年，還不能退）", null, null));
+        choices.Add(new LifeChoice($"{org.Desertion}（會被{realm}通緝，{org.Name}會派人追你）", null, null));
+        choices.Add(new LifeChoice("再想想", null, null));
+        return new LifePrompt(Orgs.LeaveFocus, lines, choices);
+    }
+
+    /// <summary>組-4、組-5：脫離組織的選擇（0＝正規、1＝非正規、2＝再想想），之後回到重心選單。</summary>
+    private void ChooseLeave(int index, List<string> result)
+    {
+        _leaving = false;
+        var org = Loyal;
+        if (org is not null && index == 0 && CanLeaveFormally(org))
+            LeaveFormally(org, result);
+        else if (org is not null && index == 1)
+            Desert(org, result);
+        else if (org is not null && index == 0)
+            result.Add($"你還沒服滿 {Orgs.TempArmyYears} 年，上頭不准你退役。");
+        SyncOrgs(result);
+        Split(result); // 介-32：離開的經過是這次選擇的結果
+        _choosingFocus = true;
+        Prompt = FocusPrompt();
+    }
+
+    /// <summary>組-4：正規脫離——照各組織的代價，然後離開（身分照 態-21 變回去）。</summary>
+    private void LeaveFormally(OrgInfo org, List<string> result)
+    {
+        var c = Character;
+        switch (org.Name)
+        {
+            case "騎士團":
+                c.Gold = Math.Max(0, c.Gold - Orgs.TempOrderReturnGold);
+                c.Counters["團功"] = 0;
+                break;
+            case "商會" when !HouseMaster:
+                c.Gold = Math.Max(0, c.Gold - Orgs.TempHouseRansomGold);
+                break;
+        }
+        result.Add(org.Name switch
+        {
+            "騎士團" => "你向團長請求離團，交還了團裡的馬匹與裝備。",
+            "軍隊" => "你服滿了役期，領了退役的文書。",
+            "傭兵團" => "你領完這一季的工錢，向團長道別。",
+            "神殿" => "你脫下祭袍，還俗了。",
+            "商會" => HouseMaster ? "你收掉了自己的商號。" : "你付清了贖身金，離開商會。",
+            "匠人" => "你收起了作坊，把工具一件件包好。",
+            _ => "你辭去了宮裡的職位。",
+        });
+        Character.Biography.Add($"{Age} 歲：{org.FormalLeave}，離開了{org.Name}。");
+        Quit(org, result);
+    }
+
+    /// <summary>組-5：非正規脫離——立刻被當地國度通緝，記下叛逃。</summary>
+    private void Desert(OrgInfo org, List<string> result)
+    {
+        var c = Character;
+        var gold = org.Name switch { "傭兵團" => Orgs.TempMercenaryRunGold, "商會" => Orgs.TempHouseEmbezzleGold, _ => 0 };
+        result.Add(org.Name switch
+        {
+            "騎士團" => "你在夜裡背棄了誓言，牽著馬離開了騎士團。",
+            "軍隊" => "你趁著換崗，丟下兵器逃出了軍營。",
+            "傭兵團" => "你揣著預付的錢，趁夜溜了。",
+            "神殿" => "你沒有跟任何人道別，就離開了神殿。",
+            "商會" => "你帶著帳上的錢，連夜離開了商館。",
+            "匠人" => "你半夜收拾了工具，跑了。",
+            _ => "你換了一身衣服，從側門逃出了宮廷。",
+        });
+        if (gold > 0)
+            Apply(new LifeEffect("金幣", "", gold), result);
+        c.Desertions.Add(new DesertionRecord(org.Name, Places.RealmOf(World, Here), _days));
+        c.Biography.Add($"{Age} 歲：{org.Desertion}，叛離了{org.Name}。");
+        Tally("叛逃");
+        Quit(org, result);
+        Apply(new LifeEffect("通緝", "", 0), result);
+    }
+
+    /// <summary>組-4、組-5：真的離開組織（用各組織原本的離開效果）。</summary>
+    private void Quit(OrgInfo org, List<string> result)
+    {
+        var effect = org.Name switch
+        {
+            "騎士團" => new LifeEffect("離開騎士團", "", 0),
+            "軍隊" => new LifeEffect("移除標記", "從軍", 0),
+            "傭兵團" => new LifeEffect("移除標記", "傭兵", 0),
+            "神殿" => new LifeEffect("移除標記", "祭司", 0),
+            "商會" => new LifeEffect("離開商會", "", 0),
+            "匠人" => new LifeEffect("收起作坊", "", 0),
+            _ => new LifeEffect("離開宮廷", "", 0),
+        };
+        Apply(effect, result);
+    }
+
+    // ── 組-6：叛逃與追兵 ──
+
+    /// <summary>組-6：還沒化解、還沒淡掉的叛逃。</summary>
+    private IEnumerable<DesertionRecord> LiveDesertions
+        => Character.Desertions.Where(d => !d.Atoned && _days - d.Day < Orgs.TempPursuitYears * DemoSettlementHistory.DaysPerYear);
+
+    /// <summary>組-6：這一段遇到追兵的機會（%）——隨時間淡掉；在別的國度減半；離叛逃的國度很遠就沒有。</summary>
+    internal double PursuitPercent()
+    {
+        var best = 0.0;
+        foreach (var d in LiveDesertions)
+        {
+            var fade = 1 - (_days - d.Day) / (double)(Orgs.TempPursuitYears * DemoSettlementHistory.DaysPerYear);
+            if (!FrozenWorld && Places.RealmOf(World, Here) != d.Realm)
+            {
+                if (CellsBetween(Here, d.Realm) >= Orgs.TempFarCells)
+                    continue;
+                fade /= 2;
+            }
+            best = Math.Max(best, Orgs.TempPursuitPercent * fade);
+        }
+        return best;
+    }
+
+    private int CellsBetween(int a, int b)
+    {
+        var settlements = World.Sites.Settlements;
+        if (settlements.FirstOrDefault(s => s.Id == a) is not { } x || settlements.FirstOrDefault(s => s.Id == b) is not { } y)
+            return 0;
+        return Math.Max(Math.Abs(x.Column - y.Column), Math.Abs(x.Row - y.Row));
+    }
+
+    /// <summary>組-6：每段擲一次——追兵找上門時加上世界記號「追兵」（追兵事件像世界事件一樣先排）。</summary>
+    private void RollPursuit()
+    {
+        if (Age >= AdultYears && PursuitPercent() is var p and > 0 && Next(10000) < p * 100)
+            _worldFlags.Add("追兵");
+    }
+
+    /// <summary>組-6：文字裡的 {叛逃組織}——最近一次還沒化解的叛逃（匠人寫成行會）。</summary>
+    private string DesertedText => (LiveDesertions.LastOrDefault()?.Org ?? Character.Desertions.LastOrDefault()?.Org) switch
+    {
+        "匠人" => "行會",
+        null => "你背棄過的人",
+        var org => org,
+    };
+
+    /// <summary>組-6：贖罪——化解最近一次叛逃，撤銷那個國度的通緝。</summary>
+    private void Atone(List<string> result)
+    {
+        var c = Character;
+        if (c.Desertions.LastOrDefault(d => !d.Atoned) is not { } d)
+            return;
+        d.Atoned = true;
+        c.Wanted.RemoveAll(w => w.Realm == d.Realm);
+        c.Biography.Add($"{Age} 歲：向{d.Org}贖了罪，過去的叛逃一筆勾銷。");
+        result.Add($"你和{d.Org}之間的事，總算了結了。");
+    }
+
+    /// <summary>組-5：事件裡用非正規手段離開目前效忠的組織（效果「叛逃」）。</summary>
+    private void DesertByEvent(List<string> result)
+    {
+        if (Loyal is { } org)
+            Desert(org, result);
+    }
+
+    /// <summary>條件「組織」「叛逃」。</summary>
+    private bool HoldsOrg(LifeCondition condition) => condition.Key switch
+    {
+        "組織" => condition.Value switch
+        {
+            "無" => Character.Loyalty.Length == 0,
+            "任何" => Character.Loyalty.Length > 0,
+            var v => v.Split('|').Contains(Character.Loyalty),
+        },
+        _ => condition.Value switch
+        {
+            "無" => !LiveDesertions.Any(),
+            "任何" => LiveDesertions.Any(),
+            var v => LiveDesertions.Any(d => v.Split('|').Contains(d.Org)),
+        },
+    };
+
+    internal void SyncOrgsForTest() => SyncOrgs(new List<string>());
+
+    internal void OpenFocusMenuForTest()
+    {
+        _current = null;
+        _choosingFocus = true;
+        Prompt = FocusPrompt();
+    }
+
+    internal void PassYearsForTest(int years) => _days += years * DemoSettlementHistory.DaysPerYear;
+
+    internal void DesertForTest() => DesertByEvent(new List<string>());
+}
