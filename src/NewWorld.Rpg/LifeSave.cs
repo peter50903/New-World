@@ -72,6 +72,11 @@ public sealed record LifeSaveData
 
     /// <summary>謀-1、謀-2：宮廷的職位與陰謀（舊存檔沒有＝沒有）。</summary>
     public string? Court { get; init; }
+
+    /// <summary>組-1、組-5：效忠的組織、加入的日子、叛逃紀錄（舊存檔沒有＝空）。</summary>
+    public string? Loyalty { get; init; }
+    public Dictionary<string, int>? OrgJoined { get; init; }
+    public List<DesertionSave>? Desertions { get; init; }
     public string? Scheme { get; init; }
     public int SchemeSeat { get; init; }
     public string? SchemeVictim { get; init; }
@@ -149,6 +154,12 @@ public sealed record LifeSaveData
 
     /// <summary>承-20：上一次遇到邂逅的日子（舊存檔沒有＝-1）。</summary>
     public int LastCourtDay { get; init; } = -1;
+
+    /// <summary>人-19：這一段出了大事的人（在人物清單裡的位置；沒有＝-1）。</summary>
+    public int Troubled { get; init; } = -1;
+    /// <summary>組-7：上次告假回家的日子、這一段是不是在探親。</summary>
+    public int LastLeaveDay { get; init; }
+    public bool OnLeave { get; init; }
     public bool WantFocusChange { get; init; }
 
     /// <summary>介-10：存檔時畫面上的事件（null＝在選人生重心）。</summary>
@@ -330,6 +341,9 @@ public sealed partial class LifeSession
             Enchants = c.Enchants.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}|{kv.Value}").ToArray(),
             Relics = c.Relics.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}|{kv.Value}").ToArray(),
             Court = c.Court,
+            Loyalty = c.Loyalty,
+            OrgJoined = new Dictionary<string, int>(c.OrgJoined),
+            Desertions = c.Desertions.Select(d => new DesertionSave(d.Org, d.Realm, d.Day, d.Atoned)).ToList(),
             Scheme = c.Scheme,
             SchemeSeat = c.SchemeSeat,
             SchemeVictim = c.SchemeVictim,
@@ -378,6 +392,9 @@ public sealed partial class LifeSession
             Focus = _focus,
             FocusSinceDay = _focusSinceDay,
             LastCourtDay = _lastCourtDay,
+            Troubled = _troubled is null ? -1 : c.People.IndexOf(_troubled),
+            LastLeaveDay = _lastLeaveDay,
+            OnLeave = _onLeave,
             WantFocusChange = _wantFocusChange,
             Screen = _current is { } e
                 ? new EventScreenSave(e.Id, Prompt.Title, Prompt.Lines.ToArray(),
@@ -456,6 +473,13 @@ public sealed partial class LifeSession
         foreach (var pair in (data.Relics ?? Array.Empty<string>()).Select(x => x.Split('|')).Where(x => x.Length == 2))
             c.Relics[pair[0]] = pair[1];
         c.Court = data.Court is { } post && Court.Posts.Contains(post) ? post : "";
+        c.Loyalty = data.Loyalty is { } loyal && Orgs.Of(loyal) is not null ? loyal : "";
+        foreach (var (org, day) in data.OrgJoined ?? new Dictionary<string, int>())
+            if (Orgs.Of(org) is not null)
+                c.OrgJoined[org] = day;
+        foreach (var d in data.Desertions ?? new List<DesertionSave>())
+            if (Orgs.Of(d.Org) is not null)
+                c.Desertions.Add(new DesertionRecord(d.Org, d.Realm, d.Day) { Atoned = d.Atoned });
         c.Scheme = data.Scheme is { } scheme && Court.Targets.Contains(scheme) ? scheme : "";
         c.SchemeSeat = c.Scheme.Length == 0 ? 0 : data.SchemeSeat;
         c.SchemeVictim = c.Scheme.Length == 0 ? "" : data.SchemeVictim ?? "";
@@ -500,13 +524,16 @@ public sealed partial class LifeSession
         _focus = data.Focus;
         _focusSinceDay = data.FocusSinceDay;
         _lastCourtDay = data.LastCourtDay;
+        _troubled = data.Troubled >= 0 && data.Troubled < c.People.Count ? c.People[data.Troubled] : null; // 人-19
+        _lastLeaveDay = data.LastLeaveDay;
+        _onLeave = data.OnLeave;
         _wantFocusChange = data.WantFocusChange;
         if (data.Screen is { } screen)
         {
             // 介-10：讀回事件畫面，一字不差（不重新抽人物、不重算選項）。
             var e = _catalog.Events.First(x => x.Id == screen.EventId);
             _current = e;
-            _currentOptions = screen.OptionNos.Select(no => e.Options.First(o => o.No == no)).ToArray();
+            _currentOptions = screen.OptionNos.Select(no => RestoreOption(e, no)).ToArray(); // 組-9
             _currentUses = screen.Uses.ToArray();
             _bound = screen.Bound >= 0 && screen.Bound < c.People.Count ? c.People[screen.Bound] : null;
             _currentNewsText = screen.NewsText;
@@ -542,3 +569,6 @@ public sealed record ChildSave(string Name, DemoTempSex Sex, int BirthWorldDay, 
 
 /// <summary>介-13：存檔欄位的摘要。</summary>
 public sealed record SaveSummary(string Name, string Race, int Age, string Rank, DateTime SavedAt);
+
+/// <summary>組-5：存檔裡的一次叛逃。</summary>
+public sealed record DesertionSave(string Org, int Realm, int Day, bool Atoned);
