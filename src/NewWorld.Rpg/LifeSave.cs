@@ -155,6 +155,8 @@ public sealed record LifeSaveData
     /// <summary>承-20：上一次遇到邂逅的日子（舊存檔沒有＝-1）。</summary>
     public int LastCourtDay { get; init; } = -1;
 
+    /// <summary>人-19：這一段出了大事的人（在人物清單裡的位置；沒有＝-1）。</summary>
+    public int Troubled { get; init; } = -1;
     /// <summary>組-7：上次告假回家的日子、這一段是不是在探親。</summary>
     public int LastLeaveDay { get; init; }
     public bool OnLeave { get; init; }
@@ -390,6 +392,7 @@ public sealed partial class LifeSession
             Focus = _focus,
             FocusSinceDay = _focusSinceDay,
             LastCourtDay = _lastCourtDay,
+            Troubled = _troubled is null ? -1 : c.People.IndexOf(_troubled),
             LastLeaveDay = _lastLeaveDay,
             OnLeave = _onLeave,
             WantFocusChange = _wantFocusChange,
@@ -521,6 +524,7 @@ public sealed partial class LifeSession
         _focus = data.Focus;
         _focusSinceDay = data.FocusSinceDay;
         _lastCourtDay = data.LastCourtDay;
+        _troubled = data.Troubled >= 0 && data.Troubled < c.People.Count ? c.People[data.Troubled] : null; // 人-19
         _lastLeaveDay = data.LastLeaveDay;
         _onLeave = data.OnLeave;
         _wantFocusChange = data.WantFocusChange;
