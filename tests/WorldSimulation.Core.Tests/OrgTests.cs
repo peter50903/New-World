@@ -196,4 +196,34 @@ public sealed class OrgTests
         Assert.Equal("匠人", t.Character.Loyalty);
         Assert.False(t.Resident);
     }
+
+    [Fact]
+    public void InAnOrgYouOnlyPickUpTheBasicsUnlessYouLeave()
+    {
+        // 組-9：傭兵團的人遇到老醫者收學徒——只學點皮毛（醫藥熟練），或先離開再正式拜師。
+        var healer = LifeCatalog.Default.Events.First(e => e.Id == "Z2_A");
+        int Find(LifeSession x, string start)
+            => x.Prompt.Choices.ToList().FindIndex(c => LifeText.Plain(c.Text).StartsWith(start, StringComparison.Ordinal));
+        var s = Adult();
+        s.ApplyForTest("標記:傭兵");
+        s.SyncOrgsForTest();
+        s.PresentForTest(healer);
+        var texts = s.Prompt.Choices.Select(c => LifeText.Plain(c.Text)).ToList();
+        Assert.Contains("跟他學（只學點皮毛）", texts);
+        Assert.Contains(texts, t => t.StartsWith("離開傭兵團", StringComparison.Ordinal));
+        Assert.Contains("不學", texts); // 不入行的選項不變
+        s.Choose(Find(s, "跟他學（只學點皮毛）"));
+        Assert.DoesNotContain("醫者", s.Character.Flags);
+        Assert.Contains("醫藥", s.Character.Proficiencies);
+        Assert.Equal("傭兵團", s.Character.Loyalty);
+
+        var t = Adult();
+        t.ApplyForTest("標記:傭兵");
+        t.SyncOrgsForTest();
+        t.PresentForTest(healer);
+        t.Choose(Find(t, "離開傭兵團"));
+        Assert.Contains("醫者", t.Character.Flags);
+        Assert.Equal("", t.Character.Loyalty);
+        Assert.False(t.HoldsForTest("叛逃=任何")); // 傭兵團可以正規離開
+    }
 }

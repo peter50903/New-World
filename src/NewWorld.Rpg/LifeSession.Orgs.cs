@@ -129,6 +129,68 @@ public sealed partial class LifeSession
     /// <summary>組-7：住在組織裡、又沒在探親時，家鄉的事件不會出現。</summary>
     private bool AwayFromHome(LifeEvent e) => Resident && !_onLeave && HomeScene(e);
 
+    // ── 組-9：在組織裡遇到入行的機會 ──
+
+    /// <summary>組-9：這個選項的成功效果裡，入的是另一個組織或行當（不是現在效忠的）。</summary>
+    private (string Career, string Skill)? OtherEntry(LifeEventOption o)
+        => Loyal is { } org ? o.Success.Select(Orgs.Entry).FirstOrDefault(x => x is { } y && y.Career != org.Name) : null;
+
+    /// <summary>組-9：對方受過你的恩（找上門的人好感夠高或是摯友），可以兼學。</summary>
+    private bool OwesYou => _bound is { } p && (p.Opinion >= Orgs.TempMentorOpinion || p.Relation == "摯友");
+
+    /// <summary>
+    /// 組-9：在組織裡遇到入行的機會——原本的選項換成「只學點皮毛」（得到相關技能的熟練，不入行），
+    /// 另外多一個「先離開○○，再入行」（正規離開；不能正規離開時是叛逃）。對方受過你的恩就照原本的選項。
+    /// </summary>
+    private IEnumerable<LifeEventOption> OrgEntryOptions(LifeEventOption o)
+    {
+        if (OtherEntry(o) is not { } entry || OwesYou)
+        {
+            yield return o;
+            yield break;
+        }
+        yield return Shallow(o, entry.Skill);
+        yield return LeaveThenEnter(o);
+    }
+
+    private LifeEventOption Shallow(LifeEventOption o, string skill)
+        => o with
+        {
+            No = o.No + Orgs.ShallowNo,
+            Text = o.Text + "（只學點皮毛）",
+            Success = o.Success.Where(x => Orgs.Entry(x) is null).Append(new LifeEffect("熟練", skill, 0)).ToArray(),
+            SuccessText = $"你還在{Character.Loyalty}裡，只能學到一些粗淺的本事。",
+        };
+
+    private LifeEventOption LeaveThenEnter(LifeEventOption o)
+    {
+        var org = Loyal!;
+        var formal = CanLeaveFormally(org);
+        return o with
+        {
+            No = o.No + Orgs.LeaveNo,
+            Text = formal ? $"離開{org.Name}（{org.FormalLeave}），{o.Text}" : $"偷偷離開{org.Name}（{org.Desertion}，會被通緝），{o.Text}",
+            Success = o.Success.Prepend(new LifeEffect(formal ? "正規脫離" : "叛逃", "", 0)).ToArray(),
+        };
+    }
+
+    /// <summary>組-9：存檔讀回時，依序號重建只學皮毛、先離開再入行的選項。</summary>
+    internal LifeEventOption RestoreOption(LifeEvent e, int no)
+    {
+        if (no >= Orgs.LeaveNo)
+            return LeaveThenEnter(e.Options.First(o => o.No == no - Orgs.LeaveNo));
+        if (no >= Orgs.ShallowNo && e.Options.First(o => o.No == no - Orgs.ShallowNo) is var original && OtherEntry(original) is { } entry)
+            return Shallow(original, entry.Skill);
+        return e.Options.First(o => o.No == no);
+    }
+
+    /// <summary>組-9：效果「正規脫離」（先離開再入行的選項用）。</summary>
+    private void LeaveByEvent(List<string> result)
+    {
+        if (Loyal is { } org)
+            LeaveFormally(org, result);
+    }
+
     // ── 組-4、組-5：脫離組織 ──
 
     private bool _leaving;
