@@ -1078,7 +1078,7 @@ public partial class Main : Control
 
     private static readonly (string Name, Key Key)[] Pages =
     {
-        ("角色", Key.C), ("道具", Key.I), ("人物", Key.P), ("偉業", Key.D), ("史書", Key.H), ("年表", Key.T), ("設定", Key.O),
+        ("角色", Key.C), ("道具", Key.I), ("人物", Key.P), ("偉業", Key.D), ("史書", Key.H), ("年表", Key.T), ("市集", Key.B), ("設定", Key.O),
     };
 
     private const int HistoryPage = 4;
@@ -1097,7 +1097,7 @@ public partial class Main : Control
         var header = new HBoxContainer();
         _menuTitle = new Label { ThemeTypeVariation = "HeaderLarge", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         header.AddChild(_menuTitle);
-        header.AddChild(new Label { Text = "C I P D H T O 切換　Esc 關閉", ThemeTypeVariation = "Dim", SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        header.AddChild(new Label { Text = "C I P D H T B O 切換　Esc 關閉", ThemeTypeVariation = "Dim", SizeFlagsVertical = SizeFlags.ShrinkCenter });
         column.AddChild(header);
         _pages.Clear();
         RichTextLabel Page()
@@ -1113,6 +1113,9 @@ public partial class Main : Control
         _deeds = Page();
         _history = Page();
         _timeline = Page(); // 介-19
+        var market = MarketPageControl(); // 市-1
+        column.AddChild(market);
+        _pages.Add(market);
         // 設定：字級、逐字、提示、怎麼玩。
         var settings = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
         settings.AddThemeConstantOverride("separation", 12);
@@ -1178,6 +1181,8 @@ public partial class Main : Control
         MarkPageButtons();
         if (page == HistoryPage)
             _ = RefreshHistory();
+        if (page == MarketPage)
+            RefreshMarket();
     }
 
     private void ClosePage()
@@ -1790,6 +1795,9 @@ public partial class Main : Control
             // 介-11、介-12、介-25：每一頁選單都畫得出來、史書讀得完、字級能調；選單開著時數字鍵不選選項。
             for (var page = 0; page < Pages.Length; page++)
                 OpenPage(page);
+            // 市-1：成年之後市集頁有東西可買。
+            if (!_session.Ended && _session.Age >= _session.AdultYears && !MarketShowsGoods)
+                throw new InvalidOperationException("市集頁沒有東西");
             OpenPage(HistoryPage);
             if (_digest is not null)
                 await _digest;

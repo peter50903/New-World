@@ -191,6 +191,7 @@ public static class Playtest
                         if (options.Live && options.LivePeriods > 0 && ++adultPeriods > options.LivePeriods)
                             break;
                     }
+                    Shop(session); // 市-1：傷重、染疫、被詛咒時上市集花錢
                     report.Chose(session); // 參-19：這個選擇是什麼
                     var pick = Pick(session, policy, random);
                     // 參-16：這個選擇帶來的偉業與道具記在哪個事件、哪個選項上。
@@ -242,6 +243,32 @@ public static class Playtest
     internal static string PolicyName(Policy p) => p switch { Policy.Good => "偏好善行", Policy.Evil => "偏好惡行", _ => "隨便選" };
 
     /// <summary>六成照玩法挑最合的選項，四成隨便選（人生重心一律隨便選）。</summary>
+    /// <summary>【TEMP】市-1：試玩器的人健康低於上限的幾成（%）時，會上市集找醫者。</summary>
+    public const int TempShopHealthPercent = 50;
+
+    /// <summary>市-1、市-6：試玩器的人每段逛一次市集：染疫找法師、被詛咒找神官、傷重找醫者（錢夠才做）。</summary>
+    private static void Shop(LifeSession session)
+    {
+        if (!session.CanShop || !session.OpenMarket())
+            return;
+        var c = session.Character;
+        foreach (var want in new[] { "瘟疫", "解咒", "治傷" })
+        {
+            if (want == "治傷" && c.Health * 100 >= session.MaxHealth * TempShopHealthPercent)
+                continue;
+            var offers = session.MarketOffers();
+            for (var i = 0; i < offers.Count; i++)
+            {
+                if ((offers[i].Name == want || offers[i].Kind == want) && offers[i].Price <= c.Gold)
+                {
+                    session.MarketDeal(i);
+                    break;
+                }
+            }
+        }
+        session.CloseMarket();
+    }
+
     private static int Pick(LifeSession session, Policy policy, Dice random)
     {
         var count = session.Prompt.Choices.Count;

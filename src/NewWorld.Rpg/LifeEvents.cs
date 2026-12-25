@@ -363,6 +363,9 @@ public sealed record GlossaryEntry(string Category, string Name, string Descript
     /// <summary>物-4：世界道具對應的屬性（不是＝空）。</summary>
     public string World { get; init; } = "";
 
+    /// <summary>市-2：市集會擺出來賣（「市集」欄＝是；傳說、神器、世界道具、詛咒道具不行）。</summary>
+    public bool Market { get; init; }
+
     /// <summary>物-1：穿戴的裝備（武器、護甲、飾品）。</summary>
     public bool Wearable => Slot is "武器" or "護甲" or "飾品";
 }
@@ -580,6 +583,10 @@ public sealed class LifeCatalog
                     throw new InvalidDataException($"{where}：稀有度須是 {string.Join("、", Gear.Rarities)}。");
                 if (world.Length > 0 && Rules.ParseAbility(world) is null)
                     throw new InvalidDataException($"{where}：世界道具要對應六屬性之一。");
+                // 市-2：市集賣的道具最多極稀有，不能是世界道具或詛咒道具。
+                if (g.GetValueOrDefault("市集", "") is { Length: > 0 } market
+                    && (market != "是" || Array.IndexOf(Gear.Rarities.ToArray(), rarity) > 3 || world.Length > 0 || g.GetValueOrDefault("詛咒", "") == "是"))
+                    throw new InvalidDataException($"{where}：「市集」欄只能填「是」，而且只給極稀有以下、不是世界道具也沒有詛咒的道具。");
             }
             // 生-12：特質的稀有度。
             if (g["類別"] == "特質")
@@ -590,7 +597,7 @@ public sealed class LifeCatalog
                     throw new InvalidDataException($"{where}：特質的稀有度須是 {string.Join("、", LifeSession.TraitRarities)}。");
             }
             if (!terms.TryAdd((g["類別"], g["名稱"]), new GlossaryEntry(g["類別"], g["名稱"], g["說明"], bonuses)
-                { Consume = consume, Slot = slot, Rarity = rarity, Cursed = g.GetValueOrDefault("詛咒", "") == "是", World = world }))
+                { Consume = consume, Slot = slot, Rarity = rarity, Cursed = g.GetValueOrDefault("詛咒", "") == "是", World = world, Market = g.GetValueOrDefault("市集", "") == "是" }))
                 throw new InvalidDataException($"{where}：重複。");
         }
         foreach (var skill in Rules.Skills)

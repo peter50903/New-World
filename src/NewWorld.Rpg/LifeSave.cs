@@ -149,6 +149,10 @@ public sealed record LifeSaveData
 
     /// <summary>承-20：上一次遇到邂逅的日子（舊存檔沒有＝-1）。</summary>
     public int LastCourtDay { get; init; } = -1;
+
+    /// <summary>市-1、市-5：上次逛市集的日子、雇來的人與工錢（舊存檔沒有＝沒有）。</summary>
+    public int MarketVisitDay { get; init; } = -1;
+    public Dictionary<string, int>? Hired { get; init; }
     public bool WantFocusChange { get; init; }
 
     /// <summary>介-10：存檔時畫面上的事件（null＝在選人生重心）。</summary>
@@ -378,6 +382,8 @@ public sealed partial class LifeSession
             Focus = _focus,
             FocusSinceDay = _focusSinceDay,
             LastCourtDay = _lastCourtDay,
+            MarketVisitDay = _marketVisitDay,
+            Hired = new Dictionary<string, int>(c.Hired),
             WantFocusChange = _wantFocusChange,
             Screen = _current is { } e
                 ? new EventScreenSave(e.Id, Prompt.Title, Prompt.Lines.ToArray(),
@@ -500,6 +506,11 @@ public sealed partial class LifeSession
         _focus = data.Focus;
         _focusSinceDay = data.FocusSinceDay;
         _lastCourtDay = data.LastCourtDay;
+        _marketVisitDay = data.MarketVisitDay;
+        _marketOpen = _marketVisitDay >= 0 && _marketVisitDay == _days; // 市-1：存檔時正在逛
+        foreach (var (name, wage) in data.Hired ?? new Dictionary<string, int>())
+            if (c.Followers.Contains(name))
+                c.Hired[name] = wage;
         _wantFocusChange = data.WantFocusChange;
         if (data.Screen is { } screen)
         {

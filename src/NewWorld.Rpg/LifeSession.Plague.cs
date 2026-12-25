@@ -115,7 +115,7 @@ public sealed partial class LifeSession
         if (c.Flags.Contains("醫者") && Next(100) < Plague.TempHealPercent)
         {
             Tally("救治");
-            c.Gold += Plague.TempHealGold;
+            SideIncome(Plague.TempHealGold);
         }
     }
 

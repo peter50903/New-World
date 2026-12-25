@@ -72,7 +72,7 @@ public sealed partial class LifeSession
         foreach (var g in Guilds.All)
         {
             if (Character.Flags.Contains(g.LeaderFlag))
-                Character.Gold += g.Income;
+                SideIncome(g.Income);
             else if (Character.Flags.Contains(g.Flag) && Next(100) < Guilds.TempErrandPercent)
                 Tally(g.Fame);
         }

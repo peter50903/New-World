@@ -90,6 +90,9 @@ public sealed class Character
     /// <summary>態-16：部屬（收來的奴隸、追隨者），加成和道具一樣常駐。</summary>
     public List<string> Followers { get; } = new();
 
+    /// <summary>市-5：在市集雇來的人與每段的工錢（也在 Followers 裡）。</summary>
+    public Dictionary<string, int> Hired { get; } = new(StringComparer.Ordinal);
+
     /// <summary>職-5：稱號（走完職業路線得到，有好有壞；加成常駐）。</summary>
     public List<string> Titles { get; } = new();
 

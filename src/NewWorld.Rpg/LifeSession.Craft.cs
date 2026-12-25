@@ -151,7 +151,7 @@ public sealed partial class LifeSession
         if (!c.Alive || c.Craft.Length == 0 || Next(100) >= Craft.TempCommissionPercent)
             return;
         Tally("作品");
-        c.Gold += Craft.TempCommissionGold * (CraftLevel + 1);
+        SideIncome(Craft.TempCommissionGold * (CraftLevel + 1));
     }
 
     /// <summary>匠-1～匠-5：角色窗【匠人】（不是匠人、沒有傳說武具＝空）。</summary>
