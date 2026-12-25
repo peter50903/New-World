@@ -2,6 +2,8 @@ using System.Linq;
 using Godot;
 using NewWorld.Rpg;
 
+namespace NewWorld.GodotClient;
+
 /// <summary>New-World 市-1～市-7：功能列的「市集」——買賣、找老師、雇人、治療、解咒。</summary>
 public partial class Main
 {
