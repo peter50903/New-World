@@ -691,6 +691,7 @@
 | `src/NewWorld.Rpg/LifeSession.Deeds.cs` | 5 | New-World 業-4～業-7、業-10：偉業門檻（含後宮之主）；名聲換成功率；惡名震懾機率 |
 | `godot/Scripts/Main.cs` | 3 | New-World 介-12、介-13：字級範圍與級距（像素字 18／24／30，預設 24）、存檔格數；介-15、介-17：成功率顏色門檻、逐字顯示速度；介-24：指令窗最高佔右邊一欄的 55%（多的捲動） |
 | `godot/Scripts/Main.Dice.cs` | 1 | New-World 介-33：擲骰動畫的翻滾時間、換數字的間隔、每項加值之間、亮出成敗後停多久 |
+| `godot/Scripts/SceneArt.cs` | 1 | New-World 介-30：第二版場景圖放大幾倍 |
 | `godot/Scripts/Pixel.cs` | 1 | New-World 介-24、介-26：像素介面配色、道具窗格數（16 格、每列 8 格）、場景圖放大倍數（3）、視窗間距 |
 | `godot/Scripts/Main.Map.cs` | 1 | New-World 介-18：地圖圖例最多幾個國度、每格像素範圍；縮放每次幾倍（1.5）、放大最多每格幾像素（40） |
 | `src/NewWorld.Rpg/LifeSession.Pages.cs` | 1 | New-World 介-11：史書分頁列幾個國度、幾條大事、看幾年 |
@@ -717,6 +718,7 @@
 | `src/NewWorld.Rpg/Coherence.cs` | 1 | New-World 組-10：檢查器把多少金幣以上算有錢 |
 | `src/NewWorld.Rpg/Court.cs` | 1 | New-World 謀-2～謀-5：陰謀進度多少能動手、每段走漏的機會；有權有勢的人被盯上的機會、中毒扣的健康；「毒師」要毒殺幾個人 |
 | `src/NewWorld.Rpg/Craft.cs` | 2 | New-World 匠-2、匠-4：各名號做得出的最高品質；接委託的機會與錢、附魔加的技能點（名號門檻移到 config/rpg/professions.csv，職-6） |
+| `src/NewWorld.Rpg/SceneKind.cs` | 1 | New-World 介-30：場景圖的夜晚、黃昏關鍵字 |
 | `src/NewWorld.Rpg/Seafaring.cs` | 2 | New-World 海-3～海-8：船級加的成功率、快船逃走的加成、海戰打輸沉船的機會；大副的聲望門檻、私掠船長要劫掠幾次、海盜每段出海的機會與船長的分紅 |
 | `src/NewWorld.Rpg/Arena.cs` | 1 | New-World 鬥-2、鬥-3：比武大會被打倒時落下殘疾的機會（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/LifeSession.Cults.cs` | 1 | New-World 教-8：當地邪教的門檻（說明） |

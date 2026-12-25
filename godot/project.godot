@@ -1,4 +1,4 @@
-; New-World：Godot 4.7.2 .NET 像素時代風格的文字介面（企劃書 介-、時-10；介-23 基準 1280×720、只照整數倍放大、貼圖不糊）。
+; New-World：Godot 4.7.2 .NET 像素時代風格的文字介面（企劃書 介-、時-10；介-23 基準 1280×720；介-34 預設填滿視窗，設定可改清晰像素）。
 ; 規則與資料都在 src/NewWorld.Rpg 與 src/WorldSimulation.Core，這裡只負責呈現與送出選擇。
 
 config_version=5
@@ -14,7 +14,7 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/stretch/scale_mode="integer"
+window/stretch/scale_mode="fractional"
 
 [dotnet]
 project/assembly_name="NewWorld.Godot"
