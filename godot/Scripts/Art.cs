@@ -597,12 +597,17 @@ public static class Art
     /// <summary>指令窗的 ▶ 游標（放大 3 倍）。</summary>
     public static Texture2D Cursor => _cursor ??= Draw(CursorRows, 3);
 
-    /// <summary>介-30：有沒有這張場景圖。</summary>
-    public static bool HasScene(string kind) => Scenes.ContainsKey(kind);
+    /// <summary>介-30：有沒有這張場景圖（第二版樣張或舊的方塊圖）。</summary>
+    public static bool HasScene(string kind) => SceneArt.Has(kind) || Scenes.ContainsKey(kind);
+
+    /// <summary>介-30：照事件的樣子（時間、季節、時局、霧）取場景圖；第二版樣張還沒畫的場景用舊圖。</summary>
+    public static Texture2D Scene(NewWorld.Rpg.SceneLook look) => SceneArt.Has(look.Kind) ? SceneArt.Render(look) : Scene(look.Kind);
 
     /// <summary>介-24、介-30：場景小圖（160×88 放大 3 倍；沒有這張圖時用村莊）。</summary>
     public static Texture2D Scene(string kind)
     {
+        if (SceneArt.Has(kind))
+            return SceneArt.Render(new NewWorld.Rpg.SceneLook(kind, "白天", "夏", "", false));
         if (!Scenes.ContainsKey(kind))
             kind = "村莊";
         if (!SceneCache.TryGetValue(kind, out var texture))
