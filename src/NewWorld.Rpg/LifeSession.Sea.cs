@@ -81,7 +81,7 @@ public sealed partial class LifeSession
             return;
         if (Next(100) < Seafaring.TempVoyagePercent)
             Tally("海盜聲望");
-        c.Gold += Seafaring.Tier(c.Ship) * Seafaring.TempShareGold;
+        SideIncome(Seafaring.Tier(c.Ship) * Seafaring.TempShareGold);
     }
 
     /// <summary>海-2：船沉了（沒有船＝沒事）。</summary>

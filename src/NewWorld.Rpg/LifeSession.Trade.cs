@@ -322,7 +322,7 @@ public sealed partial class LifeSession
         if (c.House.Length > 0 && Next(100) < Trade.TempBusinessPercent)
         {
             Tally("商譽"); // 商-1：商會的人平常做成的生意
-            c.Gold += Trade.TempBusinessGold;
+            SideIncome(Trade.TempBusinessGold);
             Tally("商利", Trade.TempBusinessGold);
         }
         foreach (var stake in c.Stakes.ToList())
@@ -339,7 +339,7 @@ public sealed partial class LifeSession
             else if (roll < lost + pay)
             {
                 var share = stake.Amount * dividend / 100;
-                c.Gold += share;
+                SideIncome((int)share);
                 Tally("商利", (int)share);
             }
         }

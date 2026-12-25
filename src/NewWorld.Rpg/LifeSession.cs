@@ -79,7 +79,15 @@ public sealed partial class LifeSession
     private bool _wantFocusChange;
 
     /// <summary>時-21：自動帶過的平靜時光（段數、收入、開銷、要插在結果的哪一行）。</summary>
-    private int _quietPeriods, _quietIncome, _quietCost, _quietAt;
+    private int _quietPeriods, _quietIncome, _quietCost, _quietWages, _quietAt;
+
+    /// <summary>市-8：每段自己進來的錢（作坊委託、公會、商會生意、分紅、行醫、海盜分贓）也算進這一段的收入，總結的數字才對得上。</summary>
+    private void SideIncome(int amount)
+    {
+        Character.Gold += amount;
+        if (_quietPeriods > 0)
+            _quietIncome += amount;
+    }
 
     /// <summary>事件畫面上的世界消息（存檔用文字存，讀回一字不差）。</summary>
     private string? _currentNewsText, _currentNewsPlace, _currentDisaster;
@@ -368,8 +376,9 @@ public sealed partial class LifeSession
         var days = _quietPeriods * PeriodLength;
         var span = _quietPeriods == 1 ? $"這{Race.PeriodName}"
             : $"這 {((double)days / DemoSettlementHistory.DaysPerYear).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} 年";
-        result.Insert(Math.Min(_quietAt, result.Count), $"{span}你{focus?.Description ?? "過日子"}。收入 {_quietIncome} 金幣，開銷 {_quietCost} 金幣。");
-        _quietPeriods = _quietIncome = _quietCost = 0;
+        var wages = _quietWages > 0 ? $"（其中雇人的工錢 {_quietWages}）" : "";
+        result.Insert(Math.Min(_quietAt, result.Count), $"{span}你{focus?.Description ?? "過日子"}。收入 {_quietIncome} 金幣，開銷 {_quietCost} 金幣{wages}。");
+        _quietPeriods = _quietIncome = _quietCost = _quietWages = 0;
     }
 
     // ── 時間 ──
@@ -640,6 +649,7 @@ public sealed partial class LifeSession
         if (Character.Rank == "奴隸商人")
             income += Math.Max(0, Character.Counters.GetValueOrDefault("奴隸存貨")) / 5;
         var cost = SocialRank.LivingCost(Character.Rank);
+        _marketOpen = false; // 市-1：過了一段，市集收攤
         // 族-11：被排斥的外族處處被多收錢（奴隸沒有開銷）。
         if (cost > 0 && Treated == "排斥")
             cost += Treatment.TempShunnedExtraCost;
@@ -651,12 +661,14 @@ public sealed partial class LifeSession
         cost *= Race.HalfYearsPerPeriod;
         Character.Gold += income;
         Tally("收入", income); // 業-5
+        var wages = PayHirelings(result); // 市-5：雇來的人的工錢
         // 時-21：收支先記著，到事件或下一個畫面時合成一句。
         if (_quietPeriods == 0)
             _quietAt = result.Count;
         _quietPeriods++;
         _quietIncome += income;
-        _quietCost += cost;
+        _quietCost += cost + wages;
+        _quietWages += wages;
         if (Character.Gold < cost)
         {
             Character.Gold = 0;
