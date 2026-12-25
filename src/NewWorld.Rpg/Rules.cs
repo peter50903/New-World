@@ -30,8 +30,8 @@ public static class Rules
         new("欺瞞", Ability.Charisma), new("威嚇", Ability.Charisma), new("表演", Ability.Charisma), new("說服", Ability.Charisma),
     };
 
-    /// <summary>【TEMP】判-6：熟練 +2（專精兩倍）。</summary>
-    public const int TempProficiencyBonus = 2;
+    /// <summary>【TEMP】判-6：熟練 +3（專精兩倍）。2026-12-25 試玩：+2 時戰死從 3.3% 升到 8.4%、騎士從 11% 掉到 8.3%。</summary>
+    public const int TempProficiencyBonus = 3;
 
     /// <summary>判-4：d20。</summary>
     public const int Die = 20;

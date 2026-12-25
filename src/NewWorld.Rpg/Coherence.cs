@@ -73,7 +73,8 @@ public static class Coherence
         var start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
         var world = NewLifeStarter.Start(start).World;
         var focuses = options.Focuses.Count > 0 ? options.Focuses.ToList()
-            : catalog.Focuses.Where(f => f.Ranks.Length == 0 || f.Name == LifeSession.ClimbFocus).Select(f => f.Name).ToList();
+            : catalog.Focuses.Where(f => (f.Ranks.Length == 0 || f.Name == LifeSession.ClimbFocus) && Orgs.OfFocus(f.Name) is null && f.Name != Orgs.LeaveFocus)
+                .Select(f => f.Name).ToList(); // 組-1：效忠的重心是加入組織後自動換的，不另外指定
         var births = options.Births.Count > 0 ? options.Births.ToArray() : Births;
         var flagOdds = new PlaytestOptions();
         var findings = new Dictionary<string, Dictionary<string, Finding>>(StringComparer.Ordinal);
@@ -125,8 +126,8 @@ public static class Coherence
                 if (!WorldOrSituation(e))
                 {
                     general++;
-                    if (e.Focus is not null && e.Focus == s.Focus)
-                        matched++;
+                    if (s.OnFocus(e))
+                        matched++; // 組-3：效忠的重心也算
                     if (s.Relevant(e))
                         relevant++; // 時-23
                 }
@@ -202,7 +203,20 @@ public static class Coherence
             if (!ok && !guaranteed)
                 yield return (Situational(need) ? "處境與身分不合" : "職業不合", $"「{word}」，可是現在是{rank}");
         }
+        // 組-10：窮困口吻的事件，卻給了身上有錢或組織供吃住的人。
+        if (PoorWords.FirstOrDefault(text.Contains) is { } poor && !e.Conditions.Any(c => c.Key == "金幣" && c.Op is "<" or "<=")
+            && (s.Character.Gold >= TempRichGold || s.Resident) && !e.Conditions.Any(c => c.Key == "吃住" && c.Value == "無"))
+            yield return ("窮困口吻，可是有錢或有吃住", $"「{poor}」，金幣 {s.Character.Gold}{(s.Resident ? $"，住在{s.Character.Loyalty}" : "")}");
+        // 組-10：家鄉的事件給了住在組織裡、沒在探親的人（排事件時就會擋掉，這裡是保險）。
+        if (s.Resident && !s.HoldsForTest("探親=是") && LifeSession.HomeScene(e))
+            yield return ("家鄉的事給了住在組織裡的人", $"住在{s.Character.Loyalty}");
     }
+
+    /// <summary>組-10：窮困口吻的字（排隊領救濟、討剩菜、挨餓……）。</summary>
+    private static readonly string[] PoorWords = { "討飯", "發霉的麵包", "剩菜", "餓肚子", "挨餓", "乞討", "要飯", "排隊領" };
+
+    /// <summary>【TEMP】組-10：身上有這麼多金幣就不算窮。</summary>
+    public const int TempRichGold = 30;
 
     /// <summary>參-24：看身分的處境（不是看加入了哪個組織）。</summary>
     private static bool Situational(string need) => need is "軍中" or "店鋪" or "作坊" or "田" or "奴隸" or "神職" or "有家" or "農事" or "當學徒";
@@ -237,7 +251,7 @@ public static class Coherence
         L($"# 銜接檢查（參-24）：{lives} 個人生（種子 {o.Seed}、{o.MapSize}、前史 {o.PrehistoryYears} 年；出身 × 人生重心輪流，凍結的世界）");
         L("");
         L("## 可疑的事件");
-        foreach (var kind in new[] { "平民處境給了貴族", "上流處境給了平民", "處境與身分不合", "職業不合" })
+        foreach (var kind in new[] { "平民處境給了貴族", "上流處境給了平民", "處境與身分不合", "職業不合", "窮困口吻，可是有錢或有吃住", "家鄉的事給了住在組織裡的人" })
         {
             var list = findings.GetValueOrDefault(kind)?.Values.OrderByDescending(f => f.Count).ToList() ?? new List<Finding>();
             L($"\n### {kind}（{list.Count} 種、{list.Sum(f => f.Count)} 次）");
