@@ -15,6 +15,9 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】判-10、戰-11：大失敗挨幾倍的傷；戰力多少以上的強敵（巨龍、惡魔、巨人……）大失敗不給最後的機會。</summary>
     public const int TempBlunderWound = 2, TempDeadlyFoeMight = 7;
 
+    /// <summary>【TEMP】戰-8：最後的機會（背水一戰）多加的檢定加值。2026-12-25 試玩：改 d20 後最後一擊的成功率掉了，戰死從 3.3% 升到 6%。</summary>
+    public const int TempLastStandBonus = 3;
+
     /// <summary>【TEMP】戰-7：失敗效果沒寫健康損失時，一記全傷多少；對方戰力每點加多少。</summary>
     public const int TempBaseWound = 15, TempWoundPerMight = 2;
 
@@ -101,6 +104,8 @@ public sealed partial class LifeSession
         };
         if (use is not null)
             extras = extras.Append((use, UseBonus(use, check))).ToArray();
+        if (f.Phase == FightPhase.LastChance)
+            extras = extras.Append(("背水一戰", TempLastStandBonus)).ToArray(); // 戰-8
         return (check, dc, CheckTarget(f.Event, check) + extras.Sum(x => x.Item2), extras);
     }
 
