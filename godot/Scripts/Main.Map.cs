@@ -7,7 +7,7 @@ namespace NewWorld.GodotClient;
 public partial class Main
 {
     /// <summary>【TEMP】介-18：圖例最多列幾個國度；整張地圖時每格最少、最多幾個像素；放大時每格最多幾個像素、每次放大幾倍。</summary>
-    private const int TempMapLegendRealms = 12, TempMapMinPixels = 3, TempMapMaxPixels = 14, TempMapZoomMaxPixels = 40;
+    private const int TempMapLegendRealms = 12, TempMapMinPixels = 3, TempMapMaxPixels = 40, TempMapZoomMaxPixels = 48;
     private const float TempMapZoomStep = 1.5f;
 
     /// <summary>圖的邊長上限（像素，貼圖不能太大）。</summary>
@@ -20,6 +20,9 @@ public partial class Main
     private WorldMapData? _mapData;
     private IReadOnlyDictionary<int, int>? _mapRealmIndex;
     private List<(string Name, double Column, double Row)> _mapLabels = new();
+
+    /// <summary>介-36：國都的名字（以格為單位，縮放時跟著移）。</summary>
+    private List<(string Name, double Column, double Row, Color Color)> _mapCapitals = new();
     private int _mapPx, _mapFitPx;
     private ScrollContainer? _mapScroll;
     private Control? _mapCanvas;
@@ -41,7 +44,7 @@ public partial class Main
     /// <summary>不屬於任何國度的聚落領地。</summary>
     private static readonly Color FreeLandColor = new(0.86f, 0.82f, 0.70f);
 
-    private static Color RealmColor(int index) => Color.FromHsv(index * 0.618034f % 1f, 0.5f, 0.86f);
+    private static Color RealmColor(int index) => Color.FromHsv(index * 0.618034f % 1f, 0.6f, 0.86f);
 
     private bool MapOpen => _mapLayer is not null && IsInstanceValid(_mapLayer);
 
@@ -147,6 +150,9 @@ public partial class Main
             if (n > 0)
                 _mapLabels.Add((realm.Name, sx / n + 0.5, sy / n + 0.5));
         }
+        // 介-36：國都標出名字。
+        _mapCapitals = data.Sites.Where(s => s.Capital && shown.Any(r => r.Id == s.Realm))
+            .Select(s => ($"★{s.Name}", s.Column + 0.5, s.Row + 1.2, RealmColor(_mapRealmIndex[s.Realm]).Lightened(0.35f))).ToList();
 
         _mapScroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddChild(_mapScroll);
@@ -177,9 +183,21 @@ public partial class Main
         legend.AddChild(_mapZoomLabel);
         legend.AddChild(new Label { Text = "滾輪或＋／－放大縮小，按住左鍵拖曳移動。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         UpdateZoomLabel();
-        legend.AddChild(new Label { Text = "\n── 國度 ──" });
+        // 介-36：你在哪裡、屬於哪個國度。
+        var here = data.Sites.FirstOrDefault(s => s.Column == data.HereColumn && s.Row == data.HereRow);
+        var mine = data.Realms.FirstOrDefault(r => r.Mine);
+        legend.AddChild(new Label
+        {
+            Text = $"\n你在{here?.Name ?? "這裡"}，{(mine is null ? "不屬於任何國度" : $"屬於{mine.Name}")}。",
+            ThemeTypeVariation = "Gold", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        });
+        legend.AddChild(new Label { Text = "\n── 國度（顏色＝勢力範圍）──" });
         foreach (var realm in shown)
-            legend.AddChild(LegendRow(RealmColor(_mapRealmIndex[realm.Id]), $"{(realm.Mine ? "▶ " : "")}{realm.Name}（{realm.Settlements} 座）"));
+        {
+            var capital = data.Sites.FirstOrDefault(s => s.Capital && s.Realm == realm.Id)?.Name;
+            legend.AddChild(LegendRow(RealmColor(_mapRealmIndex[realm.Id]),
+                $"{(realm.Mine ? "▶ " : "")}{realm.Name}（{(capital is null ? "" : $"國都 {capital}，")}{realm.Settlements} 座）"));
+        }
         var rest = data.Realms.Skip(TempMapLegendRealms).ToList();
         if (rest.Count > 0)
             legend.AddChild(new Label { Text = $"其他 {rest.Count} 個國度" });
@@ -193,7 +211,7 @@ public partial class Main
         legend.AddChild(LegendRow(SeaColor, "海與湖"));
         legend.AddChild(LegendRow(RiverColor, "河"));
         legend.AddChild(LegendRow(new Color(0.9f, 0.15f, 0.15f), "你在這裡"));
-        legend.AddChild(new Label { Text = "點越大，聚落越大；白框＝國都。\n細線＝領地之間，粗線＝國界。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        legend.AddChild(new Label { Text = "粗線＝國界，細線＝聚落的領地之間。\n點越大，聚落越大；白框與★＝國都。", AutowrapMode = TextServer.AutowrapMode.WordSmart });
     }
 
     /// <summary>介-18：照目前的每格像素重畫地圖與國度名稱。</summary>
@@ -212,15 +230,21 @@ public partial class Main
         _mapCanvas.CustomMinimumSize = size;
         _mapCanvas.Size = size;
         _mapCanvas.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(image), Size = size, MouseFilter = MouseFilterEnum.Ignore });
+        // 介-36：國名寫大一點，國都的名字小一點（跟著國度的顏色）。
         foreach (var (name, column, row) in _mapLabels)
+            AddMapLabel(name, column, row, Math.Max(16, _fontSize), new Color(1, 1, 1));
+        foreach (var (name, column, row, color) in _mapCapitals)
+            AddMapLabel(name, column, row, Math.Max(12, _fontSize - 6), color);
+
+        void AddMapLabel(string text, double column, double row, int size, Color color)
         {
-            var label = new Label { Text = name, MouseFilter = MouseFilterEnum.Ignore };
-            label.AddThemeFontSizeOverride("font_size", Math.Max(12, _fontSize - 4));
+            var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
+            label.AddThemeFontSizeOverride("font_size", size);
+            label.AddThemeColorOverride("font_color", color);
             label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0));
             label.AddThemeConstantOverride("outline_size", 4);
             _mapCanvas.AddChild(label);
-            label.Position = new Vector2((float)(column * px) - name.Length * label.GetThemeFontSize("font_size") / 2f,
-                (float)(row * px) - label.GetThemeFontSize("font_size"));
+            label.Position = new Vector2((float)(column * px) - text.Length * size / 2f, (float)(row * px) - size);
         }
     }
 

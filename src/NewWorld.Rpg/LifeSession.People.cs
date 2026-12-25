@@ -157,6 +157,7 @@ public sealed partial class LifeSession
     /// <summary>人-5：人物也在過日子——變老、死去、成婚、升遷或落魄；好感慢慢淡回去（人-3）。</summary>
     private void LivePeople(List<string> result)
     {
+        EndTroublePeriod(); // 人-19：上一段的大事問過就過去了
         // 童年一次跳好幾年：照經過了幾段，一段一段過。
         var steps = Math.Clamp((_days - _peopleLastDay) / PeriodLength, 0, 200);
         _peopleLastDay += steps * PeriodLength;
@@ -215,9 +216,15 @@ public sealed partial class LifeSession
                 }
                 else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸") && PNext(1000) < TempPeopleFallPermille)
                 {
+                    p.RankBeforeFall = p.Rank;
                     p.Rank = "流民";
-                    News(p, "家道中落，流落街頭", result);
+                    if (!(now && Trouble(p, "落魄"))) // 人-19：重要的人落魄，換成事件
+                        News(p, "家道中落，流落街頭", result);
+                    else
+                        Character.Biography.Add($"{Age} 歲：{LifeText.Plain(WhoIs(p))}{p.Name}家道中落。");
                 }
+                else if (now)
+                    RollTrouble(p, result); // 人-19
                 MaybeBetray(p, result); // 人-13
                 if (p.Relation == "宿敵")
                     NemesisActs(p, result); // 人-14
@@ -265,8 +272,10 @@ public sealed partial class LifeSession
     {
         p.Alive = false;
         p.Death = cause;
-        if (!quiet)
+        if (!quiet && !Trouble(p, "過世")) // 人-19：重要的人過世，換成事件
             News(p, $"去世了（{cause}）", result, always: true);
+        else if (!quiet)
+            Character.Biography.Add($"{Age} 歲：{LifeText.Plain(WhoIs(p))}{p.Name}去世了（{cause}）。");
         // 承-9：配偶去世，可以再婚；承-14：還有其他配偶的話，年紀最長的成為正室。
         if (p.Kin == "配偶" && Character.Spouse == p.Name)
         {
@@ -422,6 +431,12 @@ public sealed partial class LifeSession
     private void Bind(LifeEvent e)
     {
         _bound = null;
+        // 人-19：重要的人出事的事件，找的就是出事的那個人（過世的人也算）。
+        if (e.Conditions.Any(c => c.Key is "出事" or "宿敵出事") && _troubled is not null)
+        {
+            _bound = _troubled;
+            return;
+        }
         var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
         var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
         var names = e.Conditions.Where(c => c.Key == "人物").Select(c => c.Value).ToList();
@@ -585,6 +600,7 @@ public sealed partial class LifeSession
                 .Replace("{威勢}", "").Replace("{強項}", "").Replace("{弱點}", "");
         var he = Him(p);
         return text.Replace("{人物}", LifeText.Mark("人物", p.Name)).Replace("{他}", he)
+            .Replace("{稱呼}", Calling(p)).Replace("{出事}", TroubleText(p.Trouble)) // 人-19
             .Replace("{上次交手}", Nemesis.LastBout(p, he)) // 人-10
             .Replace("{傷疤}", p.Scars.LastOrDefault() ?? "")
             .Replace("{威勢}", Nemesis.PowerName(p.Power))

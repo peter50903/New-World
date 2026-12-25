@@ -228,6 +228,19 @@ public sealed partial class LifeSession
                 return result;
             }
         }
+        if (_leaving)
+        {
+            ChooseLeave(index, result); // 組-4、組-5
+            return result;
+        }
+        if (_choosingFocus && FocusChoices()[index].Name == Orgs.LeaveFocus)
+        {
+            // 組-4：選了「脫離組織」——先問怎麼離開，再回到重心選單。
+            _choosingFocus = false;
+            _leaving = true;
+            Prompt = LeavePrompt();
+            return result;
+        }
         if (_choosingFocus)
         {
             _choosingFocus = false;
@@ -254,6 +267,7 @@ public sealed partial class LifeSession
             _current = null;
         }
         CheckDeeds(result); // 業-4
+        SyncOrgs(result); // 組-1：加入、離開組織
         Character.Counters["最多金幣"] = (int)Math.Min(int.MaxValue, Math.Max(Character.Counters.GetValueOrDefault("最多金幣"), Character.Gold)); // 業-5
         Split(result);
         if (_fight is not null && Character.Alive)
@@ -300,6 +314,9 @@ public sealed partial class LifeSession
                 Prompt = DeathPrompt();
                 return;
             }
+            // 組-7：這一段中途加入了組織、住進去了——排好的家鄉事件就不會遇到了。
+            while (_pending.Count > 0 && AwayFromHome(_pending.Peek()))
+                _pending.Dequeue();
             if (_pending.Count > 0)
             {
                 FlushQuiet(result);
@@ -425,6 +442,7 @@ public sealed partial class LifeSession
     /// <summary>時-7：世界事件找上玩家（統治者更替、家鄉成廢墟）。</summary>
     private void UpdateWorldFlags()
     {
+        RollPursuit(); // 組-6：叛逃後的追兵
         // 參-11：自動試玩凍結世界時，改由試玩器隨機丟世界記號，讓世界事件也跑得到。
         if (FrozenWorld)
         {
@@ -522,7 +540,7 @@ public sealed partial class LifeSession
 
     /// <summary>時-15：可用的世界記號（給事件撰寫者與驗證器用）。</summary>
     public static IReadOnlyCollection<string> WorldFlags { get; } =
-        WorldNewsMap.Select(m => m.Flag).Append("附近有龍巢").Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Distinct().ToArray();
+        WorldNewsMap.Select(m => m.Flag).Append("附近有龍巢").Append("統治者更替").Append("家鄉成遺跡").Append("建城成功").Append("建城失敗").Append("出兵未成").Append("親友出事").Append("追兵").Distinct().ToArray(); // 人-19
 
     private void CollectWorldNews()
     {
@@ -686,6 +704,7 @@ public sealed partial class LifeSession
         TradeTick(result); // 商-3、商-4、商-7
         CourtTick(result); // 謀-2、謀-4
         CraftTick(); // 匠-2
+        NoteLeave(result); // 組-7：告假回家
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -731,13 +750,13 @@ public sealed partial class LifeSession
             OnSituation?.Invoke(SituationLevel, _situationNow.Keys.ToList());
             OnUnrest?.Invoke(UnrestScope()); // 怨-6
         }
-        var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && (e.Focus is null || e.Focus == _focus)
+        var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && FocusAdmits(e.Focus) // 組-3
             && !(e.Once && Character.SeenEvents.Contains(e.Id))
             && TimesLeft(e) // 時-14：一生最多幾次（推進路線的不算）
             && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                 && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
             && !TooSoonAgain(e)
-            && e.Conditions.All(Holds) && !Deterred(e)).ToList();
+            && e.Conditions.All(Holds) && !Deterred(e) && !AwayFromHome(e)).ToList(); // 組-7
         possible = OneVersionEach(possible); // 時-24
         var candidates = possible.Where(e => Fated(e) || Boost(e) > 1).ToList(); // 時-20：人生的機緣；晉-2：重心加權的事件不受影響
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
@@ -941,7 +960,7 @@ public sealed partial class LifeSession
         OnPresent?.Invoke(e, available);
         // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
         var pairs = new List<(LifeEventOption Option, string? Use)>();
-        foreach (var o in available)
+        foreach (var o in available.SelectMany(OrgEntryOptions)) // 組-9：在組織裡遇到入行的機會
         {
             pairs.Add((o, null));
             if (o.Check is { } check && !InfiniteFor(check))
@@ -1222,14 +1241,26 @@ public sealed partial class LifeSession
                 or "借債" or "還債" or "免債" or "抄家":
                 ApplyTrade(effect, result); // 商-1～商-7
                 break;
-            case "學藝" or "打造" or "打壞" or "尋得傳說武具":
-                ApplyCraft(effect, result); // 匠-1～匠-5
+            case "學藝" or "打造" or "打壞" or "尋得傳說武具" or "收起作坊":
+                ApplyCraft(effect, result); // 匠-1～匠-5、組-4
+                break;
+            case "叛逃":
+                DesertByEvent(result); // 組-5
+                break;
+            case "正規脫離":
+                LeaveByEvent(result); // 組-9
+                break;
+            case "贖罪":
+                Atone(result); // 組-6
                 break;
             case "進宮" or "離開宮廷" or "密謀" or "拉攏同謀" or "放棄陰謀" or "動手" or "陰謀敗露" or "中毒":
                 ApplyCourt(effect, result); // 謀-1～謀-4
                 break;
             case "入教" or "創教" or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜":
                 ApplyCult(effect, result); // 教-3、教-8
+                break;
+            case "化解":
+                Resolved(result); // 人-19
                 break;
             case "結識" or "關係" or "好感" or "人物死亡" or "成婚" or "交手" or "打探" or "收服" or "對方身分" or "對方已婚" or "姦情敗露":
                 ApplyPerson(effect, result); // 人-2～人-6
@@ -1419,6 +1450,10 @@ public sealed partial class LifeSession
         var c = Character;
         if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮" or "手足" or "偷情")
             return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
+        if (condition.Key is "出事" or "宿敵出事")
+            return HoldsTrouble(condition); // 人-19
+        if (condition.Key is "組織" or "叛逃" or "吃住" or "探親")
+            return HoldsOrg(condition); // 組-1、組-6～組-8
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
         if (condition.Key == "國策")
         {
@@ -1590,7 +1625,12 @@ public sealed partial class LifeSession
 
     /// <summary>態-15：可選的人生重心——沒寫適用身分的給自由人；奴隸只能選寫了「奴隸」的。</summary>
     private IReadOnlyList<LifeFocus> AvailableFocuses()
-        => _catalog.Focuses.Where(f => f.Ranks.Length == 0 ? Character.Rank != SocialRank.Slave : SocialRank.Expand(f.Ranks).Contains(Character.Rank)).ToList();
+    {
+        var open = _catalog.Focuses.Where(f => f.Ranks.Length == 0 ? Character.Rank != SocialRank.Slave : SocialRank.Expand(f.Ranks).Contains(Character.Rank)).ToList();
+        // 組-2：在組織裡只剩效忠、脫離與不衝突的；淪為奴隸之類的處境選不到這些時，照一般的選。
+        var allowed = open.Where(FocusAllowed).ToList();
+        return allowed.Count > 0 ? allowed : open.Where(f => Orgs.OfFocus(f.Name) is null && f.Name != Orgs.LeaveFocus).ToList();
+    }
 
     /// <summary>
     /// 態-15：奴隸在少年以後，只會遇到明寫適用於奴隸的事件（身分條件含奴隸、或重心是奴隸的重心）與世界事件；童年事件照常。
@@ -1668,6 +1708,8 @@ public sealed partial class LifeSession
             text = text.Replace("{騎士團}", OrderText);
         if (text.Contains("{商會}", StringComparison.Ordinal))
             text = text.Replace("{商會}", HouseText); // 商-1
+        if (text.Contains("{叛逃組織}", StringComparison.Ordinal))
+            text = text.Replace("{叛逃組織}", DesertedText); // 組-6
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }

@@ -276,6 +276,14 @@ public static class Playtest
         if (session.InFight && random.Next(10) < 6)
             return session.Prompt.Choices.Select((c, i) => (Chance: c.Chance ?? 0, i)).OrderByDescending(x => x.Chance).First().i;
         var opts = session.PresentedOptions;
+        // 組-4：重心選單上的「脫離組織」只偶爾選（不然組織裡的人生太短）。
+        if (session.Prompt.Title == "人生重心")
+        {
+            var pick = random.Next(count);
+            if (session.Prompt.Choices[pick].Text.Contains(Orgs.LeaveFocus, StringComparison.Ordinal) && random.Next(10) < 8)
+                pick = (pick + 1) % count;
+            return pick;
+        }
         if (policy == Policy.Random || opts.Count != count || random.Next(10) >= 6)
             return random.Next(count);
         var sign = policy == Policy.Good ? 1 : -1;

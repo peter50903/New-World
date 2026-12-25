@@ -32,6 +32,13 @@ public sealed partial class LifeSession
             case "打造":
                 Forge(effect.Target, result);
                 break;
+            case "收起作坊":
+                if (c.Craft.Length == 0)
+                    break;
+                c.Biography.Add($"{Age} 歲：收起了{c.Craft}的作坊。");
+                c.Craft = "";
+                LeaveOrg("匠人", result); // 態-21、組-4
+                break;
             case "打壞" when _forgeCritical < 0:
                 // 判-10：大失敗——帶著的材料全毀了。
                 var lost = Craft.Materials.Select(m => m.Item).Where(c.Items.Contains).Distinct().ToList();
