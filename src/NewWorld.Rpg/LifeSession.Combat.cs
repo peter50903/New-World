@@ -12,8 +12,8 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】戰-6：穩紮穩打的檢定加值（d20，判-4）。</summary>
     public const int TempSteadyBonus = 3;
 
-    /// <summary>【TEMP】判-10、戰-11：大失敗挨幾倍的傷。</summary>
-    public const int TempBlunderWound = 2;
+    /// <summary>【TEMP】判-10、戰-11：大失敗挨幾倍的傷；戰力多少以上的強敵（巨龍、惡魔、巨人……）大失敗不給最後的機會。</summary>
+    public const int TempBlunderWound = 2, TempDeadlyFoeMight = 7;
 
     /// <summary>【TEMP】戰-7：失敗效果沒寫健康損失時，一記全傷多少；對方戰力每點加多少。</summary>
     public const int TempBaseWound = 15, TempWoundPerMight = 2;
@@ -146,13 +146,13 @@ public sealed partial class LifeSession
     }
 
     /// <summary>
-    /// 判-10：大失敗——露出致命的破綻，挨兩倍的傷。重要戰鬥（強敵）這一記沒有最後的機會，可能當場喪命；
-    /// 小衝突照樣先停在 1、給最後的機會（2026-12-25 試玩：小衝突也不給時，戰死從 3.3% 升到 8.4%）。回傳＝還能繼續選擇。
+    /// 判-10：大失敗——露出致命的破綻，挨兩倍的傷。戰力 <see cref="TempDeadlyFoeMight"/> 以上的強敵這一記沒有最後的機會，可能當場喪命；
+    /// 其他對手照樣先停在 1、給最後的機會（2026-12-25 試玩：都不給時戰死從 3.3% 升到 8.4%，重要戰鬥不給時 6.9%）。回傳＝還能繼續選擇。
     /// </summary>
     private bool Blundered(FightState f, List<string> result)
     {
         result.Add($"你腳下一滑，露出了致命的破綻——{f.Foe.Name}狠狠地擊中了你。");
-        return Hit(f, f.Wound * TempBlunderWound, result, fatal: f.Major);
+        return Hit(f, f.Wound * TempBlunderWound, result, fatal: f.Foe.Might >= TempDeadlyFoeMight);
     }
 
     /// <summary>戰-3：選了戰鬥的選項——開打。小衝突先交手一次；重要戰鬥進入一輪一輪的選擇。</summary>
