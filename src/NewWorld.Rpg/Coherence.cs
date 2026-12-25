@@ -202,7 +202,14 @@ public static class Coherence
             if (!ok && !guaranteed)
                 yield return (Situational(need) ? "處境與身分不合" : "職業不合", $"「{word}」，可是現在是{rank}");
         }
+        // 參-24（2026-12-25）：開頭沒交代你為什麼在這裡（第一句沒有「你」，也不是事情找上門、世界大事、家裡的事）。
+        var first = e.Text.Split('。', '！', '？')[0];
+        if (!first.Contains('你') && !first.StartsWith('{') && !WorldOrSituation(e) && !ComesToYou.Any(first.Contains))
+            yield return ("開頭沒交代你為什麼在這裡", $"「{(first.Length > 24 ? first[..24] + "…" : first)}」");
     }
+
+    /// <summary>參-24：事情自己找上門的開頭（不必另外交代你為什麼在這裡）。</summary>
+    private static readonly string[] ComesToYou = { "上門", "來到", "找上", "登門", "敲門", "捎信", "送來", "傳來", "來找", "帶來", "貼著", "貼出", "家裡", "父親", "母親", "祖母", "祖父", "傳遍", "招人", "召集" };
 
     /// <summary>參-24：看身分的處境（不是看加入了哪個組織）。</summary>
     private static bool Situational(string need) => need is "軍中" or "店鋪" or "作坊" or "田" or "奴隸" or "神職" or "有家" or "農事" or "當學徒";
@@ -237,7 +244,7 @@ public static class Coherence
         L($"# 銜接檢查（參-24）：{lives} 個人生（種子 {o.Seed}、{o.MapSize}、前史 {o.PrehistoryYears} 年；出身 × 人生重心輪流，凍結的世界）");
         L("");
         L("## 可疑的事件");
-        foreach (var kind in new[] { "平民處境給了貴族", "上流處境給了平民", "處境與身分不合", "職業不合" })
+        foreach (var kind in new[] { "平民處境給了貴族", "上流處境給了平民", "處境與身分不合", "職業不合", "開頭沒交代你為什麼在這裡" })
         {
             var list = findings.GetValueOrDefault(kind)?.Values.OrderByDescending(f => f.Count).ToList() ?? new List<Finding>();
             L($"\n### {kind}（{list.Count} 種、{list.Sum(f => f.Count)} 次）");
