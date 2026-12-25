@@ -153,4 +153,20 @@ public sealed class OrgTests
         Assert.Contains("追兵", LifeSession.WorldFlags);
         Assert.All(Orgs.All, o => Assert.Contains(LifeCatalog.Default.Focuses, f => f.Name == o.Focus));
     }
+
+    [Fact]
+    public void PursuersFindDesertersOnly()
+    {
+        // 組-6、系列 DS：叛逃的人遇到追兵，像世界大事一樣先排；沒叛逃的人不會遇到。
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        var loyal = s.QueueWithFlagsForTest(2, "追兵");
+        Assert.DoesNotContain(loyal, e => e.Id.StartsWith("DS1_", StringComparison.Ordinal));
+        s.DesertForTest();
+        var hunted = s.QueueWithFlagsForTest(2, "追兵");
+        var ds = Assert.Single(hunted, e => e.Id.StartsWith("DS1_", StringComparison.Ordinal));
+        s.PresentForTest(ds);
+        Assert.Contains("軍隊", string.Join("", s.Prompt.Lines), StringComparison.Ordinal); // {叛逃組織}
+    }
 }
