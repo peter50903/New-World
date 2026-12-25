@@ -1432,8 +1432,8 @@ public partial class Main : Control
         ["船"] = "#5aa0d8", // 海-2
     };
 
-    /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明。</summary>
-    private static string Rich(string line)
+    /// <summary>把事件文字轉成 BBCode：一般文字跳脫方括號，重要詞依類別上色並加滑鼠說明（介-35：人物、地點、技能、屬性寫出和你的關係）。</summary>
+    private string Rich(string line)
     {
         var sb = new System.Text.StringBuilder();
         foreach (var seg in LifeText.Parse(line))
@@ -1444,7 +1444,7 @@ public partial class Main : Control
                 sb.Append(text);
                 continue;
             }
-            var hint = Describe(seg.Category, seg.Text).Replace("[", "(").Replace("]", ")").Replace("\"", "'");
+            var hint = (_session?.Explain(seg.Category, seg.Text) ?? Describe(seg.Category, seg.Text)).Replace("[", "(").Replace("]", ")").Replace("\"", "'");
             sb.Append($"[hint=\"{hint}\"][color={CategoryColors[seg.Category]}]{text}[/color][/hint]");
         }
         return sb.ToString();
@@ -1459,8 +1459,8 @@ public partial class Main : Control
         };
 
     /// <summary>按鈕不能上色，標註的詞說明放在按鈕的提示框。</summary>
-    private static string Tooltip(string text)
-        => string.Join("\n\n", LifeText.Terms(text).Distinct().Select(t => $"【{t.Name}】{Describe(t.Category, t.Name)}"));
+    private string Tooltip(string text)
+        => string.Join("\n\n", LifeText.Terms(text).Distinct().Select(t => $"【{t.Name}】{_session?.Explain(t.Category, t.Name) ?? Describe(t.Category, t.Name)}"));
 
     /// <summary>介-9、介-11：右側分頁（角色、背包、偉業；史書切過去時才算）。</summary>
     private void RefreshSheet()

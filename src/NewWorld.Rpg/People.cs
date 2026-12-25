@@ -57,6 +57,13 @@ public sealed class Person
     /// <summary>人-11：死裡逃生——你以為他死了（Alive＝false），到 ReturnDay 那天回來。</summary>
     public bool Hidden { get; set; }
 
+    /// <summary>人-19：這個人正在遭遇的大事（落魄、生病、受傷、入獄、被通緝、被欺負、過世；沒有＝空字串），以及問過玩家的種類。</summary>
+    public string Trouble { get; set; } = "";
+    public HashSet<string> TroublesAsked { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>人-19：落魄前的身分（接回家奉養時恢復）。</summary>
+    public string RankBeforeFall { get; set; } = "";
+
     public int ReturnDay { get; set; }
 
     /// <summary>人-11、人-13：剛死裡逃生回來、剛背叛你（事件條件 宿敵:歸來、宿敵:背叛 用掉就清除）。</summary>
@@ -78,6 +85,7 @@ public sealed class Person
     {
         Power = Power, Strength = Strength, Weakness = Weakness, WeaknessKnown = WeaknessKnown, Scars = Scars.ToArray(), Bouts = Bouts.ToArray(),
         Hidden = Hidden, ReturnDay = ReturnDay, Returned = Returned, Betrayed = Betrayed, IsNemesis = IsNemesis, Intimate = Intimate,
+        Trouble = Trouble, TroublesAsked = TroublesAsked.ToArray(), RankBeforeFall = RankBeforeFall,
     };
 
     internal static Person FromSave(PersonSave s)
@@ -95,6 +103,9 @@ public sealed class Person
         p.Scars.AddRange(s.Scars ?? Array.Empty<string>());
         p.Bouts.AddRange(s.Bouts ?? Array.Empty<string>());
         p.Hidden = s.Hidden;
+        p.Trouble = s.Trouble ?? ""; // 人-19
+        p.TroublesAsked.UnionWith(s.TroublesAsked ?? Array.Empty<string>());
+        p.RankBeforeFall = s.RankBeforeFall ?? "";
         p.ReturnDay = s.ReturnDay;
         p.Returned = s.Returned;
         p.Betrayed = s.Betrayed;
@@ -110,6 +121,11 @@ public sealed record PersonSave(string Name, DemoTempSex Sex, string Race, int B
 {
     // 人-9～人-15：宿敵（舊存檔沒有這些欄位＝預設值）。
     public int Power { get; init; }
+
+    /// <summary>人-19：正在遭遇的大事、問過的種類、落魄前的身分（舊存檔沒有＝沒有）。</summary>
+    public string? Trouble { get; init; }
+    public string[]? TroublesAsked { get; init; }
+    public string? RankBeforeFall { get; init; }
     public string? Strength { get; init; }
     public string? Weakness { get; init; }
     public bool WeaknessKnown { get; init; }
