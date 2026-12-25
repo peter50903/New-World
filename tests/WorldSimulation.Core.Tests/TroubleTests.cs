@@ -58,4 +58,20 @@ public sealed class TroubleTests
         Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("出事=升官", "測試"));
         Assert.Equal(new LifeEffect("化解", "", 0), LifeEffect.Parse("化解", "測試"));
     }
+
+    [Fact]
+    public void TheTroubleEventFindsThePersonInTrouble()
+    {
+        // 系列 KR：出事的那個人就是事件裡的 {人物}；接回家奉養之類的選擇會化解。
+        var s = Adult();
+        var close = s.Character.People.FirstOrDefault(p => p.Alive && LifeSession.Important(p) && p.Relation != "宿敵");
+        if (close is null)
+            return;
+        s.KillForTest(close, "壽終");
+        var queued = s.QueueWithFlagsForTest(2, "親友出事");
+        var e = Assert.Single(queued, x => x.Id.StartsWith("KR1_", StringComparison.Ordinal));
+        Assert.Equal("KR1_07", e.Id);
+        s.PresentForTest(e);
+        Assert.Contains(close.Name, string.Join("", s.Prompt.Lines), StringComparison.Ordinal);
+    }
 }
