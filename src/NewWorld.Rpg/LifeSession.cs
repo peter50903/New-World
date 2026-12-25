@@ -939,6 +939,7 @@ public sealed partial class LifeSession
         _currentNewsText = news is null ? null : NewsText(news);
         _currentNewsPlace = news?.SettlementName;
         _currentDisaster = WorldNewsText.Disaster(news); // 時-15：{天災}
+        NoteSceneTrouble(); // 介-30
         var available = e.Options.Where(o => o.Conditions.All(Holds)).ToArray();
         OnPresent?.Invoke(e, available);
         // 物-5：有檢定的選項，背包裡有幫得上忙的消耗品時，多一個「用掉它」的版本。
