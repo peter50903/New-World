@@ -67,6 +67,9 @@ public static class Arcs
         _ => "投身眼前的大事",
     };
 
+    /// <summary>【TEMP】線-2：同一種大事一條線結束後，隔幾年才能再投身。</summary>
+    public const int TempArcAgainYears = 15;
+
     /// <summary>【TEMP】線-3：在線上時，一般事件的名額各留幾成（%）。</summary>
     public const int TempOtherEventPercent = 50;
 

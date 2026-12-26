@@ -7,6 +7,9 @@ public sealed partial class LifeSession
 {
     private ArcState? _arc;
 
+    /// <summary>線-2：每種大事上一條線結束的日子（同一種大事隔一段時間才能再投身）。</summary>
+    private readonly Dictionary<string, int> _arcEnded = new(StringComparer.Ordinal);
+
     /// <summary>線-6：正在問怎麼抽身。</summary>
     private bool _arcLeaving;
 
@@ -23,6 +26,8 @@ public sealed partial class LifeSession
         var parts = target.Split(':');
         if (_arc is not null || Age < AdultYears || parts.Length != 2 || Arcs.Of(parts[0]) is not { } info || !info.Sides.Contains(parts[1]))
             return;
+        if (_arcEnded.TryGetValue(info.Kind, out var ended) && _days - ended < Arcs.TempArcAgainYears * DemoSettlementHistory.DaysPerYear)
+            return; // 線-2：同一種大事隔 15 年才再投身一條線（免得一生一直重複同一條線）
         var realm = Places.RealmOf(World, Here);
         var arc = new ArcState { Kind = info.Kind, Side = parts[1], StartDay = _days, Realm = realm, Home = Here, PreviousFocus = _focus ?? "" };
         var fold = World.Realms();
@@ -209,6 +214,7 @@ public sealed partial class LifeSession
             }
         }
         _arc = null;
+        _arcEnded[a.Kind] = _days;
         var back = a.PreviousFocus;
         if (back.Length > 0 && AvailableFocuses().Any(f => f.Name == back))
         {
@@ -337,6 +343,15 @@ public sealed partial class LifeSession
     // ── 存檔、測試 ──
 
     internal void SetArcForTest(ArcState? arc) => _arc = arc;
+
+    internal IReadOnlyDictionary<string, int> ArcEndedDays => _arcEnded;
+
+    private void RestoreArcEnded(IReadOnlyDictionary<string, int>? days)
+    {
+        _arcEnded.Clear();
+        foreach (var (kind, day) in days ?? new Dictionary<string, int>())
+            _arcEnded[kind] = day;
+    }
 
     internal void CheckArcForTest(List<string> result) => CheckArc(result);
 
