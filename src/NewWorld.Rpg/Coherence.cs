@@ -73,7 +73,7 @@ public static class Coherence
         var start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
         var world = NewLifeStarter.Start(start).World;
         var focuses = options.Focuses.Count > 0 ? options.Focuses.ToList()
-            : catalog.Focuses.Where(f => (f.Ranks.Length == 0 || f.Name == LifeSession.ClimbFocus) && Orgs.OfFocus(f.Name) is null && f.Name != Orgs.LeaveFocus)
+            : catalog.Focuses.Where(f => (f.Ranks.Length == 0 || f.Name == LifeSession.ClimbFocus) && Orgs.OfFocus(f.Name) is null && f.Name is not (Orgs.LeaveFocus or Arcs.Focus or Arcs.LeaveFocus))
                 .Select(f => f.Name).ToList(); // 組-1：效忠的重心是加入組織後自動換的，不另外指定
         var births = options.Births.Count > 0 ? options.Births.ToArray() : Births;
         var flagOdds = new PlaytestOptions();

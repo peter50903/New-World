@@ -280,7 +280,8 @@ public static class Playtest
         if (session.Prompt.Title == "人生重心")
         {
             var pick = random.Next(count);
-            if (session.Prompt.Choices[pick].Text.Contains(Orgs.LeaveFocus, StringComparison.Ordinal) && random.Next(10) < 8)
+            if ((session.Prompt.Choices[pick].Text.Contains(Orgs.LeaveFocus, StringComparison.Ordinal)
+                    || session.Prompt.Choices[pick].Text.Contains(Arcs.LeaveFocus, StringComparison.Ordinal)) && random.Next(10) < 8) // 線-6
                 pick = (pick + 1) % count;
             return pick;
         }

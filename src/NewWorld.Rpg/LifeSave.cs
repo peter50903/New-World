@@ -162,6 +162,9 @@ public sealed record LifeSaveData
     public bool OnLeave { get; init; }
     /// <summary>市-1、市-5：上次逛市集的日子、雇來的人與工錢（舊存檔沒有＝沒有）。</summary>
     public int MarketVisitDay { get; init; } = -1;
+
+    /// <summary>線-9：正在走的大事線（舊存檔沒有＝不在線上）。</summary>
+    public ArcState? Arc { get; init; }
     public Dictionary<string, int>? Hired { get; init; }
     public bool WantFocusChange { get; init; }
 
@@ -399,6 +402,7 @@ public sealed partial class LifeSession
             LastLeaveDay = _lastLeaveDay,
             OnLeave = _onLeave,
             MarketVisitDay = _marketVisitDay,
+            Arc = _arc,
             Hired = new Dictionary<string, int>(c.Hired),
             WantFocusChange = _wantFocusChange,
             Screen = _current is { } e
@@ -533,6 +537,7 @@ public sealed partial class LifeSession
         _lastLeaveDay = data.LastLeaveDay;
         _onLeave = data.OnLeave;
         _marketVisitDay = data.MarketVisitDay;
+        _arc = data.Arc; // 線-9
         _marketOpen = _marketVisitDay >= 0 && _marketVisitDay == _days; // 市-1：存檔時正在逛
         foreach (var (name, wage) in data.Hired ?? new Dictionary<string, int>())
             if (c.Followers.Contains(name))

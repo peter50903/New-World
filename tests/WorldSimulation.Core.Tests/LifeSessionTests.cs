@@ -13,10 +13,10 @@ public sealed class LifeSessionTests
         var catalog = LifeCatalog.Default;
         Assert.True(catalog.Events.Count >= 30);
         // 自由人 9 種（態-18 多了遠行他鄉）＋組-1 的 7 種效忠與「脫離組織」；態-15：奴隸另有 5 種
-        Assert.Equal(9, catalog.Focuses.Count(f => f.Ranks.Length == 0 && Orgs.OfFocus(f.Name) is null && f.Name != Orgs.LeaveFocus));
+        Assert.Equal(9, catalog.Focuses.Count(f => f.Ranks.Length == 0 && Orgs.OfFocus(f.Name) is null && f.Name is not (Orgs.LeaveFocus or Arcs.Focus or Arcs.LeaveFocus)));
         Assert.Equal(Orgs.All.Count, catalog.Focuses.Count(f => Orgs.OfFocus(f.Name) is not null));
         Assert.Equal(5, catalog.Focuses.Count(f => f.Ranks == "奴隸"));
-        foreach (var focus in catalog.Focuses.Where(f => f.Name != Orgs.LeaveFocus))
+        foreach (var focus in catalog.Focuses.Where(f => f.Name is not (Orgs.LeaveFocus or Arcs.Focus or Arcs.LeaveFocus))) // 線-3：投身大事看的是線上的事件
         {
             // 組-3：效忠的重心帶進和組織生活相合的重心事件與寫著組織的事件。
             var related = Orgs.OfFocus(focus.Name) is { } org

@@ -398,7 +398,8 @@ public static partial class DemoRealms
         Func<int, DemoDefense>? defense = null, // 第 08-34 章：戰爭目標的城牆讓攻方死傷變少
         int hegemon = 0, // 第 08-98 章：征服時代的霸主（交戰死傷加成；0＝沒有）
         Func<int, int>? levyPercent = null, // New-World 權-13：上級的王軍兵力（%）
-        Func<int, bool>? funded = null) // New-World 商-4：國度（頂層聚落）有玩家借的軍費
+        Func<int, bool>? funded = null, // New-World 商-4：國度（頂層聚落）有玩家借的軍費
+        Func<int, int>? aid = null) // New-World 線-4：玩家替一方立的戰功（聚落→殺傷 %）
     {
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(sites);
@@ -411,6 +412,12 @@ public static partial class DemoRealms
             var rebels = s.Members.Sum(m => Army(residents(m)));
             var loyal = LoyalArmy(s.LiegeId, fold, residents, levyPercent?.Invoke(s.LiegeId) ?? 100);
             long Deaths(long enemy, long here, int k) => WarDeaths(enemy, here, Draw(rng, week, s.VassalId, k));
+            if (aid is not null)
+            {
+                // 線-4：戰功讓那一方造成的殺傷加重（國君一方看王座所在與上級，叛軍看首領）。
+                loyal = loyal * Math.Max(aid(s.LiegeId), aid(fold.Seat(s.LiegeId))) / 100;
+                rebels = rebels * aid(s.VassalId) / 100;
+            }
             if (!taken.Contains(s.VassalId) && !strikes.ContainsKey(s.VassalId) && residents(s.VassalId) > 0)
                 strikes[s.VassalId] = new DemoDisasterStrike(s.VassalId, DemoSettlementEventKind.SecessionBattle,
                     Deaths(loyal * DemoTraits.BattlePercent(temper?.Invoke(fold.Seat(s.LiegeId)) ?? DemoTrait.None) / 100, residents(s.VassalId), 2), s.Civil ? $"內戰：與{Name(s.LiegeId)}的王軍交戰" : $"獨立戰爭：與{Name(s.LiegeId)}的軍隊交戰");
@@ -418,7 +425,7 @@ public static partial class DemoRealms
                 strikes[s.LiegeId] = new DemoDisasterStrike(s.LiegeId, DemoSettlementEventKind.SecessionBattle,
                     Deaths(rebels * DemoTraits.BattlePercent(temper?.Invoke(s.VassalId) ?? DemoTrait.None) / 100, residents(s.LiegeId), 3), s.Civil ? $"出兵討伐作亂的{Name(s.VassalId)}" : $"出兵鎮壓叛離的{Name(s.VassalId)}");
         }
-        ConquestBattles(week, fold, sites, residents, taken, rng, strikes, temper, map, heroOf, defense, hegemon, funded); // 第 08-19e 章
+        ConquestBattles(week, fold, sites, residents, taken, rng, strikes, temper, map, heroOf, defense, hegemon, funded, aid); // 第 08-19e 章
         return strikes;
     }
 
