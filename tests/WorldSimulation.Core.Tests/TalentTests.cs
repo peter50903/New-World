@@ -4,7 +4,7 @@ using Xunit;
 
 namespace WorldSimulation.Core.Tests;
 
-/// <summary>New-World 賦-1～賦-4：天賦選項、自動的天賦行為、天賦改變遇到的事。</summary>
+/// <summary>New-World 賦-1～賦-5：天賦選項、自動的天賦行為、天賦改變遇到的事、天賦打開的路線。</summary>
 public sealed class TalentTests
 {
     private static LifeSession Adult(ulong start = 3)
@@ -38,7 +38,7 @@ public sealed class TalentTests
         s.Character.Proficiencies.Clear();
         s.Character.Traits.Add("動物緣");
         Assert.True(s.HoldsForTest("天賦:動物緣|馴獸"));
-        Assert.Equal(10, LifeCatalog.Default.TalentActions.Count);
+        Assert.Equal(9, LifeCatalog.Default.TalentActions.Count);
     }
 
     [Fact]
@@ -73,5 +73,56 @@ public sealed class TalentTests
         Assert.Equal(plain.Relevance(e) * Talents.TempTalentWeight, s.Relevance(e));
         Assert.True(s.AboutTalent(e));
         Assert.False(plain.AboutTalent(e));
+    }
+    private static LifeEvent Event(string id) => LifeCatalog.Default.Events.First(e => e.Id == id);
+
+    private static void ChooseUntil(LifeSession s, string id, int option, Func<bool> done)
+    {
+        for (var i = 0; i < 60 && !done(); i++)
+        {
+            s.PresentForTest(Event(id));
+            s.Choose(option);
+        }
+        Assert.True(done(), id);
+    }
+
+    [Fact]
+    public void HandWrittenTalentOptionsAreMarked()
+    {
+        // 賦-2：手寫的天賦選項只給有那個天賦的人，選項前標出天賦。
+        var plain = Adult();
+        plain.PresentForTest(Event("WW08"));
+        Assert.DoesNotContain(plain.Prompt.Choices, c => LifeText.Plain(c.Text).Contains("搶先發現", StringComparison.Ordinal));
+        var s = Adult();
+        s.Character.Proficiencies.Add("察覺");
+        s.PresentForTest(Event("WW08"));
+        Assert.Contains(s.Prompt.Choices, c => LifeText.Plain(c.Text).StartsWith("〔", StringComparison.Ordinal) && LifeText.Plain(c.Text).Contains("搶先發現", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BeastTalentsLeadToABeastCompanion()
+    {
+        // 賦-5 獸伴線：收養幼狼 → 教牠聽口令（獵狼）→ 馴養兩次以上才會遇到馴獸團。
+        var s = Adult();
+        s.Character.Traits.Add("動物緣");
+        s.Character.Expertise.Add("馴獸");
+        Assert.True(s.HoldsForTest("天賦:動物緣|林中長大|馴獸師|馴獸"));
+        Assert.False(s.HoldsForTest("計數:馴養>=2"));
+        ChooseUntil(s, "TL1_01", 0, () => s.HoldsForTest("標記:養著幼狼"));
+        ChooseUntil(s, "TL1_02", 0, () => s.HoldsForTest("部屬:獵狼"));
+        Assert.False(s.HoldsForTest("標記:養著幼狼"));
+        Assert.True(s.HoldsForTest("計數:馴養>=2"));
+    }
+
+    [Fact]
+    public void HealersNeedNoApprenticeship()
+    {
+        // 賦-5 天生的醫者：治好鄰居的孩子 → 掛起招牌，不必拜師就成了醫者。
+        var s = Adult();
+        Assert.False(s.HoldsForTest("天賦:治癒之手|草藥師"));
+        s.Character.Traits.Add("治癒之手");
+        s.Character.Expertise.Add("醫藥");
+        ChooseUntil(s, "TL2_01", 0, () => s.HoldsForTest("計數:救治>=1"));
+        ChooseUntil(s, "TL2_02", 0, () => s.HoldsForTest("標記:醫者"));
     }
 }

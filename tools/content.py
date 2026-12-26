@@ -218,6 +218,12 @@ class Content:
             self._conditions(a.get("條件"), where, a)
             for col in ("成功效果", "失敗效果", "得到", "失去"):
                 self._effects(a.get(col), where, a)
+        for a in self.talent_actions:  # 賦-3
+            where = f"天賦行為:{a['行為']}{a['標籤']}"
+            if a.get("檢定"):
+                self._add("技能", a["檢定"], "檢定", where, a["檢定"], a)
+            self._effects(a.get("成功效果"), where, a)
+            self._effects(a.get("失敗效果"), where, a)
 
     def kinds_of(self, name):
         return sorted({k for (k, n) in self.index if n == name})
