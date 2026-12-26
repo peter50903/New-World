@@ -1004,6 +1004,8 @@ public sealed partial class LifeSession
                 foreach (var item in Character.Items.Distinct().Where(i => UseBonus(i, check) > 0).OrderBy(i => i, StringComparer.Ordinal))
                     pairs.Add((o, item));
         }
+        foreach (var o in TalentOptions(e, available))
+            pairs.Add((o, null)); // 賦-3：自動的天賦行為
         _currentOptions = pairs.Select(p => p.Option).ToArray();
         _currentUses = pairs.Select(p => p.Use).ToArray();
         var lines = new[] { $"（{Age} 歲）", Format(e.Text) };
@@ -1011,8 +1013,8 @@ public sealed partial class LifeSession
         _news.Clear();
         Prompt = new LifePrompt(e.Title, lines,
             pairs.Select(p => p.Option.Check is not { } c
-                ? new LifeChoice(Format(p.Option.Text), null, null)
-                : new LifeChoice(Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
+                ? new LifeChoice(TalentLabel(p.Option) + Format(p.Option.Text), null, null) // 賦-2：〔天賦〕
+                : new LifeChoice(TalentLabel(p.Option) + Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
                     $"{CheckTerm(c)} 難度 {Versus(p.Option).Dc}{Versus(p.Option).Note}{(Temperament.Penalty(Character, p.Option.Against) > 0 ? "（違背本性）" : "")}{(FameBonus(p.Option.Action) switch { > 0 => "（名聲）", < 0 => "（惡名）", _ => "" })}",
                     InfiniteFor(c) ? 1.0 : Rules.Chance(CheckTarget(e, c) - Bias(p.Option) + (p.Use is null ? 0 : UseBonus(p.Use, c)), Versus(p.Option).Dc, Crits(p.Option)))).ToArray(),
             lead.Length == 0 ? null : lead);
@@ -1630,6 +1632,7 @@ public sealed partial class LifeSession
             "專長" => c.Feats.Contains(condition.Value),
             "無專長" => !c.Feats.Contains(condition.Value),
             "特質" => c.Traits.Contains(condition.Value), // 生-12
+            "天賦" => HoldsTalent(condition), // 賦-2
             "無特質" => !c.Traits.Contains(condition.Value),
             "有殘疾" => c.Disabilities.Contains(condition.Value),
             "無道具" => !c.Items.Contains(condition.Value),
