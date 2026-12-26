@@ -183,6 +183,8 @@ public sealed partial class LifeSession
     /// <summary>組-9：存檔讀回時，依序號重建只學皮毛、先離開再入行的選項。</summary>
     internal LifeEventOption RestoreOption(LifeEvent e, int no)
     {
+        if (no >= Talents.ActionNo && RestoreTalentOption(e, no) is { } talent)
+            return talent; // 賦-3
         if (no >= Orgs.LeaveNo)
             return LeaveThenEnter(e.Options.First(o => o.No == no - Orgs.LeaveNo));
         if (no >= Orgs.ShallowNo && e.Options.First(o => o.No == no - Orgs.ShallowNo) is var original && OtherEntry(original) is { } entry)

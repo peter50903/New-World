@@ -88,6 +88,7 @@ class Content:
         self.events = collections.OrderedDict()   # 編號 → 列
         self.options = collections.defaultdict(list)  # 編號 → 選項列
         self.targets = {}
+        self.tags = {}
         self.folders = sorted(p.name for p in EVENTS.iterdir() if p.is_dir()) if EVENTS.exists() else []
         for folder in self.folders:
             for name in ("events.csv", "encounters.csv"):
@@ -100,6 +101,9 @@ class Content:
             for r in read_csv(EVENTS / folder / "event_targets.csv"):
                 r["_series"] = folder
                 self.targets[r["事件"]] = r
+            for r in read_csv(EVENTS / folder / "event_tags.csv"):  # 賦-3
+                r["_series"] = folder
+                self.tags.setdefault(r["事件"], []).append(r)
         self.glossary = []
         for p in sorted(GLOSSARY.glob("*.csv")) if GLOSSARY.exists() else []:
             for r in read_csv(p):
@@ -111,6 +115,7 @@ class Content:
         self.monsters = read_csv(CONFIG / "monsters.csv")
         self.beings = read_csv(CONFIG / "beings.csv")
         self.actions = read_csv(CONFIG / "actions.csv")
+        self.talent_actions = read_csv(CONFIG / "talent_actions.csv")
         self.cults = read_csv(CONFIG / "cults.csv")
         self.focus = read_csv(CONFIG / "focus.csv")
         self.rank_text = read_csv(CONFIG / "rank_text.csv")
@@ -704,6 +709,38 @@ def cmd_catalog(c, a):
     return 0
 
 
+def cmd_talents(c, a):
+    """賦-6：每個天賦在幾個事件裡派得上用場（手寫的天賦選項＋標籤帶出的行為）。"""
+    count = collections.Counter()
+    names = [g["名稱"] for g in c.glossary if g["類別"] == "特質"] + [g["名稱"] for g in c.glossary if g["類別"] == "專長"]
+    abilities = {"力量", "敏捷", "體質", "智力", "感知", "魅力"}
+    skills = sorted(({r["檢定"] for rows in c.options.values() for r in rows if r.get("檢定")} | {a["檢定"] for a in c.talent_actions}) - abilities)
+    kinds = {m["名稱"]: m.get("類型", "") for m in c.monsters}
+    for eid, rows in c.options.items():
+        for r in rows:
+            for cond in (r.get("條件") or "").split(";"):
+                for prefix in ("天賦:", "特質:", "專長:", "熟練:", "專精:"):
+                    if cond.startswith(prefix):
+                        for n in cond[len(prefix):].split("|"):
+                            count[n] += 1
+    tagged = collections.Counter()
+    for eid, rows in c.tags.items():
+        for r in rows:
+            tagged[r["標籤"]] += 1
+    for eid, e in c.events.items():
+        target = e.get("對象") or c.targets.get(eid, {}).get("對象", "")
+        if target and kinds.get(target):
+            tagged["動物" if kinds[target] == "野獸" else "怪物"] += 1
+    for a in c.talent_actions:
+        for n in a["天賦"].split("|"):
+            count[n] += tagged[a["標籤"]]
+    rows = [(count[n], n) for n in dict.fromkeys(names + skills)]
+    for n_, name in sorted(rows):
+        print(f"{n_:5d}  {name}")
+    print(f"標籤：" + "、".join(f"{k} {v}" for k, v in tagged.most_common()))
+    return 0
+
+
 def cmd_marks(c, a):
     """線-9：給了卻沒有任何事件接的標記（沒有條件看它、程式也沒用到）。"""
     code = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src" / "NewWorld.Rpg").glob("*.cs")))
@@ -736,11 +773,12 @@ def main(argv=None):
     p.add_argument("query", nargs="?")
     sub.add_parser("check")
     sub.add_parser("marks")
+    sub.add_parser("talents")
     p = sub.add_parser("catalog")
     p.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     c = Content()
-    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks}[a.cmd](c, a)
+    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "talents": cmd_talents}[a.cmd](c, a)
 
 
 if __name__ == "__main__":

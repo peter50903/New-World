@@ -54,6 +54,9 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", states)}。");
             return new LifeCondition(prefix.TrimEnd(':'), "", text[3..]);
         }
+        // 賦-2：天賦:名稱|名稱（特質、專長的名字，或技能名＝熟練以上；名字在讀事件時查）。
+        if (text.StartsWith("天賦:", StringComparison.Ordinal) && text.Length > 3)
+            return new LifeCondition("天賦", "", text[3..]);
         foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "無特質:", "特質:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
@@ -353,6 +356,9 @@ public sealed record LifeEventOption(
 
     /// <summary>鬥-2：比試方式——生死（競技場）、點到為止（比武大會）；空＝一般的戰鬥。</summary>
     public string Match { get; init; } = "";
+
+    /// <summary>賦-3：自動的天賦行為用的是哪個天賦（手寫的選項＝空，從條件看）。</summary>
+    public string Talent { get; init; } = "";
 }
 
 public sealed record LifeEvent(
@@ -364,7 +370,11 @@ public sealed record LifeEvent(
     IReadOnlyList<LifeCondition> Conditions,
     string Title,
     string Text,
-    IReadOnlyList<LifeEventOption> Options);
+    IReadOnlyList<LifeEventOption> Options)
+{
+    /// <summary>賦-3：事件裡有什麼（標籤與對象，例：動物／狼群）。</summary>
+    public IReadOnlyList<(string Tag, string Object)> Tags { get; init; } = Array.Empty<(string, string)>();
+}
 
 /// <summary>名詞說明（企劃書 介-8、態-11）：類別、名稱、說明，道具可帶技能加成。</summary>
 public sealed record GlossaryEntry(string Category, string Name, string Description, IReadOnlyDictionary<string, int> Bonuses)
@@ -404,6 +414,9 @@ public sealed class LifeCatalog
         => eventStage == current || (eventStage == "少年起" && current is "少年" or "成年");
 
     public IReadOnlyList<LifeEvent> Events { get; }
+
+    /// <summary>賦-3：天賦的行為（talent_actions.csv）。</summary>
+    public IReadOnlyList<TalentAction> TalentActions { get; init; } = Array.Empty<TalentAction>();
     public IReadOnlyList<LifeFocus> Focuses { get; }
     public IReadOnlyDictionary<(string Category, string Name), GlossaryEntry> Glossary { get; }
 
@@ -668,6 +681,10 @@ public sealed class LifeCatalog
             foreach (var trait in option.Conditions.Where(c => c.Key is "特質" or "無特質").Select(c => c.Value))
                 if (!terms.ContainsKey(("特質", trait)))
                     throw new InvalidDataException($"{where}：特質「{trait}」不在 glossary/特質.csv。");
+            // 賦-2：天賦的名字要是特質、專長或技能。
+            foreach (var talent in option.Conditions.Where(c => c.Key == "天賦").SelectMany(c => c.Value.Split('|')))
+                if (!Talents.Known(talent, terms))
+                    throw new InvalidDataException($"{where}：天賦「{talent}」不是特質、專長，也不是技能。");
             return option;
         }
         var optionsByEvent = options.GroupBy(o => o["事件"]).ToDictionary(g => g.Key, g => g.Select(o =>
@@ -689,6 +706,41 @@ public sealed class LifeCatalog
         // 行-2、行-3：每種對象都要能產生合法的行為選項。
         foreach (var being in Encounters.Beings.Keys)
             Encounters.Options(being, "", "", 1, $"beings.csv {being}");
+        // 賦-3：天賦的行為與事件標籤。
+        var talentActions = Csv.ReadEmbedded("talent_actions.csv").Select(r =>
+        {
+            var where = $"talent_actions.csv {r["行為"]}";
+            if (!Talents.Tags.Contains(r["標籤"]))
+                throw new InvalidDataException($"{where}：標籤「{r["標籤"]}」不是 {string.Join("、", Talents.Tags)}。");
+            var names = r["天賦"].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (names.Length == 0 || names.FirstOrDefault(n => !Talents.Known(n, terms)) is { } bad && bad is not null)
+                throw new InvalidDataException($"{where}：天賦要寫特質、專長或技能的名字。");
+            var check = r["檢定"].Length == 0 ? null : r["檢定"];
+            if (check is not null && Rules.Skill(check) is null && Rules.ParseAbility(check) is null)
+                throw new InvalidDataException($"{where}：檢定「{check}」不是技能也不是屬性。");
+            var action = new TalentAction(r["行為"], r["標籤"], names, r["選項"], check, r["難度"].Length == 0 ? 0 : Int(r["難度"], where),
+                LifeEffect.ParseList(r["成功效果"], where), r["成功文字"], LifeEffect.ParseList(r["失敗效果"], where), r["失敗文字"]);
+            Checked(new LifeEventOption(0, action.Text, Array.Empty<LifeCondition>(), check, action.Dc, action.Success, action.SuccessText, action.Failure, action.FailureText), where);
+            return action;
+        }).ToArray();
+        IReadOnlyList<Dictionary<string, string>> tagRows;
+        try
+        {
+            tagRows = Csv.ReadTree("events", "event_tags.csv");
+        }
+        catch (InvalidOperationException)
+        {
+            tagRows = Array.Empty<Dictionary<string, string>>(); // 還沒有任何標籤
+        }
+        var tagsByEvent = new Dictionary<string, List<(string, string)>>(StringComparer.Ordinal);
+        foreach (var r in tagRows)
+        {
+            if (!Talents.Tags.Contains(r["標籤"]))
+                throw new InvalidDataException($"event_tags.csv {r["事件"]}：標籤「{r["標籤"]}」不是 {string.Join("、", Talents.Tags)}。");
+            if (events.All(e => e["編號"] != r["事件"]))
+                throw new InvalidDataException($"event_tags.csv：事件「{r["事件"]}」不存在。");
+            (tagsByEvent.TryGetValue(r["事件"], out var l) ? l : tagsByEvent[r["事件"]] = new List<(string, string)>()).Add((r["標籤"], r["對象"]));
+        }
         var list = new List<LifeEvent>();
         foreach (var e in ExpandMonsterPools(events))
         {
@@ -729,16 +781,24 @@ public sealed class LifeCatalog
             // 族-12：{族:鍵} 必須在 race_text.csv 裡。
             if (texts.SelectMany(RaceText.KeysIn).FirstOrDefault(k => !RaceText.Keys.Contains(k)) is { } missingRaceKey)
                 throw new InvalidDataException($"{where}：文字用了「{{族:{missingRaceKey}}}」，但 race_text.csv 沒有這個鍵。");
+            // 賦-3：標籤——event_tags.csv 寫的，加上遭遇對象自動帶的（野獸＝動物，其他怪物＝怪物）。
+            var tags = (tagsByEvent.GetValueOrDefault(PoolId(id)) ?? new List<(string, string)>()).ToList();
+            var tagObject = e.GetValueOrDefault("對象", "") is { Length: > 0 } tb ? tb : targets.TryGetValue(id, out var tt) ? tt["對象"] : "";
+            if (tagObject.Length > 0 && Encounters.Beings.TryGetValue(tagObject, out var who) && Talents.TagOf(who) is { } auto && tags.All(x => x.Item1 != auto))
+                tags.Add((auto, tagObject));
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
-                LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts));
+                LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts) { Tags = tags });
         }
         if (list.Select(x => x.Id).Distinct().Count() != list.Count)
             throw new InvalidDataException("events.csv 有重複的事件編號。");
         var orphan = optionsByEvent.Keys.Except(list.Select(x => x.Id)).FirstOrDefault();
         if (orphan is not null)
             throw new InvalidDataException($"event_options.csv 的事件 {orphan} 不在 events.csv。");
-        return new LifeCatalog(list, focusList, terms);
+        return new LifeCatalog(list, focusList, terms) { TalentActions = talentActions };
     }
+
+    /// <summary>怪-12、時-24：展開或版本的事件，標籤跟著原編號。</summary>
+    private static string PoolId(string id) => id.IndexOf('·', StringComparison.Ordinal) is var i and > 0 ? id[..i] : id;
 
     private static int Int(string text, string where)
         => int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var v)
