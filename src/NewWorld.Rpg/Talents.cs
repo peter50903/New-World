@@ -8,7 +8,7 @@ public sealed record TalentAction(string Name, string Tag, IReadOnlyList<string>
 public static class Talents
 {
     /// <summary>賦-3：事件標籤（event_tags.csv 的「標籤」欄）。</summary>
-    public static readonly IReadOnlyList<string> Tags = new[] { "動物", "怪物", "傷者", "騙局", "迷路", "古文" };
+    public static readonly IReadOnlyList<string> Tags = new[] { "動物", "怪物", "傷者", "騙局", "迷路" };
 
     /// <summary>賦-3：自動的天賦行為的選項序號從這裡起算（存檔讀回時照序號重建）。</summary>
     public const int ActionNo = 3000;

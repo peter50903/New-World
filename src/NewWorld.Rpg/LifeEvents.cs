@@ -782,7 +782,7 @@ public sealed class LifeCatalog
             if (texts.SelectMany(RaceText.KeysIn).FirstOrDefault(k => !RaceText.Keys.Contains(k)) is { } missingRaceKey)
                 throw new InvalidDataException($"{where}：文字用了「{{族:{missingRaceKey}}}」，但 race_text.csv 沒有這個鍵。");
             // 賦-3：標籤——event_tags.csv 寫的，加上遭遇對象自動帶的（野獸＝動物，其他怪物＝怪物）。
-            var tags = (tagsByEvent.GetValueOrDefault(PoolId(id)) ?? new List<(string, string)>()).ToList();
+            var tags = (tagsByEvent.GetValueOrDefault(id) ?? new List<(string, string)>()).ToList();
             var tagObject = e.GetValueOrDefault("對象", "") is { Length: > 0 } tb ? tb : targets.TryGetValue(id, out var tt) ? tt["對象"] : "";
             if (tagObject.Length > 0 && Encounters.Beings.TryGetValue(tagObject, out var who) && Talents.TagOf(who) is { } auto && tags.All(x => x.Item1 != auto))
                 tags.Add((auto, tagObject));
@@ -798,7 +798,6 @@ public sealed class LifeCatalog
     }
 
     /// <summary>怪-12、時-24：展開或版本的事件，標籤跟著原編號。</summary>
-    private static string PoolId(string id) => id.IndexOf('·', StringComparison.Ordinal) is var i and > 0 ? id[..i] : id;
 
     private static int Int(string text, string where)
         => int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var v)
