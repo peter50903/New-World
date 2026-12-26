@@ -46,16 +46,20 @@ public sealed class ArcTests
     [Fact]
     public void OccupationEndsByTheClockAndRestoresTheFocus()
     {
-        // 線-5：占領 8 年都沒變＝征服者坐穩；沒有結局事件時照預設收尾，抵抗的人輸了被通緝；線-7：換回原本的重心。
+        // 線-5：占領 8 年都沒變＝征服者坐穩（抵抗的人輸了）；線-7：先排結局事件，選完換回原本的重心。
         var s = Adult();
         var before = s.Focus;
         s.ApplyForTest("投身:占領:抵抗");
         s.PassYearsForTest(Arcs.TempOccupyYears);
-        var lines = new List<string>();
-        s.CheckArcForTest(lines);
-        Assert.Null(s.Arc);
-        Assert.True(s.WantedHere);
-        Assert.Contains(lines, l => l.Contains("占領結束了", StringComparison.Ordinal));
+        s.CheckArcForTest(new List<string>());
+        Assert.Equal("敗", s.Arc!.Result);
+        var ending = s.QueueForTest(1)[0];
+        Assert.Equal("AR3_05", ending.Id);
+        s.PresentForTest(ending);
+        var give = s.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("自首", StringComparison.Ordinal));
+        Assert.True(give >= 0, string.Join(" / ", s.Prompt.Choices.Select(c => c.Text)));
+        var lines = s.Choose(give);
+        Assert.True(s.Arc is null, string.Join(" / ", lines) + " | " + s.Arc?.Kind + s.Arc?.Side + s.Arc?.Result);
         if (before is not null && before != Arcs.Focus)
             Assert.Equal(before, s.Focus);
     }
@@ -116,5 +120,50 @@ public sealed class ArcTests
         Assert.NotNull(back.Arc);
         Assert.Equal("舊主黨", back.Arc!.Side);
         Assert.True(back.HoldsForTest("大事線=篡位:舊主黨"));
+    }
+
+    [Fact]
+    public void ArcEventsComeFirstAndTheEndingClosesTheArc()
+    {
+        // 線-3：在線上時每段先排一件線上的事件；線-7：有結果時先排結局事件，選完線就結束。
+        var s = Adult();
+        s.ApplyForTest("投身:內戰:叛軍");
+        var queued = s.QueueForTest(2);
+        Assert.NotEmpty(queued);
+        Assert.StartsWith("AR1_", queued[0].Id);
+        Assert.True(LifeSession.ArcEvent(queued[0]));
+        Assert.False(LifeSession.ArcEnding(queued[0]));
+        s.Arc!.Result = "勝";
+        s.Arc.Outcome = "叛軍攻進了王都";
+        var ending = s.QueueForTest(2)[0];
+        Assert.Equal("AR1_09", ending.Id);
+        s.PresentForTest(ending);
+        Assert.Contains("叛軍攻進了王都", string.Join("", s.Prompt.Lines), StringComparison.Ordinal);
+        var home = s.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("回家去", StringComparison.Ordinal));
+        Assert.True(home >= 0);
+        s.Choose(home);
+        Assert.Null(s.Arc);
+    }
+
+    [Fact]
+    public void EveryArcSideHasEventsAndEndings()
+    {
+        // 線-1、線-7：每個陣營都有線上的事件，每個會出現的結局都有結局事件。
+        var catalog = LifeCatalog.Default;
+        foreach (var arc in Arcs.All)
+        {
+            foreach (var side in arc.Sides)
+            {
+                var key = $"{arc.Kind}:{side}";
+                bool For(LifeEvent e) => e.Conditions.Any(c => c.Key == "大事線" && c.Value.Split('|').Contains(key));
+                Assert.True(catalog.Events.Count(e => For(e) && !LifeSession.ArcEnding(e)) >= 2, key);
+                var results = side == "中立" ? new[] { "和" } : arc.Kind is "占領" or "篡位" ? new[] { "勝", "敗" } : new[] { "勝", "敗", "和" };
+                foreach (var r in results.Where(r => !(arc.Kind == "內戰" && r == "和")))
+                    Assert.True(catalog.Events.Any(e => For(e) && e.Conditions.Any(c => c.Key == "大事結局" && c.Value.Split('|').Contains(r))), $"{key} {r}");
+            }
+            // 入口：每個陣營都有事件給 投身。
+            foreach (var side in arc.Sides)
+                Assert.Contains(catalog.Events, e => e.Options.Any(o => o.Success.Concat(o.Failure).Any(x => x.Key == "投身" && x.Target == $"{arc.Kind}:{side}")));
+        }
     }
 }
