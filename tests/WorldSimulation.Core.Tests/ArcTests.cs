@@ -69,7 +69,8 @@ public sealed class ArcTests
         s.ApplyForTest("計數:戰功+5");
         s.ApplyForTest("抽身:倒戈");
         Assert.Equal("叛軍", s.Arc!.Side);
-        Assert.Equal(2, s.Character.Counters["戰功"]);
+        Assert.Equal(2, s.ArcMeritNow);
+        Assert.True(s.HoldsForTest("線上戰功>=2"));
         Assert.Contains("倒戈", s.Character.Flags);
         s.Character.Gold = 50;
         s.ApplyForTest("抽身:投降");

@@ -115,6 +115,9 @@ public sealed class ArcState
     public string Result { get; set; } = "";
     public string Outcome { get; set; } = "";
 
+    /// <summary>線-4：投身時的「戰功」（一生的計數；這條線的戰功＝現在減掉它）。</summary>
+    public int MeritAtStart { get; set; }
+
     /// <summary>線-4：寫回世界幾次了。</summary>
     public int Aids { get; set; }
 

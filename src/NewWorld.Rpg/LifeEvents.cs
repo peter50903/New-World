@@ -7,7 +7,7 @@ namespace NewWorld.Rpg;
 public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
-    private static readonly string[] NumberKeys = { "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "未成年子女", "殘疾", "船級", "騎士團階級", "商會階級", "匠人階級" };
+    private static readonly string[] NumberKeys = { "線上戰功", "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "未成年子女", "殘疾", "船級", "騎士團階級", "商會階級", "匠人階級" };
     private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親", "邪教", "邪教身分", "邪神", "邪神暗", "當地邪教", "血脈", "血脈名", "港口", "船", "私掠", "航線封鎖", "瘟疫", "騎士團", "當地騎士團", "誓言", "國君", "商會", "貨物", "行情", "國君性格", "宮廷", "陰謀", "匠人", "傳說武具", "時局", "時局類", "民怨", "上級", "出事", "宿敵出事", "組織", "叛逃", "吃住", "探親", "大事線", "大事結局" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)

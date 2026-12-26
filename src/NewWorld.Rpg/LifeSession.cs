@@ -1546,6 +1546,7 @@ public sealed partial class LifeSession
             "謙遜" => c.Humility,
             "清廉" => c.Integrity,
             "地位" => SocialRank.Standing(c.Rank),
+            "線上戰功" => ArcMeritNow, // 線-4
             "子女" => LivingChildren.Count,
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
             "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3

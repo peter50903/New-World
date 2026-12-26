@@ -47,7 +47,7 @@ public sealed partial class LifeSession
                 break;
         }
         _arc = arc;
-        Character.Counters["戰功"] = 0;
+        arc.MeritAtStart = Character.Counters.GetValueOrDefault("戰功"); // 線-4：戰功是一生的計數，這條線只算投身之後的
         _focus = Arcs.Focus;
         _focusSinceDay = _days;
         _wantFocusChange = false;
@@ -66,6 +66,9 @@ public sealed partial class LifeSession
         "新王的人" => "投向新王",
         _ => $"站在{side}這一邊",
     };
+
+    /// <summary>線-4：這條線裡立的戰功（投身之後加的「戰功」；不在線上＝0）。</summary>
+    internal int ArcMeritNow => _arc is { } a ? Math.Max(0, Character.Counters.GetValueOrDefault("戰功") - a.MeritAtStart) : 0;
 
     /// <summary>線-2：重心的名字（投身大事時寫成「投身內戰（站叛軍）」）。</summary>
     internal string ArcLabel => _arc is { } a ? $"投身{a.Kind}（{a.Side}）" : Arcs.Focus;
@@ -112,7 +115,7 @@ public sealed partial class LifeSession
         if (ours is null && years >= Arcs.TempArcMaxYears && a.Kind is "戰爭" or "內戰")
         {
             // 線-5：世界沒有動、或打了太久都沒有結果——照戰功擲。
-            var chance = Math.Min(Arcs.TempFallbackMax, Arcs.TempFallbackBase + Arcs.TempFallbackPerMerit * Character.Counters.GetValueOrDefault("戰功"));
+            var chance = Math.Min(Arcs.TempFallbackMax, Arcs.TempFallbackBase + Arcs.TempFallbackPerMerit * ArcMeritNow);
             ours = Roll(chance);
             outcome = ours.Value ? "對面那一邊撐不下去了" : "你們這一邊撐不下去了";
         }
@@ -190,7 +193,7 @@ public sealed partial class LifeSession
     {
         if (_arc is not { } a)
             return;
-        var merit = Character.Counters.GetValueOrDefault("戰功");
+        var merit = ArcMeritNow;
         if (fallback)
         {
             result.Add($"{a.Kind}結束了：{a.Outcome}。");
@@ -225,7 +228,7 @@ public sealed partial class LifeSession
     {
         if (_arc is not { } a || a.Result.Length > 0 || !Arcs.Writes(a.Side) || FrozenWorld)
             return;
-        var due = Math.Min(Arcs.TempAidMax, Character.Counters.GetValueOrDefault("戰功") / Arcs.TempAidMerit);
+        var due = Math.Min(Arcs.TempAidMax, ArcMeritNow / Arcs.TempAidMerit);
         for (; a.Aids < due; a.Aids++)
         {
             if (a.Side == "抵抗")
@@ -289,15 +292,15 @@ public sealed partial class LifeSession
                 result.Add("你交出了兵器。對方收下罰金，沒有再追究。");
                 Character.Gold = Math.Max(0, Character.Gold - Arcs.TempSurrenderGold);
                 Apply(new LifeEffect("赦免", "", 0), result);
-                Character.Counters["戰功"] = 0;
+                a.MeritAtStart = Character.Counters.GetValueOrDefault("戰功");
                 Character.Biography.Add($"{Age} 歲：在{a.Kind}裡投降了。");
                 CloseArc(result);
                 break;
             case "倒戈" when Arcs.Opposite(a.Side) is { } other:
                 result.Add($"你改投{other}。舊日的同伴從此把你當成叛徒。");
                 a.Side = other;
-                Character.Counters["戰功"] = Character.Counters.GetValueOrDefault("戰功") / 2;
-                a.Aids = Math.Min(a.Aids, Character.Counters["戰功"] / Arcs.TempAidMerit);
+                a.MeritAtStart += ArcMeritNow - ArcMeritNow / 2;
+                a.Aids = Math.Min(a.Aids, ArcMeritNow / Arcs.TempAidMerit);
                 Character.Flags.Add("倒戈");
                 Character.Biography.Add($"{Age} 歲：在{a.Kind}裡倒戈，改投{other}。");
                 break;
