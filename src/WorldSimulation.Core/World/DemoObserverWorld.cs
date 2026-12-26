@@ -1346,7 +1346,9 @@ public sealed partial class DemoObserverWorld
                     PolicyAt(checked(CommittedWeeks + 1)) is { } levyPolicy // New-World 權-13：兵役國策
                         ? liege => DemoPolicies.LevyPercent(levyPolicy(DemoRealms.Top(liege, Realms().Liege), DemoPolicies.Levy)) : null,
                     _decrees.Any(d => d.Kind == DemoDecreeKind.WarChest) // New-World 商-4：玩家借給國王的軍費
-                        ? top => DemoTrade.Funded(_decrees, top, checked(CommittedWeeks + 1), id => DemoRealms.Top(id, Realms().Liege)) : null);
+                        ? top => DemoTrade.Funded(_decrees, top, checked(CommittedWeeks + 1), id => DemoRealms.Top(id, Realms().Liege)) : null,
+                    _decrees.Any(d => d.Kind == DemoDecreeKind.WarAid) // New-World 線-4：玩家在大事線裡立的戰功
+                        ? id => DemoTrade.AidPercent(_decrees, id, checked(CommittedWeeks + 1)) : null);
                 if (battles.Count > 0)
                     strikes = strikes.Concat(battles).ToDictionary(kv => kv.Key, kv => kv.Value);
             }

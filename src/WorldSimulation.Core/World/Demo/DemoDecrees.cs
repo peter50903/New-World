@@ -106,7 +106,10 @@ public enum DemoDecreeKind
     Appease = 33,
 
     /// <summary>New-World 怨-3：鎮壓——那個聚落的民怨被壓下去（之前的「民怨沸騰」不再扣分），沒有加分。</summary>
-    Suppress = 34
+    Suppress = 34,
+
+    /// <summary>New-World 線-4：戰功——玩家在大事線裡替一方立了功（聚落欄＝那一方：戰爭是國度的頂層聚落，內戰是起兵的首領或國君）；那一方一段時間交戰的殺傷加重（<see cref="DemoTrade.AidPercent"/>）。</summary>
+    WarAid = 35
 }
 
 /// <summary>

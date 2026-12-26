@@ -233,6 +233,19 @@ public sealed partial class LifeSession
             ChooseLeave(index, result); // 組-4、組-5
             return result;
         }
+        if (_arcLeaving)
+        {
+            ChooseArcLeave(index, result); // 線-6
+            return result;
+        }
+        if (_choosingFocus && FocusChoices()[index].Name == Arcs.LeaveFocus)
+        {
+            // 線-6：選了「抽身而退」——先問怎麼抽身，再回到重心選單。
+            _choosingFocus = false;
+            _arcLeaving = true;
+            Prompt = ArcLeavePrompt();
+            return result;
+        }
         if (_choosingFocus && FocusChoices()[index].Name == Orgs.LeaveFocus)
         {
             // 組-4：選了「脫離組織」——先問怎麼離開，再回到重心選單。
@@ -265,6 +278,9 @@ public sealed partial class LifeSession
             else
                 Resolve(e, _currentOptions[index], result, _currentUses[index]);
             _current = null;
+            ArcMerit(result); // 線-4
+            if (_arc is { Result.Length: > 0 } && ArcEnding(e) && _fight is null)
+                CloseArc(result); // 線-7：結局事件選完，線就結束
         }
         CheckDeeds(result); // 業-4
         SyncOrgs(result); // 組-1：加入、離開組織
@@ -377,7 +393,7 @@ public sealed partial class LifeSession
         var span = _quietPeriods == 1 ? $"這{Race.PeriodName}"
             : $"這 {((double)days / DemoSettlementHistory.DaysPerYear).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} 年";
         var wages = _quietWages > 0 ? $"（其中雇人的工錢 {_quietWages}）" : "";
-        result.Insert(Math.Min(_quietAt, result.Count), $"{span}你{focus?.Description ?? "過日子"}。收入 {_quietIncome} 金幣，開銷 {_quietCost} 金幣{wages}。");
+        result.Insert(Math.Min(_quietAt, result.Count), $"{span}你{(focus?.Name == Arcs.Focus ? ArcDescription : null) ?? focus?.Description ?? "過日子"}。收入 {_quietIncome} 金幣，開銷 {_quietCost} 金幣{wages}。");
         _quietPeriods = _quietIncome = _quietCost = _quietWages = 0;
     }
 
@@ -705,6 +721,7 @@ public sealed partial class LifeSession
         CourtTick(result); // 謀-2、謀-4
         CraftTick(); // 匠-2
         NoteLeave(result); // 組-7：告假回家
+        CheckArc(result); // 線-5：大事結束了沒有
         var roll = Next(100); // 時-21：有平靜的時候
         QueueEvents("成年", roll < TempNoEventPercent ? 0 : roll < TempNoEventPercent + TempOneEventPercent ? 1 : EventsPerPeriod);
     }
@@ -751,13 +768,26 @@ public sealed partial class LifeSession
             OnUnrest?.Invoke(UnrestScope()); // 怨-6
         }
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && FocusAdmits(e.Focus) // 組-3
-            && !(e.Once && Character.SeenEvents.Contains(e.Id))
-            && TimesLeft(e) // 時-14：一生最多幾次（推進路線的不算）
-            && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
-                && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
-            && !TooSoonAgain(e)
+            && (ArcEvent(e) ? _arc is not null && !_arc.Seen.Contains(e.Id) // 線-3：同一條線裡只出現一次，下一條線可以再遇到
+                : !(e.Once && Character.SeenEvents.Contains(e.Id))
+                    && TimesLeft(e) // 時-14：一生最多幾次（推進路線的不算）
+                    && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
+                        && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
+                    && !TooSoonAgain(e))
             && e.Conditions.All(Holds) && !Deterred(e) && !AwayFromHome(e)).ToList(); // 組-7
         possible = OneVersionEach(possible); // 時-24
+        if (stage == "成年" && _arc is not null && possible.Where(ArcEvent).ToList() is { Count: > 0 } arcEvents)
+        {
+            // 線-3、線-7：在線上時每段先排一件線上的事件（有結果時先排結局事件）。
+            var endings = arcEvents.Where(ArcEnding).ToList();
+            var arcPick = Weighted(endings.Count > 0 ? endings : arcEvents);
+            _pending.Enqueue(arcPick);
+            possible.RemoveAll(ArcEvent);
+        }
+        else if (_arc is not null)
+        {
+            possible.RemoveAll(ArcEvent);
+        }
         var candidates = possible.Where(e => Fated(e) || Boost(e) > 1).ToList(); // 時-20：人生的機緣；晉-2：重心加權的事件不受影響
         // 世界事件優先（時-7、時-15），每段最多 TempWorldEventsPerPeriod 個；其餘依權重抽，不重複。
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
@@ -799,6 +829,9 @@ public sealed partial class LifeSession
         // 時-22：時局裡平淡事件變少（路線事件已經排過，不受影響）。
         if (stage == "成年")
             count = ThinOut(count);
+        // 線-3：在線上時，其他事件的名額各留一半。
+        if (stage == "成年" && _arc is not null)
+            count = Enumerable.Range(0, count).Count(_ => Next(100) < Arcs.TempOtherEventPercent);
         for (var i = 0; i < count && rest.Count > 0; i++)
         {
             var pick = Weighted(rest);
@@ -821,6 +854,8 @@ public sealed partial class LifeSession
     /// <summary>時-20：人生的機緣——這個事件這輩子有沒有機會遇到（照名字與出生日算，存檔讀檔不變）。故事鏈的後續、具名人物、宿敵的後續、路線事件不受影響。</summary>
     internal bool Fated(LifeEvent e)
     {
+        if (ArcEvent(e))
+            return true; // 線-3：線上的事件一定遇得到
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "人物" or "特質" or "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
                 || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
@@ -949,6 +984,8 @@ public sealed partial class LifeSession
         if (_catalog.VersionPools.Contains(PoolOf(e.Id)))
             _lastSeenDay[VersionKey(e.Id)] = _days; // 時-24
         NoteCourtship(e); // 承-20
+        if (_arc is not null && ArcEvent(e))
+            _arc.Seen.Add(e.Id); // 線-3
         _current = e;
         Bind(e); // 人-6
         var news = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
@@ -1247,6 +1284,12 @@ public sealed partial class LifeSession
             case "叛逃":
                 DesertByEvent(result); // 組-5
                 break;
+            case "投身":
+                JoinArc(effect.Target, result); // 線-2
+                break;
+            case "抽身":
+                LeaveArc(effect.Target, result); // 線-6
+                break;
             case "正規脫離":
                 LeaveByEvent(result); // 組-9
                 break;
@@ -1452,6 +1495,8 @@ public sealed partial class LifeSession
             return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
         if (condition.Key is "出事" or "宿敵出事")
             return HoldsTrouble(condition); // 人-19
+        if (condition.Key is "大事線" or "大事結局")
+            return HoldsArc(condition); // 線-3、線-7
         if (condition.Key is "組織" or "叛逃" or "吃住" or "探親")
             return HoldsOrg(condition); // 組-1、組-6～組-8
         // 權-10：國策=苛徵|迫害異教＝玩家的國度目前有其中任一項國策。
@@ -1501,6 +1546,7 @@ public sealed partial class LifeSession
             "謙遜" => c.Humility,
             "清廉" => c.Integrity,
             "地位" => SocialRank.Standing(c.Rank),
+            "線上戰功" => ArcMeritNow, // 線-4
             "子女" => LivingChildren.Count,
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
             "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3
@@ -1613,7 +1659,7 @@ public sealed partial class LifeSession
                 : $"從現在起，你要把心力放在哪裡？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）",
         };
         return new LifePrompt("人生重心", lines, FocusChoices().Select(f => new LifeChoice(
-            (f.Name == _focus && keep ? "照舊・" : "") + $"{f.Name}：{f.Description}", null, null)).ToArray());
+            (f.Name == _focus && keep ? "照舊・" : "") + (f.Name == Arcs.Focus ? $"{ArcLabel}：{ArcDescription}" : $"{f.Name}：{f.Description}"), null, null)).ToArray());
     }
 
     /// <summary>時-5：人生重心的選項（現在的重心還能選，就排第一個＝照舊）。</summary>
@@ -1629,7 +1675,7 @@ public sealed partial class LifeSession
         var open = _catalog.Focuses.Where(f => f.Ranks.Length == 0 ? Character.Rank != SocialRank.Slave : SocialRank.Expand(f.Ranks).Contains(Character.Rank)).ToList();
         // 組-2：在組織裡只剩效忠、脫離與不衝突的；淪為奴隸之類的處境選不到這些時，照一般的選。
         var allowed = open.Where(FocusAllowed).ToList();
-        return allowed.Count > 0 ? allowed : open.Where(f => Orgs.OfFocus(f.Name) is null && f.Name != Orgs.LeaveFocus).ToList();
+        return allowed.Count > 0 ? allowed : open.Where(f => Orgs.OfFocus(f.Name) is null && f.Name is not (Orgs.LeaveFocus or Arcs.Focus or Arcs.LeaveFocus)).ToList();
     }
 
     /// <summary>
@@ -1710,6 +1756,7 @@ public sealed partial class LifeSession
             text = text.Replace("{商會}", HouseText); // 商-1
         if (text.Contains("{叛逃組織}", StringComparison.Ordinal))
             text = text.Replace("{叛逃組織}", DesertedText); // 組-6
+        text = FillArcText(text); // 線-8
         // 態-14：依目前身分換的文字，例：{爵:聯姻對象}；族-12：依種族換的文字，例：{族:長者}。
         return RaceText.Fill(RankText.Fill(text, c.Rank), c.Birth.Race);
     }

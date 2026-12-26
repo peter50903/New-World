@@ -64,6 +64,11 @@ public sealed partial class LifeSession
     /// <summary>組-2：在組織裡，重心只剩效忠、脫離組織與少數不衝突的；不在組織裡，沒有效忠與脫離。</summary>
     private bool FocusAllowed(LifeFocus f)
     {
+        // 線-2：投身大事時只剩它和抽身而退；不在線上時沒有這兩個。
+        if (_arc is not null)
+            return f.Name is Arcs.Focus or Arcs.LeaveFocus;
+        if (f.Name is Arcs.Focus or Arcs.LeaveFocus)
+            return false;
         var loyal = Loyal;
         var isLoyalty = Orgs.OfFocus(f.Name) is not null;
         if (loyal is null)
@@ -73,11 +78,12 @@ public sealed partial class LifeSession
 
     /// <summary>組-3：這個重心的事件在目前的重心下會不會出現（效忠的重心帶進和組織生活相合的重心）。</summary>
     private bool FocusAdmits(string? eventFocus)
-        => eventFocus is null || eventFocus == _focus || Orgs.OfFocus(_focus) is { } org && org.Focuses.Contains(eventFocus);
+        => eventFocus is null || _arc is null && (eventFocus == _focus || Orgs.OfFocus(_focus) is { } org && org.Focuses.Contains(eventFocus)); // 線-3：線上時重心是別的的事件不出現
 
     /// <summary>組-3：效忠的重心下，寫著這個組織的事件與帶進來的重心事件算對上重心。</summary>
     internal bool OnFocus(LifeEvent e)
-        => e.Focus is not null && e.Focus == _focus
+        => _arc is not null ? ArcEvent(e) // 線-3
+            : e.Focus is not null && e.Focus == _focus
             || Orgs.OfFocus(_focus) is { } org && (e.Focus is not null && org.Focuses.Contains(e.Focus) || AboutOrg(e, org.Name));
 
     /// <summary>組-3：事件的條件寫著這個組織。</summary>

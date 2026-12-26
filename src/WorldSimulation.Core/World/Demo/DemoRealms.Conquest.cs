@@ -281,7 +281,7 @@ public static partial class DemoRealms
     /// <summary>本週征服戰爭的交戰（攻方首都與戰爭目標；開戰的下一週起）。</summary>
     private static void ConquestBattles(int week, Fold fold, DemoWorldSites sites, Func<int, long> residents, IReadOnlySet<int> taken, RngRegistry rng,
         Dictionary<int, DemoDisasterStrike> strikes, Func<int, DemoTrait>? temper = null, DemoHexWorld? map = null, Func<int, string?>? heroOf = null,
-        Func<int, DemoDefense>? defense = null, int hegemon = 0, Func<int, bool>? funded = null)
+        Func<int, DemoDefense>? defense = null, int hegemon = 0, Func<int, bool>? funded = null, Func<int, int>? aid = null)
     {
         if (fold.Wars.Count == 0)
             return;
@@ -332,6 +332,12 @@ public static partial class DemoRealms
                 attackBoost = attackBoost * DemoTrade.TempWarChestPercent / 100;
             if (defendFunded)
                 defendBoost = defendBoost * DemoTrade.TempWarChestPercent / 100;
+            // New-World 線-4：玩家在大事線裡替一方立的戰功。
+            if (aid is not null)
+            {
+                attackBoost = attackBoost * aid(w.AttackerId) / 100;
+                defendBoost = defendBoost * aid(Top(besieged, fold.Liege)) / 100;
+            }
             // 第 08-34 章：戰爭目標的城牆讓攻方造成的死傷變少。
             var walls = defense?.Invoke(besieged) ?? new DemoDefense(0, false, 100, 0, 0, null);
             if (walls.Wall is not null)

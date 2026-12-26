@@ -627,7 +627,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoProvinceMap.cs` | 4 | 第 08-21 章省份往外長的代價與最遠距離（D9） |
 | `src/WorldSimulation.Core/World/Demo/DemoContinentGenerator.cs` | 20 | 第 06-4 章高度圖大陸：陸地與丘陵比例、淺灘間隔、源頭間隔、最短河長、亂數命名空間（D06-4）；第 06-5 章多塊大陸：陸地 44%、大陸數 2／3～4／4～6、中心間距與半徑、海峽寬 260；第 08-20h 章大陸連成一塊時最多重來 8 次；第 06-6 章自然的世界：起伏 45% 五層、海岸兩層扭曲、主體＋旁支、山脈折線、群島、海峽寬窄、崎嶇度選丘陵、風帶與雨影的濕度（D06-6） |
 | `src/WorldSimulation.Core/World/Demo/DemoPlagues.cs` | 3 | New-World 疫-1：瘟疫染上那週死多少人、鬧幾週、每週傳出去的機會、傳多遠、鬧過之後幾年不再染上（類別註解、常數、命名空間各一） |
-| `src/WorldSimulation.Core/World/Demo/DemoTrade.cs` | 2 | New-World 商-4～商-6：軍費撐幾週與打仗的死傷加成、囤糧那週死多少人 |
+| `src/WorldSimulation.Core/World/Demo/DemoTrade.cs` | 3 | New-World 商-4～商-6：軍費撐幾週與打仗的死傷加成、囤糧那週死多少人；線-4：戰功詔令撐 26 週、殺傷 ×110% |
 | `src/WorldSimulation.Core/World/Demo/DemoDecrees.cs` | 5 | New-World 權-7：開拓詔令最多帶走 30 人；權-16 提拔、廢黜、大赦的忠誠與週數；海-5 海盜劫掠港口死多少人；謀-3 受人挑撥的忠誠；局-3 民怨沸騰的忠誠 |
 | `src/WorldSimulation.Core/World/Demo/DemoPolicies.cs` | 1 | New-World 權-11／12：國策的稅率與忠誠 |
 | `src/WorldSimulation.Core/World/Demo/DemoDefense.cs` | 4 | 第 08-34 章城防：城牆、塔樓的守方戰力加成、攻城死傷與圍城週數、獸潮攻不破的耐久度（D08-34）；第 08-37 章城堡（D08-37） |
@@ -684,6 +684,7 @@
 | `src/NewWorld.Rpg/Places.cs` | 1 | New-World 態-18：遷居「鄰近」6 格內、「遠方」12 格外 |
 | `src/NewWorld.Rpg/Playtest.cs` | 4 | New-World 參-11：自動試玩凍結世界時的世界記號頻率——實測表（會動的世界）、表上沒有的用罕見大事 3‰；關掉實測時一律 40‰；參-23：平行跑人生的執行緒堆疊 16 MB；市-1：試玩器健康低於上限 50% 才上市集找醫者 |
 | `src/NewWorld.Rpg/LifeSession.Market.cs` | 6 | New-World 市-2～市-6：稀有度價錢（普通 12、非凡 40、稀有 150、極稀有 500）、消耗品五折、賣出半價；時局漲到 120%、150%；學費（熟練 40、專精 160）；雇人（年輕的劍士 3、學徒 2、亡命之徒 3／半年，訂金 4 個半年）；治傷每點 1（至少 5）、殘疾 120、瘟疫 80、解咒 150；各規模擺貨（村莊普通 6、城鎮非凡 9、城市稀有 12、首都極稀有 15）與老師數（2、4、6、8） |
+| `src/NewWorld.Rpg/Arcs.cs` | 5 | New-World 線-3～線-7：線上時一般事件留 50%；戰功每 3 點寫回世界、最多 3 次；戰爭分數 ±30 算勝敗、占領 8 年、篡位 6 年坐穩、6 年沒結果照戰功擲（40%＋每點 5%，最多 80%）；投降罰 20 金幣；預設收尾每點戰功 5 金幣、戰功 6 以上逃過通緝 |
 | `src/NewWorld.Rpg/LifeSession.People.cs` | 8 | New-World 介-32（2026-12-25）：幾歲起才「聽說」近況；人-17：對手升成宿敵的好感、命中可能有宿敵的人生比例；人-1、人-3～人-5：兄弟姊妹人數權重；好感淡去速度、共同記憶筆數、人物每段死於世界大事／成婚／升遷／落魄的機率；人-10、人-11、人-13、人-14：打敗宿敵留傷疤、死裡逃生的機率、幾段後回來、饒他／羞辱他的好感變化、背叛機率、宿敵每段活動的機率與權重；人-16：戰鬥後對手成為宿敵的機率與上限 |
 | `src/NewWorld.Rpg/People.cs` | 5 | New-World 人-3：各種關係剛建立時的好感；人-9、人-12、人-13：威勢的說法、和宿敵較量時威勢／強項／弱點的難度、效忠的人給的加成；承-15：後宮的怨恨門檻與奴隸好感；承-18：姦情敗露的震懾難度、地位差、好感 |
 | `src/NewWorld.Rpg/Encounters.cs` | 1 | New-World 怪-12：怪物稀有度＝100÷(1＋挑戰等級) |

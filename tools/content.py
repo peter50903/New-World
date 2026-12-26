@@ -704,6 +704,24 @@ def cmd_catalog(c, a):
     return 0
 
 
+def cmd_marks(c, a):
+    """線-9：給了卻沒有任何事件接的標記（沒有條件看它、程式也沒用到）。"""
+    code = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src" / "NewWorld.Rpg").glob("*.cs")))
+    dead = []
+    for (kind, name), hits in sorted(c.index.items()):
+        if kind != "標記":
+            continue
+        roles = {role for role, *_ in hits}
+        if "給" not in roles or roles & {"需要", "排除"} or f'"{name}"' in code:
+            continue
+        givers = sorted({w.split("#")[0] for role, w, *_ in hits if role == "給"})
+        dead.append((name, givers))
+    for name, givers in dead:
+        print(f"標記:{name}　給的：{'、'.join(givers[:6])}{'…' if len(givers) > 6 else ''}")
+    print(f"共 {len(dead)} 個標記給了卻沒有事件接（也沒有程式用到）。")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="遊戲內容的查詢、影響範圍與目錄（參-22）")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -717,11 +735,12 @@ def main(argv=None):
     p = sub.add_parser("series")
     p.add_argument("query", nargs="?")
     sub.add_parser("check")
+    sub.add_parser("marks")
     p = sub.add_parser("catalog")
     p.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     c = Content()
-    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog}[a.cmd](c, a)
+    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks}[a.cmd](c, a)
 
 
 if __name__ == "__main__":

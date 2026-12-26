@@ -23,6 +23,19 @@ public static class DemoTrade
         return decrees.Any(d => d.Kind == DemoDecreeKind.WarChest && d.Week <= week && week - d.Week < TempWarChestWeeks && topOf(d.SettlementId) == realmTop);
     }
 
+    /// <summary>【TEMP】New-World 線-4：一道戰功詔令撐幾週、讓那一方交戰的殺傷變成幾 %（好幾道各自算，疊加）。</summary>
+    public const int TempWarAidWeeks = 26, TempWarAidPercent = 110;
+
+    /// <summary>線-4：第 <paramref name="week"/> 週這一方（聚落）交戰的殺傷（%）：沒有戰功詔令＝100。</summary>
+    public static int AidPercent(IEnumerable<DemoDecree> decrees, int settlementId, int week)
+    {
+        ArgumentNullException.ThrowIfNull(decrees);
+        var percent = 100;
+        foreach (var d in decrees.Where(d => d.Kind == DemoDecreeKind.WarAid && d.SettlementId == settlementId && d.Week <= week && week - d.Week < TempWarAidWeeks))
+            percent = percent * TempWarAidPercent / 100;
+        return percent;
+    }
+
     /// <summary>商-6：第 <paramref name="week"/> 週已經開了商路（分號）的聚落。</summary>
     public static IReadOnlySet<int> TradePosts(IEnumerable<DemoDecree> decrees, int week)
     {
