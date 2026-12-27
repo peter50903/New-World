@@ -36,6 +36,13 @@ public sealed partial class LifeSession
 
     private const int DemoSettlementHistoryDays = WorldSimulation.Core.World.Demo.DemoSettlementHistory.DaysPerYear;
 
+    /// <summary>【TEMP】時-27：往事要隔幾年（人類年，其他種族換算）才會回來。</summary>
+    public const int TempEchoYears = 3;
+
+    /// <summary>時-27：這個記號拿到夠久了（舊存檔不知道哪天拿到的＝算夠久）。</summary>
+    private bool OldEnough(string mark)
+        => !_markDays.TryGetValue(mark, out var day) || _days - day >= Race.Years(TempEchoYears) * DemoSettlementHistoryDays;
+
     /// <summary>時-25：記下拿到記號的日子。</summary>
     private void NoteMark(string mark) => _markDays[mark] = _days;
 
