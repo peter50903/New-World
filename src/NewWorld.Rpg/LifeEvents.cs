@@ -279,6 +279,13 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」要寫成 投身:大事:陣營，可用：{string.Join("、", Arcs.All.SelectMany(a => a.Sides.Select(x => $"投身:{a.Kind}:{x}")))}。");
             return new LifeEffect("投身", text[3..], 0);
         }
+        // 市-9：流浪商人:看貨|驗貨|殺價|偷。
+        if (text.StartsWith("流浪商人:", StringComparison.Ordinal))
+        {
+            if (!Wanderer.Actions.Contains(text[5..]))
+                throw new InvalidDataException($"{where}：「{text}」要寫成 {string.Join("、", Wanderer.Actions.Select(x => "流浪商人:" + x))}。");
+            return new LifeEffect("流浪商人", text[5..], 0);
+        }
         if (text.StartsWith("抽身:", StringComparison.Ordinal))
         {
             if (!Arcs.Exits.Contains(text[3..]))

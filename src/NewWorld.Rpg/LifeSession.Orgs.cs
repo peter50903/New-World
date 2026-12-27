@@ -185,6 +185,8 @@ public sealed partial class LifeSession
     /// <summary>組-9：存檔讀回時，依序號重建只學皮毛、先離開再入行的選項。</summary>
     internal LifeEventOption RestoreOption(LifeEvent e, int no)
     {
+        if (no >= Wanderer.OptionNo && RestoreWandererOption(e, no) is { } good)
+            return good; // 市-9
         if (no >= Talents.ActionNo && RestoreTalentOption(e, no) is { } talent)
             return talent; // 賦-3
         if (no >= Orgs.LeaveNo)

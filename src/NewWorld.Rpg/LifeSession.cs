@@ -1036,11 +1036,13 @@ public sealed partial class LifeSession
                 foreach (var item in Character.Items.Distinct().Where(i => UseBonus(i, check) > 0).OrderBy(i => i, StringComparer.Ordinal))
                     pairs.Add((o, item));
         }
+        foreach (var o in WandererOptions(e).Where(o => o.Conditions.All(Holds)))
+            pairs.Add((o, null)); // 市-9：流浪商人的貨（買得起的）
         foreach (var o in TalentOptions(e, available))
             pairs.Add((o, null)); // 賦-3：自動的天賦行為
         _currentOptions = pairs.Select(p => p.Option).ToArray();
         _currentUses = pairs.Select(p => p.Use).ToArray();
-        var lines = new[] { $"（{Age} 歲）", Format(e.Text) };
+        var lines = new[] { $"（{Age} 歲）", Format(e.Text) }.Concat(WandererLines(e)).ToArray(); // 市-9：帆布底下的貨
         var lead = _news.ToArray(); // 介-32：童年聽到的近況放在標題之前
         _news.Clear();
         Prompt = new LifePrompt(e.Title, lines,
@@ -1325,6 +1327,9 @@ public sealed partial class LifeSession
                 break;
             case "抽身":
                 LeaveArc(effect.Target, result); // 線-6
+                break;
+            case "流浪商人":
+                Wander(effect.Target, result); // 市-9
                 break;
             case "正規脫離":
                 LeaveByEvent(result); // 組-9
