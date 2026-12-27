@@ -716,19 +716,27 @@ def cmd_catalog(c, a):
 
 
 def cmd_talents(c, a):
-    """賦-6：每個天賦在幾個事件裡派得上用場（手寫的天賦選項＋標籤帶出的行為）。"""
+    """賦-6：每個天賦在幾個事件裡派得上用場（手寫的天賦選項＋標籤帶出的行為），另列專屬事件（事件條件寫著它）。"""
     count = collections.Counter()
+    own = collections.Counter()
     names = [g["名稱"] for g in c.glossary if g["類別"] == "特質"] + [g["名稱"] for g in c.glossary if g["類別"] == "專長"]
     abilities = {"力量", "敏捷", "體質", "智力", "感知", "魅力"}
     skills = sorted(({r["檢定"] for rows in c.options.values() for r in rows if r.get("檢定")} | {a["檢定"] for a in c.talent_actions}) - abilities)
     kinds = {m["名稱"]: m.get("類型", "") for m in c.monsters}
+    prefixes = ("天賦:", "特質:", "專長:", "熟練:", "專精:")
     for eid, rows in c.options.items():
         for r in rows:
             for cond in (r.get("條件") or "").split(";"):
-                for prefix in ("天賦:", "特質:", "專長:", "熟練:", "專精:"):
+                for prefix in prefixes:
                     if cond.startswith(prefix):
                         for n in cond[len(prefix):].split("|"):
                             count[n] += 1
+    for eid, e in c.events.items():
+        for cond in (e.get("條件") or "").split(";"):
+            for prefix in prefixes:
+                if cond.startswith(prefix):
+                    for n in cond[len(prefix):].split("|"):
+                        own[n] += 1
     tagged = collections.Counter()
     for eid, rows in c.tags.items():
         for r in rows:
@@ -737,12 +745,15 @@ def cmd_talents(c, a):
         target = e.get("對象") or c.targets.get(eid, {}).get("對象", "")
         if target and kinds.get(target):
             tagged["動物" if kinds[target] == "野獸" else "怪物"] += 1
+            if kinds[target] in ("不死", "魔族"):
+                tagged["邪物"] += 1
     for a in c.talent_actions:
         for n in a["天賦"].split("|"):
             count[n] += tagged[a["標籤"]]
-    rows = [(count[n], n) for n in dict.fromkeys(names + skills)]
-    for n_, name in sorted(rows):
-        print(f"{n_:5d}  {name}")
+    rows = [(count[n], own[n], n) for n in dict.fromkeys(names + skills)]
+    print("選項  專屬  天賦")
+    for n_, o_, name in sorted(rows):
+        print(f"{n_:4d}  {o_:4d}  {name}")
     print(f"標籤：" + "、".join(f"{k} {v}" for k, v in tagged.most_common()))
     return 0
 

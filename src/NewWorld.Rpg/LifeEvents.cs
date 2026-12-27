@@ -797,8 +797,9 @@ public sealed class LifeCatalog
             // 賦-3：標籤——event_tags.csv 寫的，加上遭遇對象自動帶的（野獸＝動物，其他怪物＝怪物）。
             var tags = (tagsByEvent.GetValueOrDefault(id) ?? new List<(string, string)>()).ToList();
             var tagObject = e.GetValueOrDefault("對象", "") is { Length: > 0 } tb ? tb : targets.TryGetValue(id, out var tt) ? tt["對象"] : "";
-            if (tagObject.Length > 0 && Encounters.Beings.TryGetValue(tagObject, out var who) && Talents.TagOf(who) is { } auto && tags.All(x => x.Item1 != auto))
-                tags.Add((auto, tagObject));
+            if (tagObject.Length > 0 && Encounters.Beings.TryGetValue(tagObject, out var who))
+                foreach (var auto in Talents.TagsOf(who).Where(a => tags.All(x => x.Item1 != a)))
+                    tags.Add((auto, tagObject));
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
                 LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts) { Tags = tags, Themes = TraitKinds.ThemesOf(e["標題"], e["內容"]) });
         }

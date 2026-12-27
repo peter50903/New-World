@@ -32,19 +32,22 @@ public sealed partial class LifeSession
         => _catalog.Glossary.ContainsKey(("特質", name)) ? "特質" : _catalog.Glossary.ContainsKey(("專長", name)) ? "專長" : "技能";
 
     /// <summary>
-    /// 賦-3：事件的標籤有你派得上用場的天賦行為，就多出這些選項（手寫的天賦選項已經用了同一種檢定就不再多出）。
+    /// 賦-3：事件的標籤有你派得上用場的天賦行為，就多出這些選項：手寫的天賦選項已經用了同一種檢定就不再多出，
+    /// 最多 Talents.TempMaxActions 個（照 talent_actions.csv 的順序）。
     /// </summary>
     private IEnumerable<LifeEventOption> TalentOptions(LifeEvent e, IReadOnlyList<LifeEventOption> shown)
     {
         if (e.Tags.Count == 0)
             yield break;
         var used = shown.Where(o => TalentOf(o) is not null).Select(o => o.Check).ToHashSet();
-        for (var i = 0; i < _catalog.TalentActions.Count; i++)
+        var given = 0;
+        for (var i = 0; i < _catalog.TalentActions.Count && given < Talents.TempMaxActions; i++)
         {
             var a = _catalog.TalentActions[i];
             var tag = e.Tags.FirstOrDefault(t => t.Tag == a.Tag);
             if (tag.Tag is null || used.Contains(a.Check) || a.Talents.FirstOrDefault(HasTalent) is not { } talent)
                 continue;
+            given++;
             yield return TalentOption(a, i, tag.Object, talent);
         }
     }
@@ -60,8 +63,11 @@ public sealed partial class LifeSession
     private LifeEventOption? RestoreTalentOption(LifeEvent e, int no)
         => TalentOptions(e, e.Options.Where(o => o.Conditions.All(Holds)).ToArray()).FirstOrDefault(o => o.No == no);
 
-    /// <summary>賦-4：這個事件和你的天賦有關（條件寫著你有的天賦，或標籤有你派得上用場的天賦行為）。</summary>
+    /// <summary>
+    /// 賦-4：這個事件和你的天賦有關（條件寫著你有的天賦，或標籤有你派得上用場的天賦行為）。
+    /// 種族特長不算標籤這一條：整個種族都有，加權會讓整族的人都多遇到怪物；種族特長要多遇到什麼，照賦-8 的「多遇」。
+    /// </summary>
     internal bool AboutTalent(LifeEvent e)
         => e.Conditions.Any(c => c.Key is "特質" or "專長" or "熟練" or "專精" || c.Key == "天賦" && HoldsTalent(c))
-            || e.Tags.Count > 0 && _catalog.TalentActions.Any(a => e.Tags.Any(t => t.Tag == a.Tag) && a.Talents.Any(HasTalent));
+            || e.Tags.Count > 0 && _catalog.TalentActions.Any(a => e.Tags.Any(t => t.Tag == a.Tag) && a.Talents.Any(t => t != Race.Feat && HasTalent(t)));
 }

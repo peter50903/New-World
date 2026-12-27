@@ -38,7 +38,7 @@ public sealed class TalentTests
         s.Character.Proficiencies.Clear();
         s.Character.Traits.Add("動物緣");
         Assert.True(s.HoldsForTest("天賦:動物緣|馴獸"));
-        Assert.Equal(9, LifeCatalog.Default.TalentActions.Count);
+        Assert.Equal(21, LifeCatalog.Default.TalentActions.Count);
     }
 
     [Fact]
@@ -60,6 +60,30 @@ public sealed class TalentTests
         Assert.Contains(back.Prompt.Choices, c => LifeText.Plain(c.Text).StartsWith("〔動物緣〕", StringComparison.Ordinal));
         back.Choose(calm);
         Assert.True(back.Character.Alive);
+    }
+
+    [Fact]
+    public void UndeadAndDemonsAreEvilThingsTheFaithfulCanDriveAway()
+    {
+        // 賦-3（2026-12-28）：不死與魔族自動也是「邪物」；有信仰天賦的人多出「驅散」。
+        var e = LifeCatalog.Default.Events.First(x => x.Tags.Any(t => t.Tag == "邪物") && x.Tags.Any(t => t.Tag == "怪物"));
+        var s = Adult();
+        s.Character.Feats.Add("虔誠");
+        s.PresentForTest(e);
+        Assert.Contains(s.Prompt.Choices, c => LifeText.Plain(c.Text).StartsWith("〔虔誠〕唸起禱文", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AtMostTwoTalentActionsPerEvent()
+    {
+        // 賦-3（2026-12-28）：天賦再多，一個事件最多多出 2 個自動的天賦行為。
+        var e = LifeCatalog.Default.Events.First(x => x.Tags.Any(t => t.Tag == "動物")
+            && x.Options.All(o => o.Conditions.All(c => c.Key is not ("天賦" or "特質" or "專長" or "熟練" or "專精"))));
+        var s = Adult();
+        foreach (var t in new[] { "動物緣", "林中長大", "大嗓門", "腳步輕" })
+            s.Character.Traits.Add(t);
+        s.PresentForTest(e);
+        Assert.Equal(Talents.TempMaxActions, s.Prompt.Choices.Count(c => LifeText.Plain(c.Text).StartsWith("〔", StringComparison.Ordinal)));
     }
 
     [Fact]
