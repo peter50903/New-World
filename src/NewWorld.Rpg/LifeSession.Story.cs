@@ -56,6 +56,12 @@ public sealed partial class LifeSession
             _markDays[k] = v;
     }
 
+    /// <summary>時-24：寫給某種人的版本——條件寫著種族、身分、組織、出身、職業記號或天賦（能排進來就表示合你）。</summary>
+    internal static bool ForWho(LifeEvent e)
+        => e.Conditions.Any(c => c.Op == "=" && c.Key is "種族" or "身分" or "組織" or "出身" || c.Key is "天賦" or "特質" || c.Key == "標記" && CareerFlagNames.Contains(c.Value));
+
+    private static readonly HashSet<string> CareerFlagNames = new(StringComparer.Ordinal) { "從軍", "傭兵", "角鬥士", "醫者", "祭司", "海盜", "冒險者" };
+
     /// <summary>測試用：故事線、跟你有關的世界事件。</summary>
     internal bool ThreadForTest(LifeEvent e) => Thread(e);
 
