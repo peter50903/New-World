@@ -118,6 +118,9 @@ public sealed class Character
     /// <summary>戰-10：殘疾（glossary/殘疾.csv；先得到的在前）。</summary>
     public List<string> Disabilities { get; } = new();
 
+    /// <summary>態-22：還沒好的傷勢（glossary/傷勢.csv）。</summary>
+    public List<InjuryState> Injuries { get; } = new();
+
     /// <summary>承-3：具名的子女（照世界的時間長大）。</summary>
     public List<ChildInfo> Children { get; } = new();
 
@@ -195,8 +198,8 @@ public sealed class Character
     public string Rank { get; set; } = "";
 
     /// <summary>態-2：健康 0～上限。</summary>
-    public int Health { get; set; } = 100;
-    public int MaxHealth { get; set; } = 100;
+    public int Health { get; set; } = NewWorld.Rpg.Injuries.TempBaseMaxHealth;
+    public int MaxHealth { get; set; } = NewWorld.Rpg.Injuries.TempBaseMaxHealth;
 
     /// <summary>態-3：金幣。</summary>
     public long Gold { get; set; }
@@ -254,11 +257,11 @@ public sealed class Character
     /// 判-4、判-9、判-12：檢定的加值（d20 上加的數）＝屬性加值＋熟練加值＋道具與專長的技能加成。檢定可以是技能或直接用屬性。
     /// extraScore：判-7 幼年、少年事件補回還沒長完的那一段屬性（先加在屬性上再換成加值）。
     /// </summary>
-    public int Target(string check, LifeCatalog? catalog = null, int extraScore = 0)
-        => CheckParts(check, catalog, extraScore).Sum(p => p.Value);
+    public int Target(string check, LifeCatalog? catalog = null, int extraScore = 0, bool weakness = true)
+        => CheckParts(check, catalog, extraScore, weakness).Sum(p => p.Value);
 
     /// <summary>判-2：加值的組成（擲骰動畫逐項列出）：屬性、熟練或專精、道具與專長。</summary>
-    public IReadOnlyList<(string Label, int Value)> CheckParts(string check, LifeCatalog? catalog = null, int extraScore = 0)
+    public IReadOnlyList<(string Label, int Value)> CheckParts(string check, LifeCatalog? catalog = null, int extraScore = 0, bool weakness = true)
     {
         var ability = Rules.Skill(check)?.Ability ?? Rules.ParseAbility(check) ?? throw new ArgumentException($"「{check}」不是技能也不是屬性。", nameof(check));
         var parts = new List<(string Label, int Value)> { (Rules.Name(ability), Rules.Modifier(Math.Min(ScoreCap(catalog), EffectiveScore(ability, catalog) + extraScore))) };
@@ -268,9 +271,21 @@ public sealed class Character
                 parts.Add((Expertise.Contains(skill.Name) ? "專精" : "熟練", training));
             if (GearBonus(skill.Name, catalog) is not 0 and var gear)
                 parts.Add(("道具與專長", gear));
+            if (InjuryBonus(skill.Name, catalog) is not 0 and var hurt)
+                parts.Add(("傷勢", hurt)); // 態-22
         }
+        // 態-23：健康低於一半、四分之一時，所有檢定減值（戰鬥中不算：戰-章的傷害已經算過了，不再雪上加霜）。
+        if (weakness && catalog is not null && NewWorld.Rpg.Injuries.HealthPenalty(Health, EffectiveMaxHealth(catalog)) is not 0 and var weak)
+            parts.Add(("傷病", weak));
         return parts;
     }
+
+    /// <summary>態-2：健康上限（含道具與專長的加成）。</summary>
+    public int EffectiveMaxHealth(LifeCatalog? catalog) => Math.Max(3, MaxHealth + GearBonus("健康上限", catalog));
+
+    /// <summary>態-22：傷勢對這項技能的減值。</summary>
+    public int InjuryBonus(string key, LifeCatalog? catalog)
+        => catalog is null ? 0 : Injuries.Select(i => i.Name).Distinct().Sum(n => catalog.Glossary.TryGetValue(("傷勢", n), out var g) ? g.Bonuses.GetValueOrDefault(key) : 0);
 }
 
 /// <summary>承-3：玩家的一個孩子。</summary>

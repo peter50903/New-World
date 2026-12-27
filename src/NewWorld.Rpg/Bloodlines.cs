@@ -30,6 +30,6 @@ public static class Bloodlines
     /// 【TEMP】血-2、血-3、血-4、血-6、血-7：被咬的吸血鬼老死機會的除數；血渴到幾開始傷身、每段扣多少健康；吸血回多少健康；
     /// 狼人每段月圓將至的機會（%）；孩子天生帶著的機會（%）；血族獵人要獵殺幾個。
     /// </summary>
-    public const int TempTurnedAgingDivisor = 4, TempThirstLimit = 3, TempThirstHealth = 10, TempFeedHealth = 10, TempMoonPercent = 25,
+    public const int TempTurnedAgingDivisor = 4, TempThirstLimit = 3, TempThirstHealth = 3, TempFeedHealth = 3, TempMoonPercent = 25,
         TempInheritPercent = 50, TempHunter = 3;
 }

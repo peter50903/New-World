@@ -47,8 +47,11 @@ public sealed partial class LifeSession
     public const int TempRoutePercent = 75;
 
     /// <summary>【TEMP】時-17：每過半年自然恢復的健康；休養生息那一段再多恢復的量（每半年）。</summary>
-    public const int TempHealPerHalfYear = 10;
-    public const int TempRestHeal = 20;
+    public const int TempHealPerHalfYear = 3;
+    public const int TempRestHeal = 6;
+
+    /// <summary>【TEMP】時-17：餓著肚子、在打仗的那一段只恢復這麼多（平常 <see cref="TempHealPerHalfYear"/>）。</summary>
+    public const int TempHardHeal = 1;
 
     /// <summary>【TEMP】時-14：可重複的事件，同一個事件至少隔幾天才會再出現（4 年）。</summary>
     public const int TempRepeatCooldownDays = 4 * 365;
@@ -177,7 +180,7 @@ public sealed partial class LifeSession
     public int ChoicesMade { get; private set; }
 
     /// <summary>健康上限（含道具與專長的加成，參-1）。</summary>
-    public int MaxHealth => Math.Max(10, Character.MaxHealth + Character.GearBonus("健康上限", _catalog));
+    public int MaxHealth => Character.EffectiveMaxHealth(_catalog);
 
     /// <summary>
     /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
@@ -404,8 +407,11 @@ public sealed partial class LifeSession
 
     private void AdvanceTo(int age) => AdvanceDays(age * DemoSettlementHistory.DaysPerYear - _days);
 
+    /// <summary>【TEMP】時-12：40 歲起每幾年健康上限 −1（態-2：上限改成約 30 之後，照比例三年一次）。</summary>
+    public const int TempAgingHealthYears = 3;
+
     /// <summary>
-    /// 【TEMP】判-7：人類 50 歲起力量、敏捷、體質每五年 −1；60 歲起智力、感知、魅力每十五年 −1。時-12：40 歲後每年健康上限 −1。
+    /// 【TEMP】判-7：人類 50 歲起力量、敏捷、體質每五年 −1；60 歲起智力、感知、魅力每十五年 −1。時-12：40 歲起每三年健康上限 −1。
     /// 族-4：其他種族看相當的人類年齡，每多過一個「人類年」才算一次。
     /// </summary>
     private void AgeAbilities()
@@ -424,9 +430,9 @@ public sealed partial class LifeSession
                 Character.Aging[(int)Ability.Wisdom]++;
                 Character.Aging[(int)Ability.Charisma]++;
             }
-            if (h >= 40)
+            if (h >= 40 && (h - 40) % TempAgingHealthYears == 0)
             {
-                Character.MaxHealth = Math.Max(10, Character.MaxHealth - 1);
+                Character.MaxHealth = Math.Max(3, Character.MaxHealth - 1);
                 Character.Health = Math.Min(Character.Health, MaxHealth);
             }
         }
@@ -447,8 +453,8 @@ public sealed partial class LifeSession
             // 判-7、時-12：每滿一年依年齡重算屬性（成長、衰老）與健康上限。
             if (_days % DemoSettlementHistory.DaysPerYear == 0)
                 AgeAbilities();
-            // 時-17：每過半年自然恢復健康。
-            if (_days % PeriodDays == 0 && Character.Health > 0)
+            // 時-17：童年每過半年自然恢復健康（成年後在每段收支之後算，挨餓、打仗時不恢復）。
+            if (_days % PeriodDays == 0 && Character.Health > 0 && _days < AdultYears * DemoSettlementHistory.DaysPerYear)
                 Character.Health = Math.Min(MaxHealth, Character.Health + TempHealPerHalfYear);
             // 參-9：持有「每年回復」的道具或專長，每滿一年回復健康。
             if (_days % DemoSettlementHistory.DaysPerYear == 0 && Character.Health > 0
@@ -660,9 +666,6 @@ public sealed partial class LifeSession
     {
         var focus = _catalog.Focuses.First(f => f.Name == _focus);
         AdvanceDays(PeriodLength);
-        // 時-17：休養生息的那一段，多恢復一些。
-        if (focus.Name == "休養生息" && Character.Health > 0)
-            Character.Health = Math.Min(MaxHealth, Character.Health + TempRestHeal * Race.HalfYearsPerPeriod);
         var income = focus.IncomeMax > focus.IncomeMin ? focus.IncomeMin + Next(focus.IncomeMax - focus.IncomeMin + 1) : focus.IncomeMin;
         // 態-17【TEMP】：被通緝的人不能安心營生，收入減半。
         if (WantedHere)
@@ -692,16 +695,17 @@ public sealed partial class LifeSession
         _quietIncome += income;
         _quietCost += cost + wages;
         _quietWages += wages;
-        if (Character.Gold < cost)
+        var starving = Character.Gold < cost;
+        if (starving)
         {
             Character.Gold = 0;
-            Hurt(5, "貧病", result);
-            result.Add("生活拮据，你常常餓著肚子。");
+            result.Add("生活拮据，你常常餓著肚子，傷病也好得慢。");
         }
         else
         {
             Character.Gold -= cost;
         }
+        Recover(focus.Name == "休養生息", starving, result); // 時-17、態-22
         // 態-20：安分過日子（做本行、侍奉神殿、幹活）慢慢往守序，但只到「守序」的門口附近。
         if ((focus.Name is "營生工作" or "虔信修行" or "做苦工") && Character.Order < TempSteadyOrderCap)
             Temperament.Add(Character, "秩序", 1);
@@ -1031,7 +1035,7 @@ public sealed partial class LifeSession
     }
 
     /// <summary>判-4：檢定的加值。判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性再算加值；「少年起」的路線事件照成人標準。</summary>
-    private int CheckTarget(LifeEvent e, string check) => Character.Target(check, _catalog, ChildExtra(e, check));
+    private int CheckTarget(LifeEvent e, string check) => Character.Target(check, _catalog, ChildExtra(e, check), weakness: _fight is null);
 
     private int ChildExtra(LifeEvent e, string check)
     {
@@ -1060,7 +1064,7 @@ public sealed partial class LifeSession
         var roll = DieForTest ?? Next(Rules.Die) + 1;
         var success = Rules.Succeeds(roll, bonus, dc, crits);
         var critical = Rules.Critical(roll, crits);
-        var parts = Character.CheckParts(check, _catalog, extraScore).Concat(extras.Where(x => x.Value != 0)).ToList();
+        var parts = Character.CheckParts(check, _catalog, extraScore, weakness: _fight is null).Concat(extras.Where(x => x.Value != 0)).ToList();
         if (bonus - parts.Sum(p => p.Value) is not 0 and var rest)
             parts.Add(("其他", rest));
         Rolls.Add(new DiceRoll(check, roll, parts, bonus, dc, success, critical));
@@ -1141,7 +1145,7 @@ public sealed partial class LifeSession
                     c.Health = Math.Min(MaxHealth, c.Health + effect.Amount);
                 break;
             case "健康上限":
-                c.MaxHealth = Math.Clamp(c.MaxHealth + effect.Amount, 10, 100);
+                c.MaxHealth = Math.Clamp(c.MaxHealth + effect.Amount, 3, Injuries.TempBaseMaxHealth);
                 c.Health = Math.Min(c.Health, MaxHealth);
                 break;
             case "善惡":
@@ -1670,14 +1674,16 @@ public sealed partial class LifeSession
     {
         var c = Character;
         var keep = _focus is not null && AvailableFocuses().Any(f => f.Name == _focus);
-        var lines = new[]
+        var lines = new List<string>
         {
             $"第 {Year} 年，你 {Age} 歲。",
             $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}｜在{HereName}{(WantedHere ? "（被通緝）" : "")}",
-            keep && !_wantFocusChange
-                ? $"這幾年你都在{_focus}。接下來要繼續，還是換個方向？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）"
-                : $"從現在起，你要把心力放在哪裡？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）",
         };
+        if (InjuryNote() is { Length: > 0 } note)
+            lines.Add(note); // 態-22：傷還沒好，有些重心選不了
+        lines.Add(keep && !_wantFocusChange
+            ? $"這幾年你都在{_focus}。接下來要繼續，還是換個方向？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）"
+            : $"從現在起，你要把心力放在哪裡？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）");
         return new LifePrompt("人生重心", lines, FocusChoices().Select(f => new LifeChoice(
             (f.Name == _focus && keep ? "照舊・" : "") + (f.Name == Arcs.Focus ? $"{ArcLabel}：{ArcDescription}" : $"{f.Name}：{f.Description}"), null, null)).ToArray());
     }
@@ -1846,7 +1852,12 @@ public sealed partial class LifeSession
 
     private void Hurt(int amount, string cause, List<string>? result = null, int? maim = null)
     {
+        var before = MaxHealth;
         Character.Health = Math.Max(0, Character.Health - amount);
+        if (Character.Health > 0 && _fight is { } fight)
+            fight.WorstHit = Math.Max(fight.WorstHit, amount); // 態-22：戰鬥中受的傷，打完才算傷勢
+        else if (Character.Health > 0)
+            Injure(amount, before, cause + string.Concat(result?.TakeLast(3) ?? Array.Empty<string>()), result); // 態-22
         // 戰-10：重傷可能落下殘疾（戰鬥以外：一次損失夠多才算）。
         var percent = maim ?? (amount >= TempMaimOtherHit ? TempMaimOtherPercent : 0);
         if (Character.Health > 0 && Character.Health <= TempMaimHealth && percent > 0)

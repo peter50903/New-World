@@ -25,7 +25,10 @@ public sealed partial class LifeSession
     public const int TempHireAdvance = 4;
 
     /// <summary>【TEMP】市-6：醫者治傷每點健康的錢（至少）、治殘疾、法師治瘟疫、神官解除詛咒的錢。</summary>
-    public const int TempHealPerPoint = 1, TempHealMin = 5, TempCureFee = 120, TempPlagueFee = 80, TempUncurseFee = 150;
+    /// <summary>【TEMP】態-22：治傷時，傷勢每還要一段多收的錢。</summary>
+    public const int TempInjuryFeePerPeriod = 5;
+
+    public const int TempHealPerPoint = 3, TempHealMin = 5, TempCureFee = 120, TempPlagueFee = 80, TempUncurseFee = 150;
 
     /// <summary>【TEMP】市-2、市-4：各規模的聚落最多賣到哪個稀有度、擺幾樣貨、有幾位老師。</summary>
     private static (int MaxTier, int Count, int Lessons) Stock(DemoSettlementTier tier) => tier switch
@@ -130,8 +133,9 @@ public sealed partial class LifeSession
             list.Add(new MarketOffer("雇", name, (long)wage * TempHireAdvance, $"之後每半年工錢 {wage} 金幣"));
         foreach (var name in c.Hired.Keys.OrderBy(n => n, StringComparer.Ordinal))
             list.Add(new MarketOffer("辭退", name, 0, "不再付工錢"));
-        if (c.Health < MaxHealth)
-            list.Add(new MarketOffer("治療", "治傷", Price(Math.Max(TempHealMin, (MaxHealth - c.Health) * TempHealPerPoint)), "找醫者把傷養好"));
+        if (c.Health < MaxHealth || c.Injuries.Count > 0)
+            list.Add(new MarketOffer("治療", "治傷", Price(Math.Max(TempHealMin, (MaxHealth - c.Health) * TempHealPerPoint + c.Injuries.Sum(i => i.Left) * TempInjuryFeePerPeriod)),
+                c.Injuries.Count > 0 ? $"找醫者把傷養好（連{string.Join("、", c.Injuries.Select(i => i.Name))}一起治）" : "找醫者把傷養好")); // 態-22
         if (c.Disabilities.Count > 0 && HereTier >= DemoSettlementTier.City)
             list.Add(new MarketOffer("治療", c.Disabilities[^1], Price(TempCureFee), "找醫者與法師治好"));
         if (c.Flags.Contains("染疫"))
@@ -184,7 +188,9 @@ public sealed partial class LifeSession
             case "治療" when o.Name == "治傷":
                 c.Gold -= o.Price;
                 c.Health = MaxHealth;
-                result.Add("醫者替你換了藥。休養一陣子之後，傷都好了。");
+                var injured = c.Injuries.Count > 0;
+                TreatInjuries(); // 態-22
+                result.Add(injured ? "醫者替你接骨、換藥。休養一陣子之後，傷都好了。" : "醫者替你換了藥。休養一陣子之後，傷都好了。");
                 break;
             case "治療" when o.Name == "瘟疫":
                 c.Gold -= o.Price;

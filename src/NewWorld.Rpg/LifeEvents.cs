@@ -380,7 +380,7 @@ public sealed record LifeEvent(
 /// <summary>名詞說明（企劃書 介-8、態-11）：類別、名稱、說明，道具可帶技能加成。</summary>
 public sealed record GlossaryEntry(string Category, string Name, string Description, IReadOnlyDictionary<string, int> Bonuses)
 {
-    /// <summary>參-3：消耗品用掉時的效果（例：治療藥水 健康+25）；空＝不是消耗品。</summary>
+    /// <summary>參-3：消耗品用掉時的效果（例：治療藥水 健康+8）；空＝不是消耗品。</summary>
     public IReadOnlyList<LifeEffect> Consume { get; init; } = Array.Empty<LifeEffect>();
 
     /// <summary>物-1：欄位（武器、護甲、飾品、工具、消耗；不是道具＝空）。</summary>

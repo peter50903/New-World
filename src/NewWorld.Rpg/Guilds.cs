@@ -28,7 +28,7 @@ public static class Guilds
     public static string RankOf(Guild guild, int fame) => Professions.RankOf(guild.Name, fame);
 
     /// <summary>【TEMP】會-5：竊盜初犯的罰金；付不出就坐牢，健康扣這麼多。</summary>
-    public const int TempFine = 30, TempJailHealth = 15;
+    public const int TempFine = 30, TempJailHealth = 5;
 
     /// <summary>會-5：落網的罪名。</summary>
     public static readonly IReadOnlyList<string> Crimes = new[] { "竊盜", "刺殺", "海盜" }; // 海-4：海盜是死罪

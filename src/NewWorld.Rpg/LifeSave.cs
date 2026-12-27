@@ -89,6 +89,9 @@ public sealed record LifeSaveData
     /// <summary>戰-10：殘疾（舊存檔沒有＝沒有殘疾）。</summary>
     public string[] Disabilities { get; init; } = Array.Empty<string>();
 
+    /// <summary>態-22：傷勢（舊存檔沒有＝沒有傷勢）。</summary>
+    public InjurySave[] Injuries { get; init; } = Array.Empty<InjurySave>();
+
     /// <summary>業-4：達成的偉業（舊存檔沒有＝還沒有）。</summary>
     public string[] Deeds { get; init; } = Array.Empty<string>();
     public string[] Equipped { get; init; } = Array.Empty<string>();
@@ -356,6 +359,7 @@ public sealed partial class LifeSession
             SchemeVictim = c.SchemeVictim,
             Titles = c.Titles.ToArray(),
             Disabilities = c.Disabilities.ToArray(),
+            Injuries = c.Injuries.Select(i => new InjurySave(i.Name, i.Left)).ToArray(),
             Deeds = c.Deeds.ToArray(),
             Equipped = c.Equipped.ToArray(),
             Children = c.Children.Select(k => new ChildSave(k.Name, k.Sex, k.BirthWorldDay, k.Alive) { OtherParent = k.OtherParent, Standing = k.Standing, Bloodline = k.Bloodline }).ToArray(),
@@ -434,8 +438,9 @@ public sealed partial class LifeSession
         {
             Rank = data.Rank,
             Residence = data.Residence,
-            Health = data.Health,
-            MaxHealth = data.MaxHealth,
+            // 態-2（2026-12-27）：舊存檔的健康是 0～100，照比例換成約 30。
+            Health = data.MaxHealth > Injuries.TempBaseMaxHealth ? (data.Health * 3 + 9) / 10 : data.Health,
+            MaxHealth = data.MaxHealth > Injuries.TempBaseMaxHealth ? Math.Max(3, (data.MaxHealth * 3 + 9) / 10) : data.MaxHealth,
             Morality = data.Morality,
             Order = data.Order,
             Courage = data.Courage,
@@ -496,6 +501,7 @@ public sealed partial class LifeSession
         c.SchemeVictim = c.Scheme.Length == 0 ? "" : data.SchemeVictim ?? "";
         c.Titles.AddRange(data.Titles);
         c.Disabilities.AddRange(data.Disabilities);
+        c.Injuries.AddRange((data.Injuries ?? Array.Empty<InjurySave>()).Select(i => new InjuryState { Name = i.Name, Left = i.Left }));
         c.Deeds.AddRange(data.Deeds);
         c.Equipped.AddRange(data.Equipped);
         c.Children.AddRange(data.Children.Select(k => new ChildInfo { Name = k.Name, Sex = k.Sex, BirthWorldDay = k.BirthWorldDay, Alive = k.Alive, OtherParent = k.OtherParent ?? "", Standing = k.Standing, Bloodline = k.Bloodline ?? "" }));
@@ -572,6 +578,9 @@ public sealed record EventScreenSave(string EventId, string Title, string[] Line
     int Bound, string? NewsText, string? NewsPlace, string[] Pending, string? Disaster = null);
 
 public sealed record ChoiceSave(string Text, string? Check, double? Chance);
+
+/// <summary>態-22：一處傷勢（還要幾段才好）。</summary>
+public sealed record InjurySave(string Name, int Left);
 
 /// <summary>承-3：存檔裡的一個孩子。</summary>
 /// <summary>教-3：存檔裡的邪教。</summary>

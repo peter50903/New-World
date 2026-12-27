@@ -13,7 +13,7 @@ public static class Court
     /// 【TEMP】謀-2：陰謀進度到多少就能動手；每段被發現的機會（%）＝底 + 每個同謀；每兩個同謀進度多 +1。
     /// 謀-4：有權有勢的人每段被盯上的機會（%）；中毒扣多少健康。謀-5：「毒師」要毒殺幾個人。
     /// </summary>
-    public const int TempReady = 6, TempLeakPercent = 5, TempLeakPerAccomplice = 4, TempTargetedPercent = 4, TempPoisonHealth = 40, TempPoisoner = 3;
+    public const int TempReady = 6, TempLeakPercent = 5, TempLeakPerAccomplice = 4, TempTargetedPercent = 4, TempPoisonHealth = 12, TempPoisoner = 3;
 
     /// <summary>謀-4：試毒者（部屬）讓被盯上的機會減半。</summary>
     public const string Taster = "試毒者";
