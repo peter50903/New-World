@@ -170,6 +170,9 @@ public sealed record LifeSaveData
     public ArcState? Arc { get; init; }
     public Dictionary<string, int>? ArcEnded { get; init; }
 
+    /// <summary>市-9：正在來訪的流浪商人（舊存檔沒有＝沒有）。</summary>
+    public WandererSave? Wanderer { get; init; }
+
     /// <summary>時-25：記號拿到的日子（舊存檔沒有＝都不算剛開始的故事線）。</summary>
     public Dictionary<string, int>? MarkDays { get; init; }
     public Dictionary<string, int>? Hired { get; init; }
@@ -413,6 +416,7 @@ public sealed partial class LifeSession
             Arc = _arc,
             ArcEnded = new Dictionary<string, int>(ArcEndedDays),
             MarkDays = new Dictionary<string, int>(MarkDays),
+            Wanderer = WandererNow is { } w ? new WandererSave(w.Day, w.Goods.ToArray(), w.Haggled, w.Verified) : null,
             Hired = new Dictionary<string, int>(c.Hired),
             WantFocusChange = _wantFocusChange,
             Screen = _current is { } e
@@ -552,6 +556,7 @@ public sealed partial class LifeSession
         _arc = data.Arc; // 線-9
         RestoreArcEnded(data.ArcEnded);
         RestoreMarkDays(data.MarkDays);
+        RestoreWanderer(data.Wanderer is { } w ? new WandererVisit { Day = w.Day, Goods = w.Goods.ToList(), Haggled = w.Haggled, Verified = w.Verified } : null);
         _marketOpen = _marketVisitDay >= 0 && _marketVisitDay == _days; // 市-1：存檔時正在逛
         foreach (var (name, wage) in data.Hired ?? new Dictionary<string, int>())
             if (c.Followers.Contains(name))
@@ -583,6 +588,9 @@ public sealed record EventScreenSave(string EventId, string Title, string[] Line
     int Bound, string? NewsText, string? NewsPlace, string[] Pending, string? Disaster = null);
 
 public sealed record ChoiceSave(string Text, string? Check, double? Chance);
+
+/// <summary>市-9：一次流浪商人的來訪。</summary>
+public sealed record WandererSave(int Day, WandererGood[] Goods, bool Haggled, bool Verified);
 
 /// <summary>態-22：一處傷勢（還要幾段才好）。</summary>
 public sealed record InjurySave(string Name, int Left);
