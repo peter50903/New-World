@@ -382,6 +382,9 @@ public sealed record LifeEvent(
 {
     /// <summary>賦-3：事件裡有什麼（標籤與對象，例：動物／狼群）。</summary>
     public IReadOnlyList<(string Tag, string Object)> Tags { get; init; } = Array.Empty<(string, string)>();
+
+    /// <summary>賦-8：事件的題材（照 themes.csv 的關鍵字自動標：礦、酒館、魔法…）。</summary>
+    public IReadOnlyList<string> Themes { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>名詞說明（企劃書 介-8、態-11）：類別、名稱、說明，道具可帶技能加成。</summary>
@@ -520,6 +523,8 @@ public sealed class LifeCatalog
             text += $"\n{(category is "專長" or "特質" ? "效果" : category == "部屬" ? "跟著你時" : category == "稱號" ? "身為此稱號" : "持有時")}：{string.Join("、", entry.Bonuses.Select(b => b.Key == "超凡"
                 ? $"位階提升到{Rules.TierName(b.Value)}（屬性上限 {(b.Value >= 3 ? "無" : Rules.ScoreCap(b.Value).ToString(CultureInfo.InvariantCulture))}）"
                 : b.Key == "不老不死" ? "不老不死" : $"{b.Key} {b.Value:+0;-0}"))}";
+        if (category is "特質" or "專長")
+            text += $"\n{TraitKinds.Summary(category, name)}"; // 賦-7、賦-8
         if (category == "道具")
             text = $"〔{entry.Rarity}・{entry.Slot}{(entry.Cursed ? "・詛咒" : "")}{(entry.World.Length > 0 ? "・世界道具" : "")}〕\n" + text;
         if (entry.World.Length > 0)
@@ -795,14 +800,16 @@ public sealed class LifeCatalog
             if (tagObject.Length > 0 && Encounters.Beings.TryGetValue(tagObject, out var who) && Talents.TagOf(who) is { } auto && tags.All(x => x.Item1 != auto))
                 tags.Add((auto, tagObject));
             list.Add(new LifeEvent(id, e["階段"], focus, Int(e["權重"], where), e["只發生一次"] == "是",
-                LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts) { Tags = tags });
+                LifeCondition.ParseList(e["條件"], where), e["標題"], e["內容"], opts) { Tags = tags, Themes = TraitKinds.ThemesOf(e["標題"], e["內容"]) });
         }
         if (list.Select(x => x.Id).Distinct().Count() != list.Count)
             throw new InvalidDataException("events.csv 有重複的事件編號。");
         var orphan = optionsByEvent.Keys.Except(list.Select(x => x.Id)).FirstOrDefault();
         if (orphan is not null)
             throw new InvalidDataException($"event_options.csv 的事件 {orphan} 不在 events.csv。");
-        return new LifeCatalog(list, focusList, terms) { TalentActions = talentActions };
+        var catalog = new LifeCatalog(list, focusList, terms) { TalentActions = talentActions };
+        TraitKinds.Validate(catalog); // 賦-7
+        return catalog;
     }
 
     /// <summary>怪-12、時-24：展開或版本的事件，標籤跟著原編號。</summary>

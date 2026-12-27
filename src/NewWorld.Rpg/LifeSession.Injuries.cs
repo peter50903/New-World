@@ -30,14 +30,15 @@ public sealed partial class LifeSession
     {
         var c = Character;
         var fighting = _arc is { } a && Arcs.Soldier(a.Side);
+        var fast = HasRule("好得快") ? 2 : 1; // 賦-8 規則「好得快」
         if (c.Health > 0)
-            c.Health = Math.Min(MaxHealth, c.Health + (starving || fighting ? TempHardHeal : TempHealPerHalfYear) * Race.HalfYearsPerPeriod);
+            c.Health = Math.Min(MaxHealth, c.Health + (starving || fighting ? TempHardHeal : TempHealPerHalfYear) * Race.HalfYearsPerPeriod * fast);
         if (c.Health > 0 && resting)
             c.Health = Math.Min(MaxHealth, c.Health + TempRestHeal * Race.HalfYearsPerPeriod);
         var healed = new List<string>();
         foreach (var i in c.Injuries.ToList())
         {
-            i.Left -= resting && !starving ? 2 : 1;
+            i.Left -= (resting && !starving ? 2 : 1) * fast;
             if (i.Left > 0)
                 continue;
             c.Injuries.Remove(i);

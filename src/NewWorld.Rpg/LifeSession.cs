@@ -1055,7 +1055,8 @@ public sealed partial class LifeSession
     }
 
     /// <summary>判-4：檢定的加值。判-7：幼年、少年事件的檢定以同齡人為準，補回還沒長完的那一段屬性再算加值；「少年起」的路線事件照成人標準。</summary>
-    private int CheckTarget(LifeEvent e, string check) => Character.Target(check, _catalog, ChildExtra(e, check), weakness: _fight is null);
+    private int CheckTarget(LifeEvent e, string check)
+        => Character.Target(check, _catalog, ChildExtra(e, check), weakness: _fight is null) + (AdeptAt(e) ? TraitKinds.TempThemeBonus : 0); // 賦-8：專長於
 
     private int ChildExtra(LifeEvent e, string check)
     {
@@ -1083,8 +1084,17 @@ public sealed partial class LifeSession
     {
         var roll = DieForTest ?? Next(Rules.Die) + 1;
         var success = Rules.Succeeds(roll, bonus, dc, crits);
+        if (!success && DieForTest is null && TakeReroll())
+        {
+            // 賦-8 規則「重擲」：一年一次，失敗的檢定自動重擲。
+            result.Add($"{lead}{CheckTerm(check)}檢定：擲出 {roll}{Rules.Signed(bonus)}＝{roll + bonus}，差一點……運氣站在你這邊，再擲一次。");
+            roll = Next(Rules.Die) + 1;
+            success = Rules.Succeeds(roll, bonus, dc, crits);
+        }
         var critical = Rules.Critical(roll, crits);
         var parts = Character.CheckParts(check, _catalog, extraScore, weakness: _fight is null).Concat(extras.Where(x => x.Value != 0)).ToList();
+        if (AdeptAt(_fight?.Event ?? _current))
+            parts.Add(("拿手", TraitKinds.TempThemeBonus)); // 賦-8：專長於
         if (bonus - parts.Sum(p => p.Value) is not 0 and var rest)
             parts.Add(("其他", rest));
         Rolls.Add(new DiceRoll(check, roll, parts, bonus, dc, success, critical));
@@ -1228,7 +1238,7 @@ public sealed partial class LifeSession
                 }
                 break;
             case "計數":
-                c.Counters[effect.Target] = c.Counters.GetValueOrDefault(effect.Target) + effect.Amount;
+                c.Counters[effect.Target] = c.Counters.GetValueOrDefault(effect.Target) + Grown(effect.Target, effect.Amount); // 賦-8：成長
                 break;
             case "部屬":
                 if (!c.Followers.Contains(effect.Target))
@@ -1878,6 +1888,8 @@ public sealed partial class LifeSession
 
     private void Hurt(int amount, string cause, List<string>? result = null, int? maim = null)
     {
+        if (HasRule("傷減半"))
+            amount = (amount + 1) / 2; // 賦-8 規則「傷減半」
         var before = MaxHealth;
         Character.Health = Math.Max(0, Character.Health - amount);
         if (Character.Health > 0 && _fight is { } fight)
@@ -1896,6 +1908,11 @@ public sealed partial class LifeSession
                 if (e.Key == "健康")
                     Character.Health = Math.Min(MaxHealth, Character.Health + e.Amount);
             result?.Add($"千鈞一髮之際，你用了{LifeText.Mark("道具", potion)}，撐了過來。");
+        }
+        if (Character.Health == 0 && TakeStand())
+        {
+            Character.Health = 1;
+            result?.Add("你倒下了，又咬著牙站了起來。"); // 賦-8 規則「不倒」
         }
         if (Character.Health == 0 && Undying(cause))
         {

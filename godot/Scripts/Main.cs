@@ -1563,6 +1563,13 @@ public partial class Main : Control
         lines.Add("");
         lines.Add("【專長】");
         lines.Add(c.Feats.Count == 0 ? "（尚無）" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))));
+        // 賦-7、賦-8：天賦型與綜合型的特性。
+        if (session.FeatureLines().ToList() is { Count: > 0 } featureLines)
+        {
+            lines.Add("");
+            lines.Add("【特性】");
+            lines.AddRange(featureLines);
+        }
         // 態-22、態-23：傷勢與傷病。
         if (session.InjuryLines().ToList() is { Count: > 0 } injuryLines)
         {
