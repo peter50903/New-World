@@ -47,6 +47,21 @@ public partial class Main
             child.QueueFree();
         if (_session is not { } session)
             return;
+        // 時-10：市集要看這裡的世界（聚落大小、時局），背景先推進的世界先停下來，看完再接著推進。
+        PausePreparing().Wait();
+        try
+        {
+            ShowMarket(session);
+        }
+        finally
+        {
+            if (!_busy)
+                StartPreparing();
+        }
+    }
+
+    private void ShowMarket(LifeSession session)
+    {
         if (!session.MarketOpen && !session.OpenMarket())
         {
             _marketHeader.Text = session.MarketClosedReason;
@@ -85,6 +100,7 @@ public partial class Main
     {
         if (_session is not { } session || _busy)
             return;
+        PausePreparing().Wait(); // 時-10
         var lines = session.MarketDeal(index);
         _marketLog.Clear();
         _marketLog.AppendText(string.Join("\n", lines.Select(Rich)));

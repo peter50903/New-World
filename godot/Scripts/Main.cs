@@ -52,6 +52,9 @@ public partial class Main : Control
     private VBoxContainer _choices = null!;
     private LifeSession? _session;
     private Task? _prepare;
+    private Task<(WorldLibraryEntry Entry, WorldSimulation.Core.World.DemoObserverWorld World)>? _preloadWorld;
+    private ulong _preloadStart;
+    private CancellationTokenSource? _prepareStop;
     private bool _busy;
     private string? _waitingText;
     private double _waited;
@@ -284,6 +287,7 @@ public partial class Main : Control
             world.AddItem(w);
         world.Selected = Directory.Exists(LibraryFolder) && File.Exists(Path.Combine(LibraryFolder, WorldLibrary.IndexFileName)) ? 0 : 1;
         page.AddChild(world);
+        PreloadLibraryWorld(); // 介-3：玩家在開局畫面選出生方式的時候，世界庫的世界先在背景讀進來
         page.AddChild(new Label
         {
             ThemeTypeVariation = "Dim",
@@ -347,7 +351,7 @@ public partial class Main : Control
         void StartNew(int slot)
         {
             _slot = slot;
-            var options = new NewLifeOptions { StartNumber = (ulong)DateTime.UtcNow.Ticks };
+            var options = new NewLifeOptions { StartNumber = world.Selected == 0 && _preloadWorld is not null ? _preloadStart : (ulong)DateTime.UtcNow.Ticks };
             if (mode.Selected == 1)
             {
                 options = options with
@@ -473,6 +477,7 @@ public partial class Main : Control
     private async Task ResumeLife(int slot)
     {
         _slot = slot;
+        _preloadWorld = null; // 介-3：讀存檔就用不到先讀好的世界
         Clear();
         _waitLabel = new Label();
         _root.AddChild(_waitLabel);
@@ -498,8 +503,32 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>介-3：開局畫面一出現就在背景讀世界庫裡的一個世界（大地圖要讀好幾秒）；按下開始時多半已經讀好了。</summary>
+    private void PreloadLibraryWorld()
+    {
+        if (_preloadWorld is not null)
+            return;
+        var folder = LibraryFolder;
+        var indexPath = Path.Combine(folder, WorldLibrary.IndexFileName);
+        if (!File.Exists(indexPath))
+            return;
+        var start = _preloadStart = (ulong)DateTime.UtcNow.Ticks;
+        _preloadWorld = Task.Run(() => LoadLibraryWorld(folder, start));
+    }
+
+    private static (WorldLibraryEntry Entry, WorldSimulation.Core.World.DemoObserverWorld World) LoadLibraryWorld(string folder, ulong start)
+    {
+        var index = WorldLibrary.ReadIndex(File.ReadAllText(Path.Combine(folder, WorldLibrary.IndexFileName)));
+        if (index.Count == 0)
+            throw new InvalidOperationException("世界庫是空的。");
+        var entry = index[(int)(start % (ulong)index.Count)];
+        return (entry, WorldLibrary.LoadFromLibrary(Path.Combine(folder, entry.FileName), entry));
+    }
+
     private async Task StartLife(int worldChoice, NewLifeOptions options)
     {
+        var preload = _preloadWorld;
+        _preloadWorld = null; // 讀好的世界只給這一生用；沒用到就丟掉
         Clear();
         _waitLabel = new Label();
         _root.AddChild(_waitLabel);
@@ -511,11 +540,9 @@ public partial class Main : Control
             {
                 if (worldChoice == 0)
                 {
-                    var index = WorldLibrary.ReadIndex(File.ReadAllText(Path.Combine(LibraryFolder, WorldLibrary.IndexFileName)));
-                    if (index.Count == 0)
-                        throw new InvalidOperationException("世界庫是空的。");
-                    var entry = index[(int)(options.StartNumber % (ulong)index.Count)];
-                    var world = WorldLibrary.LoadFromLibrary(Path.Combine(LibraryFolder, entry.FileName), entry);
+                    var (entry, world) = preload is not null && options.StartNumber == _preloadStart
+                        ? preload.GetAwaiter().GetResult()
+                        : LoadLibraryWorld(LibraryFolder, options.StartNumber);
                     return NewLifeStarter.Born(world, options with { Seed = entry.Seed });
                 }
                 var (map, years) = worldChoice switch
@@ -1271,30 +1298,45 @@ public partial class Main : Control
         }
         if (_typeFrom >= 0)
             StartTyping(_typeFrom);
-        // 介-10：輪到選人生重心時自動存檔；時-10：存完再在背景先推進下一段世界（兩件事都不能和選擇同時進行）。
-        var save = session.CanSave;
-        if (save || session.CanPrepareWorld)
+        // 介-10：輪到選人生重心時自動存檔；時-10：存完再在背景先推進世界（兩件事都不能和選擇同時進行）。
+        StartPreparing(session.CanSave);
+    }
+
+    /// <summary>時-10：在背景先推進世界（要存檔時先存）；玩家一選、一打開地圖或史書就停下來，已經推進的照樣算數。</summary>
+    private void StartPreparing(bool save = false)
+    {
+        if (_session is not { } session || !save && !session.CanPrepareWorld)
+            return;
+        var folder = SaveFolder;
+        var digest = _digest;
+        var previous = _prepare;
+        var stop = new CancellationTokenSource();
+        _prepareStop = stop;
+        _prepare = Task.Run(() =>
         {
-            var folder = SaveFolder;
-            var digest = _digest;
-            _prepare = Task.Run(() =>
+            previous?.Wait();
+            digest?.Wait(); // 介-11：史書讀完才推進世界
+            if (save)
             {
-                digest?.Wait(); // 介-11：史書讀完才推進世界
-                if (save)
+                try
                 {
-                    try
-                    {
-                        LifeSave.Save(session, folder);
-                    }
-                    catch (Exception e)
-                    {
-                        GD.PrintErr($"自動存檔失敗：{e.Message}");
-                    }
+                    LifeSave.Save(session, folder);
                 }
-                if (session.CanPrepareWorld)
-                    session.PrepareWorld();
-            });
-        }
+                catch (Exception e)
+                {
+                    GD.PrintErr($"自動存檔失敗：{e.Message}");
+                }
+            }
+            if (session.CanPrepareWorld)
+                session.PrepareWorld(stop.Token);
+        });
+    }
+
+    /// <summary>時-10：請背景的推進停下來（做完這一天就停），回傳要等的工作。</summary>
+    private Task PausePreparing()
+    {
+        _prepareStop?.Cancel();
+        return _prepare ?? Task.CompletedTask;
     }
 
     private async Task Choose(int index)
@@ -1307,7 +1349,7 @@ public partial class Main : Control
         {
             if (_prepare is not null)
             {
-                await _prepare;
+                await PausePreparing();
                 _prepare = null;
             }
             if (_digest is not null)
@@ -1654,17 +1696,19 @@ public partial class Main : Control
         _history.Clear();
         _history.AppendText("正在翻閱史書……");
         var session = _session;
-        // 世界正在背景推進時先等它；讀史書的時候，選擇與推進也會等史書讀完（_digest）。
-        var before = _prepare;
+        // 世界正在背景推進時先請它停下來；讀史書的時候，選擇與推進也會等史書讀完（_digest），讀完再接著推進。
+        var before = PausePreparing();
         var digest = Task.Run(() =>
         {
-            before?.Wait();
+            before.Wait();
             return session.WorldDigest();
         });
         _digest = digest;
         var lines = await digest;
         if (_session != session)
             return;
+        if (!_busy)
+            StartPreparing();
         _history.Clear();
         foreach (var line in lines)
             _history.AppendText((line.StartsWith("★", StringComparison.Ordinal) ? $"[color=#ffd36e]{Rich(line)}[/color]" : Rich(line)) + "\n");

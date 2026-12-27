@@ -183,23 +183,41 @@ public sealed partial class LifeSession
     public int MaxHealth => Character.EffectiveMaxHealth(_catalog);
 
     /// <summary>
-    /// 企劃書 時-10「背景先算」：現在等的是人生重心或成年後的事件時，下一段（半年）的世界可以先推進。
-    /// 玩家的選擇目前不會改動世界，所以先算與當場算的結果完全相同。
+    /// 企劃書 時-10「背景先算」：玩家看畫面、做選擇的時候，世界可以先推進到下一次要推進到的那一天，這裡是那個天數（0＝現在不能先算）。
+    /// 成年後：選人生重心時，先算下一段（半年）。童年（含挑特質）：這是這一格的最後一件事時，先算到下一格童年事件（或成年）。
+    /// 玩家的選擇不會改動這幾段的世界，所以先算與當場算的結果完全相同。
     /// </summary>
-    /// <remarks>權-9：只在選人生重心時先算——這一段的事件可能下詔令（建國、屠龍……），詔令要在世界剛好推進到玩家這一刻時才下。</remarks>
-    public bool CanPrepareWorld => !Ended && _worldAheadDays == 0 && _childhood.Count == 0 && Age >= AdultYears && _choosingFocus;
+    /// <remarks>權-9：成年後只在選人生重心時先算——一般事件可能下詔令（建國、屠龍……），詔令要在世界剛好推進到玩家這一刻時才下。童年的事件不會下詔令。</remarks>
+    public int PrepareTargetDays
+    {
+        get
+        {
+            if (Ended || _fight is not null || _leaving || _arcLeaving)
+                return 0;
+            if (Age >= AdultYears)
+                return _choosingFocus && _childhood.Count == 0 ? PeriodLength : 0;
+            if (_pending.Count > 0 || _traitDraft is null && _current is null)
+                return 0;
+            var next = _childhood.Count > 0 ? _childhood.Peek().Age : AdultYears;
+            return Math.Max(0, next * DemoSettlementHistory.DaysPerYear - _days);
+        }
+    }
+
+    /// <summary>時-10：現在可以在背景先推進世界（還沒推進到 <see cref="PrepareTargetDays"/>）。</summary>
+    public bool CanPrepareWorld => PrepareTargetDays > _worldAheadDays;
 
     /// <summary>
-    /// 先把下一段的世界推進好（介面在背景執行緒呼叫；呼叫期間不得同時呼叫 <see cref="Choose"/> 或讀取 <see cref="World"/>）。
-    /// 只推進世界，不推進角色的年齡與身體（那些在選了人生重心之後才發生）。
+    /// 先把世界推進到 <see cref="PrepareTargetDays"/>（介面在背景執行緒呼叫；呼叫期間不得同時呼叫 <see cref="Choose"/> 或讀取 <see cref="World"/>）。
+    /// 只推進世界，不推進角色的年齡與身體。<paramref name="token"/> 取消時做完這一天就停（玩家選好了，剩下的當場算），已經推進的天數照樣算數。
     /// </summary>
-    public void PrepareWorld()
+    public void PrepareWorld(CancellationToken token = default, int limit = int.MaxValue)
     {
-        if (!CanPrepareWorld)
-            return;
-        for (var d = 0; d < PeriodLength; d++)
+        var target = PrepareTargetDays;
+        for (var done = 0; _worldAheadDays < target && done < limit && !token.IsCancellationRequested; done++)
+        {
             World.AdvanceOneDay();
-        _worldAheadDays = PeriodLength;
+            _worldAheadDays++;
+        }
     }
 
     public static LifeSession Start(NewLife life, NewLifeOptions options, LifeCatalog? catalog = null)
