@@ -17,6 +17,8 @@ public sealed class ArcTests
         var h = LifeSession.ContinueAs(s, son);
         while (h.DraftingTraits)
             h.Choose(0);
+        h.Character.Traits.Clear(); // 賦-8：特性（成長:戰功之類）不影響這裡要量的數字
+        h.Character.Feats.Clear();
         return h;
     }
 
