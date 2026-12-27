@@ -9,6 +9,9 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】晉-2：晉升事件的權重加幾倍；晉-3：每段先排一個爭取晉升事件的機率（%）。</summary>
     public const int TempClimbBoost = 3, TempClimbPercent = 15;
 
+    /// <summary>【TEMP】時-26：其他人生重心每段先排一件自己的事的機率（%）。</summary>
+    public const int TempFocusFirstPercent = 75;
+
     /// <summary>目前的人生重心（還沒選＝null）。</summary>
     internal string? Focus => _focus;
 
@@ -38,9 +41,10 @@ public sealed partial class LifeSession
     /// <summary>晉-3：爭取晉升時，這一段要不要先排一個這個重心的事件（不受機緣影響）。</summary>
     private LifeEvent? FocusChance(IReadOnlyList<LifeEvent> possible)
     {
-        if (_focus != ClimbFocus || Next(100) >= TempClimbPercent)
+        // 時-26（2026-12-27 遊玩反饋第 25 條：選了鑽研學問五年，遇到的卻是守城、黑市、宵禁）：每個重心都有機會先排一件自己的事。
+        if (_focus is null || Next(100) >= (_focus == ClimbFocus ? TempClimbPercent : TempFocusFirstPercent))
             return null;
-        var pool = possible.Where(e => e.Focus == ClimbFocus && !_pending.Contains(e)).ToList();
+        var pool = possible.Where(e => OnFocus(e) && !WorldDriven(e) && !_pending.Contains(e) && (Fated(e) || Boost(e) > 1)).ToList();
         return pool.Count == 0 ? null : Weighted(pool);
     }
 }

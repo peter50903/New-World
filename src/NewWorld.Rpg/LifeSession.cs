@@ -764,7 +764,7 @@ public sealed partial class LifeSession
     private static string VersionKey(string id) => "版本:" + id;
 
     /// <summary>怪-12：魔物池展開的事件（一種怪物一個，不是同一件事的版本）。</summary>
-    private static bool MonsterPooled(string id) => PoolOf(id) != id && !IsVersion(id);
+    internal static bool MonsterPooled(string id) => PoolOf(id) != id && !IsVersion(id);
 
     private void QueueEvents(string stage, int count)
     {
@@ -804,6 +804,13 @@ public sealed partial class LifeSession
         // 怪-12：世界記號帶出的抽怪遭遇（附近有地城、魔物、龍巢）不搶世界事件的優先。
         // 疫-2：此地或附近在鬧瘟疫（寫回世界的局勢）也和世界事件一樣優先。
         var worldEvents = candidates.Where(e => WorldDriven(e) && !MonsterPooled(e.Id) && !Resting(e)).ToList();
+        // 時-15（2026-12-27 遊玩反饋第 24 條：「部分事件幾乎每次都會遇到」）：每段最多一件，先挑跟你有關的（身分、職業、重心、
+        // 種族、組織、天賦，或就發生在你家門口的事）；誰都一樣的世界消息只有一部分機會佔這個名額。
+        var mine = worldEvents.Where(WorldRelevant).ToList();
+        if (mine.Count == 0 && Next(100) >= TempGenericWorldPercent)
+            worldEvents.Clear();
+        else if (mine.Count > 0)
+            worldEvents = mine;
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
             // 局-2：世界記號、瘟疫帶出的事件先排；時局事件補剩下的名額（不搶走只在這一段才有的世界大事）。
@@ -830,7 +837,15 @@ public sealed partial class LifeSession
             _pending.Enqueue(pick);
             count = Math.Max(0, count - 1);
         }
-        // 晉-3：爭取晉升時，每段有機會先排一個這個重心的事件（佔一個名額）。
+        // 時-25（2026-12-27 遊玩反饋第 25 條）：進行中的故事線（最近剛開始的事接下來的發展）先排一件。
+        if (stage == "成年" && Next(100) < TempThreadPercent && rest.Where(e => Thread(e) && !_pending.Contains(e)).ToList() is { Count: > 0 } threads)
+        {
+            var pick = Weighted(threads);
+            rest.Remove(pick);
+            _pending.Enqueue(pick);
+            count = Math.Max(0, count - 1);
+        }
+        // 晉-3、時-26：每段有機會先排一個現在這個人生重心的事件（佔一個名額）。
         if (stage == "成年" && (FocusChance(possible) ?? MatchDue(possible)) is { } chance) // 承-20：保底說親
         {
             rest.Remove(chance);
@@ -929,7 +944,10 @@ public sealed partial class LifeSession
     public const int TempWorldCooldownDays = 2 * 365;
 
     /// <summary>【TEMP】時-15：每段最多幾個世界事件。</summary>
-    public const int TempWorldEventsPerPeriod = 2;
+    public const int TempWorldEventsPerPeriod = 1;
+
+    /// <summary>【TEMP】時-15：沒有跟你有關的世界事件時，誰都一樣的世界消息佔這一段名額的機率（%）。</summary>
+    public const int TempGenericWorldPercent = 30;
 
     // ── 參-11：自動試玩用的掛勾（只給同一個組件裡的試玩器用）──
 
@@ -1253,6 +1271,8 @@ public sealed partial class LifeSession
                     c.Flags.Remove("已婚");
                     Marry(SpouseName(), result); // 承-9：沒寫名字就隨機取一個
                 }
+                if (!c.Flags.Contains(effect.Target))
+                    NoteMark(effect.Target); // 時-25
                 c.Flags.Add(effect.Target);
                 if (OrgOfFlag(effect.Target) is { } joined)
                     JoinOrg(joined, result); // 態-21
