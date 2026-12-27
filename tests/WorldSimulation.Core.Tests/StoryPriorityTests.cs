@@ -48,4 +48,18 @@ public sealed class StoryPriorityTests
         var news = LifeCatalog.Default.Events.First(e => e.Id == "J5_31"); // 新的規矩：誰都一樣的消息
         Assert.False(s.WorldRelevantForTest(news));
     }
+    [Fact]
+    public void PastMattersComeBackYearsLater()
+    {
+        // 時-27：往事:名稱＝記號拿到滿 3 年；回聲事件都有人給記號。
+        var s = Adult();
+        s.ApplyForTest("標記:神殿之友");
+        Assert.False(s.HoldsForTest("往事:神殿之友"));
+        s.PassYearsForTest(LifeSession.TempEchoYears * 2);
+        Assert.True(s.HoldsForTest("往事:神殿之友"));
+        Assert.False(s.HoldsForTest("往事:沒拿過的記號"));
+        var echoes = LifeCatalog.Default.Events.Where(e => e.Id.StartsWith("EC", StringComparison.Ordinal)).ToList();
+        Assert.True(echoes.Count >= 20);
+        Assert.All(echoes, e => Assert.True(s.Fated(e), e.Id));
+    }
 }

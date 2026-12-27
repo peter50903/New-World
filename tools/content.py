@@ -24,7 +24,7 @@ SRC = ROOT / "src" / "NewWorld.Rpg"
 
 STAGES = ["幼年", "少年", "少年起", "成年"]
 # 條件的前綴：(種類, 角色)。
-COND = [("無標記:", "標記", "排除"), ("標記:", "標記", "需要"), ("無道具:", "道具", "排除"), ("道具:", "道具", "需要"),
+COND = [("無標記:", "標記", "排除"), ("標記:", "標記", "需要"), ("往事:", "標記", "需要"), ("無道具:", "道具", "排除"), ("道具:", "道具", "需要"),
         ("無專長:", "專長", "排除"), ("專長:", "專長", "需要"), ("無特質:", "特質", "排除"), ("特質:", "特質", "需要"),
         ("無稱號:", "稱號", "排除"), ("稱號:", "稱號", "需要"), ("無部屬:", "部屬", "排除"), ("部屬:", "部屬", "需要"),
         ("熟練:", "技能", "需要"), ("專精:", "技能", "需要"), ("有殘疾:", "殘疾", "需要"), ("世界:", "世界", "需要")]
@@ -765,6 +765,32 @@ def cmd_marks(c, a):
     return 0
 
 
+# 時-27（2026-12-27 遊玩反饋第 25 條：「帶著戀人遠走」卻還在原地）：文字說了，效果就要真的做。
+PROMISES = [
+    ("搬家", r"(搬到|搬去|遷到|移居|落了腳|遠走他鄉|遠走高飛|離開了家鄉|離開了故鄉|搬了家|連夜離開了村子)", ("遷居", "降為", "開拓")),
+    ("從軍", r"(報名從軍|被編進|入了伍|被拖去當兵|成了士兵)", ("標記:從軍", "身分:士兵", "標記:傭兵", "加入騎士團")),
+    ("成婚", r"(成了婚|成了親|結了婚|嫁給了|娶了)", ("標記:已婚", "成婚", "配偶:")),
+    ("通緝", r"(被通緝|懸賞你|貼出了你的畫像|你的畫像貼)", ("通緝",)),
+]
+
+
+def cmd_promises(c, a):
+    """時-27：選項的文字說了搬家、從軍、成婚、被通緝，效果卻沒有做的。"""
+    n = 0
+    for eid, opts in c.options.items():
+        for o in opts:
+            for text_col, eff_col in (("成功文字", "成功效果"), ("失敗文字", "失敗效果")):
+                text, eff = o.get(text_col) or "", o.get(eff_col) or ""
+                if not text or text_col == "失敗文字" and not o.get("檢定"):
+                    continue
+                for name, pat, need in PROMISES:
+                    if re.search(pat, text) and not any(x in eff for x in need):
+                        n += 1
+                        print(f"{name}　{eid}#{o['序號']}（{text_col[:2]}）{loc(o)}　{text[:40]}")
+    print(f"共 {n} 處（有些是在說別人，看過再決定要不要補效果）。")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="遊戲內容的查詢、影響範圍與目錄（參-22）")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -779,12 +805,13 @@ def main(argv=None):
     p.add_argument("query", nargs="?")
     sub.add_parser("check")
     sub.add_parser("marks")
+    sub.add_parser("promises")
     sub.add_parser("talents")
     p = sub.add_parser("catalog")
     p.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     c = Content()
-    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "talents": cmd_talents}[a.cmd](c, a)
+    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "promises": cmd_promises, "talents": cmd_talents}[a.cmd](c, a)
 
 
 if __name__ == "__main__":
