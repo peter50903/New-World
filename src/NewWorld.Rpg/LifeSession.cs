@@ -66,6 +66,9 @@ public sealed partial class LifeSession
     /// <summary>時-14：每個事件這一生出現了幾次；時-15：每種世界局勢上一次帶出事件是哪一天。</summary>
     private readonly Dictionary<string, int> _eventTimes = new(StringComparer.Ordinal), _flagLastDay = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DemoSettlementEvent> _worldNews = new(StringComparer.Ordinal);
+
+    /// <summary>時-15：每種世界記號最近一次的消息（排進來的事件晚一段才出現時，{世界事件} 仍有話可說）。</summary>
+    private readonly Dictionary<string, DemoSettlementEvent> _recentNews = new(StringComparer.Ordinal);
     private int _lastNewsWeek;
     private ulong _draws;
     private int _days;
@@ -560,7 +563,10 @@ public sealed partial class LifeSession
 
     private void CollectWorldNews()
     {
-        _worldNews.Clear();
+        // 時-15（2026-12-27 遊玩反饋第 25、27 條）：還沒排過事件的世界記號會留到下一次排事件，它的消息也要跟著留下
+        // （以前每段清空，童年攢下的記號到成年才排時 {世界事件} 是空的：「魔物來了：。」）。
+        foreach (var flag in _worldNews.Keys.Where(f => !_worldFlags.Contains(f)).ToList())
+            _worldNews.Remove(flag);
         _warNear = false; // 時-22：這一段有沒有戰火逼近、附近有沒有在打仗
         _warAround = false;
         var home = Here; // 態-18：「家鄉」範圍看所在地
@@ -605,6 +611,7 @@ public sealed partial class LifeSession
                     if (hit)
                     {
                         _worldNews[flag] = e;
+                        _recentNews[flag] = e;
                         _worldFlags.Add(flag);
                     }
                 }
@@ -988,8 +995,11 @@ public sealed partial class LifeSession
             _arc.Seen.Add(e.Id); // 線-3
         _current = e;
         Bind(e); // 人-6
-        var news = e.Conditions.Where(c => c.Key == "世界").Select(c => _worldNews.GetValueOrDefault(c.Value)).FirstOrDefault(n => n is not null);
-        _currentNewsText = news is null ? null : NewsText(news);
+        var flags = e.Conditions.Where(c => c.Key == "世界").Select(c => c.Value).ToList();
+        var news = flags.Select(f => _worldNews.GetValueOrDefault(f) ?? _recentNews.GetValueOrDefault(f)).FirstOrDefault(n => n is not null);
+        _currentNewsText = news is not null ? NewsText(news)
+            : flags.Contains("新知識") && KnowledgeKindNow() is { } kind ? WorldNewsText.KnowledgeSample(kind)
+            : flags.Count > 0 ? WorldNewsText.FlagFallback(flags[0]) : null; // 2026-12-27 遊玩反饋第 25 條
         _currentNewsPlace = news?.SettlementName;
         _currentDisaster = WorldNewsText.Disaster(news); // 時-15：{天災}
         NoteSceneTrouble(); // 介-30
@@ -1522,6 +1532,13 @@ public sealed partial class LifeSession
         // 時-22：時局類=戰爭|瘟疫＝目前有其中任一類時局。
         if (condition.Key == "時局類")
             return HoldsSituationKind(condition);
+        // 時-15：知識類=社會|信仰＝這一段家鄉學會的新知識是其中一類（2026-12-27 遊玩反饋第 27 條）。
+        if (condition.Key == "知識類")
+        {
+            var kind = KnowledgeKindNow();
+            var match = kind is not null && condition.Value.Split('|').Contains(kind);
+            return condition.Op == "!=" ? kind is not null && !match : match;
+        }
         // 怨-2：民怨=此地|國內|無。
         if (condition.Key == "民怨")
             return HoldsUnrest(condition);
@@ -1731,6 +1748,19 @@ public sealed partial class LifeSession
     };
 
     /// <summary>世界事件的敘述（去掉引擎記錄的「第 N 天｜」前綴）。</summary>
+    /// <summary>
+    /// 時-15：這一段家鄉學會的新知識是哪一類。凍結的世界（試玩、測試）只有世界記號、沒有史書的消息，
+    /// 照日子輪流給一類，每一類的事件都測得到。沒有新知識＝null。
+    /// </summary>
+    private string? KnowledgeKindNow()
+    {
+        if (WorldNewsText.KnowledgeKind(_worldNews.GetValueOrDefault("新知識")) is { } kind)
+            return kind;
+        if (!_worldFlags.Contains("新知識") && !(_current?.Conditions.Any(c => c is { Key: "世界", Value: "新知識" }) ?? false))
+            return null;
+        return WorldNewsText.KnowledgeKinds[(int)(_days / 7 % WorldNewsText.KnowledgeKinds.Count)];
+    }
+
     /// <summary>時-15：{世界事件}——給玩家看的一句話（2026-12-25：不再直接用史書原文）。</summary>
     private static string NewsText(DemoSettlementEvent e) => WorldNewsText.For(e);
 

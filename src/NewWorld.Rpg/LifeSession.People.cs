@@ -58,12 +58,26 @@ public sealed partial class LifeSession
     /// <summary>人-1：活著、已經出生的人物。</summary>
     public IEnumerable<Person> LivingPeople => Character.People.Where(p => p.Alive && p.BornBy(WorldDay));
 
+    /// <summary>人-1：新的名字，不和你、你認識的人與他們的配偶同名同姓（2026-12-27 遊玩反饋第 25 條：戀人和母親同名）。</summary>
     private string RandomName(DemoTempSex sex, string? family = null)
     {
         var settings = DemoNameTempSettings.Current;
         var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
-        return $"{given[PNext(given.Count)]}·{family ?? settings.Family[PNext(settings.Family.Count)]}";
+        var name = "";
+        for (var attempt = 0; attempt < TempNameAttempts; attempt++)
+        {
+            name = $"{given[PNext(given.Count)]}·{family ?? settings.Family[PNext(settings.Family.Count)]}";
+            if (!NameTaken(name))
+                break;
+        }
+        return name;
     }
+
+    /// <summary>【TEMP】換名字最多試幾次。</summary>
+    private const int TempNameAttempts = 12;
+
+    private bool NameTaken(string name)
+        => Character is { } c && (c.Name == name || c.People.Any(p => p.Name == name || p.Spouse == name));
 
     private DemoTempSex RandomSex() => PNext(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
 

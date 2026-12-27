@@ -4,7 +4,7 @@ using Xunit;
 
 namespace WorldSimulation.Core.Tests;
 
-/// <summary>New-World 時-15（2026-12-25 遊玩反饋第 8、12 條）：{世界事件} 是給玩家看的一句話，{天災} 是天災的種類。</summary>
+/// <summary>New-World 時-15（2026-12-25 遊玩反饋第 8、12 條；2026-12-27 第 25、27 條）：{世界事件} 是給玩家看的一句話，{天災} 是天災的種類。</summary>
 public sealed class WorldNewsTextTests
 {
     private static DemoSettlementEvent E(DemoSettlementEventKind kind, string cause) => new(1, TimeSpan.FromDays(7), 1, "萊恩森", kind, 1, cause);
@@ -12,7 +12,7 @@ public sealed class WorldNewsTextTests
     [Fact]
     public void EngineNotesAndTempMarksAreGone()
     {
-        Assert.Equal("巫祝", WorldNewsText.For(E(DemoSettlementEventKind.KnowledgeLearned, "學會巫祝：鄰近 1 個已習得巫祝的聚落傳來做法，加上 2 人的經驗，學者帶領研究【TEMP】")));
+        Assert.Equal("弓箭", WorldNewsText.For(E(DemoSettlementEventKind.KnowledgeLearned, "學會弓箭：鄰近 1 個已習得弓箭的聚落傳來做法，加上 2 人的經驗，學者帶領研究【TEMP】")));
         Assert.Equal("雅瑟林向黛恩林宣戰，要把異族納入版圖，要征服整個黛恩林",
             WorldNewsText.For(E(DemoSettlementEventKind.WarDeclared, "雅瑟林向黛恩林宣戰，要把異族納入版圖，要征服整個黛恩林（兵力 21 對 10）【TEMP】")));
         Assert.Equal("雅瑟林征服了黛恩林與它的整個勢力",
@@ -43,5 +43,22 @@ public sealed class WorldNewsTextTests
             checkedCount++;
         }
         Assert.True(checkedCount > 20, $"只檢查到 {checkedCount} 件世界事件");
+    }
+    [Fact]
+    public void NewKnowledgeIsToldByItsKind()
+    {
+        // 時-15（2026-12-27 遊玩反饋第 27 條）：新知識分類，信仰、社會類換成一句說法；每一類都有自己的事件。
+        var religion = DemoTechCatalog.All.First(n => n.Name == "組織宗教");
+        var e = new DemoSettlementEvent(1, TimeSpan.FromDays(7), 1, "萊恩森", DemoSettlementEventKind.KnowledgeLearned, religion.Index, "學會組織宗教：學者帶領研究");
+        Assert.Equal("信仰", WorldNewsText.KnowledgeKind(e));
+        Assert.Equal("蓋起了第一座神殿，從此有了專門侍奉神的祭司", WorldNewsText.For(e));
+        var forge = DemoTechCatalog.All.First(n => n.Domain == "10C");
+        Assert.Equal("工藝", WorldNewsText.KnowledgeKind(e with { Count = forge.Index, Cause = "學會" + forge.Name }));
+        Assert.Null(WorldNewsText.KnowledgeKind(E(DemoSettlementEventKind.Flood, "河水暴漲")));
+        foreach (var kind in WorldNewsText.KnowledgeKinds)
+            Assert.Contains(LifeCatalog.Default.Events, ev => ev.Conditions.Any(c => c.Key == "知識類" && c.Value.Split('|').Contains(kind)));
+        // 2026-12-27 遊玩反饋第 25 條：清完什麼都不剩時照種類補一句（不再出現「魔物來了：。」）。
+        Assert.Equal("一大群魔物從荒野裡湧了出來", WorldNewsText.For(E(DemoSettlementEventKind.MonsterRaid, "（16 隻 2 級怪物）")));
+        Assert.Equal("一大群魔物從荒野裡湧了出來", WorldNewsText.FlagFallback("魔物來襲"));
     }
 }
