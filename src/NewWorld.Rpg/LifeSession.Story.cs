@@ -1,0 +1,56 @@
+namespace NewWorld.Rpg;
+
+/// <summary>
+/// 時-15、時-25、時-26（2026-12-27 遊玩反饋第 24、25 條：「部分事件幾乎每次都會遇到」「事件的敘述還是很突兀」）：
+/// 世界事件只挑跟你有關的、進行中的故事線先排、現在的人生重心先排。
+/// </summary>
+public sealed partial class LifeSession
+{
+    /// <summary>【TEMP】時-25：每段先排一件進行中故事線的機率（%）；記號拿到幾年內算「進行中」（人類年，其他種族換算）。</summary>
+    public const int TempThreadPercent = 70, TempThreadYears = 10;
+
+    /// <summary>時-25：每個記號是哪一天拿到的（判斷故事線是不是剛開始）。</summary>
+    private readonly Dictionary<string, int> _markDays = new(StringComparer.Ordinal);
+
+    /// <summary>時-15：就發生在你家門口、或是你自己引起的世界局勢（跟誰都有關）。</summary>
+    private static readonly HashSet<string> NearFlags = new(StringComparer.Ordinal)
+    {
+        "家鄉被征服", "家鄉饑荒", "家鄉成遺跡", "魔物來襲", "天災", "龍患", "附近有龍巢", "家鄉加入叛黨", "家鄉獨立", "叛亂失敗",
+        "親友出事", "追兵", "建城成功", "建城失敗", "出兵未成", "附近出現地城",
+    };
+
+    /// <summary>時-15：這件世界或時局事件跟你有關——合你的重心、職業、家庭、天賦、種族、組織，或就發生在你家門口（只合身分不算：平民誰都合）。</summary>
+    private bool WorldRelevant(LifeEvent e)
+        => OnFocus(e) || AboutCareer(e) || AboutFamily(e) || AboutTalent(e) || ArcEvent(e) || PlagueDriven(e) // 疫-2：此地在鬧瘟疫
+            || e.Conditions.Any(c => c.Op == "=" && c.Key is "種族" or "組織" or "出身" or "大事線" || c.Key == "世界" && NearFlags.Contains(c.Value));
+
+    /// <summary>時-25：進行中的故事線——條件看的是你最近才拿到的記號，或一個具名的人（不算路線事件與世界事件）。</summary>
+    private bool Thread(LifeEvent e)
+    {
+        if (e.Weight >= RouteWeight || WorldDriven(e))
+            return false;
+        var recent = Race.Years(TempThreadYears) * DemoSettlementHistoryDays;
+        return e.Conditions.Any(c => c.Key == "標記" && c.Value.Split('|').Any(v => _markDays.TryGetValue(v, out var day) && _days - day <= recent)
+            || c.Key == "人物");
+    }
+
+    private const int DemoSettlementHistoryDays = WorldSimulation.Core.World.Demo.DemoSettlementHistory.DaysPerYear;
+
+    /// <summary>時-25：記下拿到記號的日子。</summary>
+    private void NoteMark(string mark) => _markDays[mark] = _days;
+
+    /// <summary>存檔用：記號拿到的日子。</summary>
+    internal IReadOnlyDictionary<string, int> MarkDays => _markDays;
+
+    internal void RestoreMarkDays(IReadOnlyDictionary<string, int>? days)
+    {
+        _markDays.Clear();
+        foreach (var (k, v) in days ?? new Dictionary<string, int>())
+            _markDays[k] = v;
+    }
+
+    /// <summary>測試用：故事線、跟你有關的世界事件。</summary>
+    internal bool ThreadForTest(LifeEvent e) => Thread(e);
+
+    internal bool WorldRelevantForTest(LifeEvent e) => WorldRelevant(e);
+}

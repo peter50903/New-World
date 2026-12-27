@@ -1,0 +1,51 @@
+using NewWorld.Rpg;
+using WorldSimulation.Core.World.Demo;
+using Xunit;
+
+namespace WorldSimulation.Core.Tests;
+
+/// <summary>New-World 時-15、時-25、時-26（2026-12-27 遊玩反饋第 24、25 條）：世界事件一段一件、挑有關的；故事線與重心先排。</summary>
+public sealed class StoryPriorityTests
+{
+    private static LifeSession Adult(ulong start = 3)
+    {
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var son = new ChildInfo { Name = "成年子·線", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 8) * 365 };
+        s.Character.Children.Add(son);
+        s.ApplyForTest("死亡:測試");
+        var h = LifeSession.ContinueAs(s, son);
+        while (h.DraftingTraits)
+            h.Choose(0);
+        h.FrozenWorld = true;
+        return h;
+    }
+
+    [Fact]
+    public void AtMostOneWorldEventEachPeriod()
+    {
+        var s = Adult();
+        for (var i = 0; i < 30; i++)
+        {
+            var queued = s.QueueWithFlagsForTest(2, "國度開戰", "魔物來襲", "篡位", "新知識", "天災");
+            Assert.True(queued.Count(e => e.Conditions.Any(c => c.Key == "世界") && !LifeSession.MonsterPooled(e.Id)) <= LifeSession.TempWorldEventsPerPeriod,
+                string.Join("、", queued.Select(e => e.Id)));
+        }
+    }
+
+    [Fact]
+    public void FreshMarksMakeThreadsAndNearbyTroubleIsAlwaysYours()
+    {
+        var s = Adult();
+        var wolf = LifeCatalog.Default.Events.First(e => e.Id == "TL1_02");
+        Assert.False(s.ThreadForTest(LifeCatalog.Default.Events.First(e => e.Id == "J5_07")));
+        s.ApplyForTest("標記:養著幼狼");
+        var cub = LifeCatalog.Default.Events.Where(e => e.Conditions.Any(c => c is { Key: "標記", Value: "養著幼狼" }) && e.Weight < LifeSession.RouteWeight).ToList();
+        Assert.All(cub, e => Assert.True(s.ThreadForTest(e), e.Id));
+        Assert.False(s.ThreadForTest(wolf)); // 路線事件另外排（時-18）
+        var siege = LifeCatalog.Default.Events.First(e => e.Id == "S3_034"); // 世界:魔物來襲
+        Assert.True(s.WorldRelevantForTest(siege));
+        var news = LifeCatalog.Default.Events.First(e => e.Id == "J5_31"); // 新的規矩：誰都一樣的消息
+        Assert.False(s.WorldRelevantForTest(news));
+    }
+}

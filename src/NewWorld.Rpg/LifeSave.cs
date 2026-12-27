@@ -169,6 +169,9 @@ public sealed record LifeSaveData
     /// <summary>線-9：正在走的大事線（舊存檔沒有＝不在線上）。</summary>
     public ArcState? Arc { get; init; }
     public Dictionary<string, int>? ArcEnded { get; init; }
+
+    /// <summary>時-25：記號拿到的日子（舊存檔沒有＝都不算剛開始的故事線）。</summary>
+    public Dictionary<string, int>? MarkDays { get; init; }
     public Dictionary<string, int>? Hired { get; init; }
     public bool WantFocusChange { get; init; }
 
@@ -409,6 +412,7 @@ public sealed partial class LifeSession
             MarketVisitDay = _marketVisitDay,
             Arc = _arc,
             ArcEnded = new Dictionary<string, int>(ArcEndedDays),
+            MarkDays = new Dictionary<string, int>(MarkDays),
             Hired = new Dictionary<string, int>(c.Hired),
             WantFocusChange = _wantFocusChange,
             Screen = _current is { } e
@@ -547,6 +551,7 @@ public sealed partial class LifeSession
         _marketVisitDay = data.MarketVisitDay;
         _arc = data.Arc; // 線-9
         RestoreArcEnded(data.ArcEnded);
+        RestoreMarkDays(data.MarkDays);
         _marketOpen = _marketVisitDay >= 0 && _marketVisitDay == _days; // 市-1：存檔時正在逛
         foreach (var (name, wage) in data.Hired ?? new Dictionary<string, int>())
             if (c.Followers.Contains(name))

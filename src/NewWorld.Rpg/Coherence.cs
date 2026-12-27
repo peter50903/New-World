@@ -80,6 +80,8 @@ public static class Coherence
         var findings = new Dictionary<string, Dictionary<string, Finding>>(StringComparer.Ordinal);
         var focusShare = new Dictionary<string, List<double>>(StringComparer.Ordinal);
         var relevantShare = new Dictionary<string, List<double>>(StringComparer.Ordinal);
+        var worldShares = new List<double>();
+        var focusAll = new List<double>();
         var repeats = new List<int>();
         var routine = new Dictionary<string, int>(StringComparer.Ordinal);
         var transcripts = new StringBuilder();
@@ -104,7 +106,7 @@ public static class Coherence
             s.FrozenWorld = true;
             s.ExtraWorldFlags = () => LifeSession.WorldFlags.Where(f => dice.Next(100000) < flagOdds.PermilleOf(f) * 100).ToArray();
             var times = new Dictionary<string, int>(StringComparer.Ordinal);
-            int matched = 0, general = 0, relevant = 0;
+            int matched = 0, general = 0, relevant = 0, all = 0, worldly = 0, onFocus = 0;
             var writing = i < options.Transcripts;
             if (writing)
                 transcripts.AppendLine(CultureInfo.InvariantCulture, $"\n### 第 {i + 1} 生：{s.Character.Name}（{s.Character.Birth.Race}，{s.Character.Rank}出身，重心「{focus}」）\n");
@@ -123,6 +125,11 @@ public static class Coherence
                         list[e.Id] = f = new Finding(e, why, where);
                     f.Count++;
                 }
+                all++;
+                if (WorldOrSituation(e))
+                    worldly++;
+                if (s.OnFocus(e))
+                    onFocus++;
                 if (!WorldOrSituation(e))
                 {
                     general++;
@@ -155,11 +162,16 @@ public static class Coherence
                     relevantShare[origin] = rel = new List<double>();
                 rel.Add((double)relevant / general);
             }
+            if (all > 0)
+            {
+                worldShares.Add((double)worldly / all); // 時-15
+                focusAll.Add((double)onFocus / all); // 時-26
+            }
             repeats.Add(times.Values.Sum(n => n - 1));
             foreach (var (id, n) in times.Where(x => x.Value >= 3))
                 routine[id] = routine.GetValueOrDefault(id) + 1;
         }
-        return Write(options, catalog, lives, findings, focusShare, relevantShare, repeats, routine, transcripts.ToString());
+        return Write(options, catalog, lives, findings, focusShare, relevantShare, repeats, routine, transcripts.ToString(), worldShares, focusAll);
     }
 
     private static bool WorldOrSituation(LifeEvent e)
@@ -251,7 +263,8 @@ public static class Coherence
     }
 
     private static string Write(CoherenceOptions o, LifeCatalog catalog, int lives, Dictionary<string, Dictionary<string, Finding>> findings,
-        Dictionary<string, List<double>> focusShare, Dictionary<string, List<double>> relevantShare, List<int> repeats, Dictionary<string, int> routine, string transcripts)
+        Dictionary<string, List<double>> focusShare, Dictionary<string, List<double>> relevantShare, List<int> repeats, Dictionary<string, int> routine, string transcripts,
+        List<double>? worldShares = null, List<double>? focusAll = null)
     {
         var sb = new StringBuilder();
         void L(string line) => sb.AppendLine(line);
@@ -268,6 +281,12 @@ public static class Coherence
         L("\n## 人生重心的事件佔多少（成年後不算世界、時局事件，重心對上的比例，各生平均）");
         foreach (var (focus, shares) in focusShare.OrderBy(x => x.Value.Average()))
             L($"- {focus}：{shares.Average():P0}（{shares.Count} 生；重心底下有 {catalog.Events.Count(e => e.Focus == focus)} 個事件）");
+        if (worldShares is { Count: > 0 } && focusAll is { Count: > 0 })
+        {
+            L("\n## 成年後全部事件（含世界、時局事件，各生平均）");
+            L($"- 世界與時局事件佔：{worldShares.Average():P0}（時-15）");
+            L($"- 合現在人生重心的佔：{focusAll.Average():P0}（時-26）");
+        }
         L("\n## 合重心、身分或職業的事件佔多少（時-23；成年後一般事件，依出身，各生平均）");
         foreach (var (birth, shares) in relevantShare.OrderBy(x => x.Key, StringComparer.Ordinal))
             L($"- {birth}出身：{shares.Average():P0}（{shares.Count} 生）");
