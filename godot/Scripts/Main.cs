@@ -1431,6 +1431,7 @@ public partial class Main : Control
         ["部屬"] = "#c9b27a",
         ["稱號"] = "#ffd36e",
         ["殘疾"] = "#d98a8a",
+        ["傷勢"] = "#e0a070",
         ["特質"] = "#7fe0c8", // 生-12
         ["邪神"] = "#d070e0", // 教-1
         ["血脈"] = "#e05050", // 血-1
@@ -1562,6 +1563,13 @@ public partial class Main : Control
         lines.Add("");
         lines.Add("【專長】");
         lines.Add(c.Feats.Count == 0 ? "（尚無）" : string.Join("、", c.Feats.Select(x => LifeText.Mark("專長", x))));
+        // 態-22、態-23：傷勢與傷病。
+        if (session.InjuryLines().ToList() is { Count: > 0 } injuryLines)
+        {
+            lines.Add("");
+            lines.Add("【傷勢】");
+            lines.AddRange(injuryLines);
+        }
         // 戰-10：殘疾。
         if (c.Disabilities.Count > 0)
         {

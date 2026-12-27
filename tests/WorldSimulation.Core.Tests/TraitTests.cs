@@ -73,10 +73,10 @@ public sealed class TraitTests
         var s = Born();
         var before = s.MaxHealth;
         s.Character.Traits.Add("不死之身");
-        Assert.Equal(before + 30, s.MaxHealth);
+        Assert.Equal(before + 9, s.MaxHealth); // 態-2：健康上限約 30，不死之身 +9
         Assert.Equal(3, s.Character.GearBonus("體質", LifeCatalog.Default)); // d20，判-9
         s.Character.Traits.Add("狂血");
-        Assert.Equal(before + 20, s.MaxHealth);
+        Assert.Equal(before + 6, s.MaxHealth); // 狂血 −3
     }
 
     [Fact]

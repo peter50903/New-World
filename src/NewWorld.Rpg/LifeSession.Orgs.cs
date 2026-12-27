@@ -64,6 +64,8 @@ public sealed partial class LifeSession
     /// <summary>組-2：在組織裡，重心只剩效忠、脫離組織與少數不衝突的；不在組織裡，沒有效忠與脫離。</summary>
     private bool FocusAllowed(LifeFocus f)
     {
+        if (InjuryBlocks(f.Name))
+            return false; // 態-22：傷還沒好
         // 線-2：投身大事時只剩它和抽身而退；不在線上時沒有這兩個。
         if (_arc is not null)
             return f.Name is Arcs.Focus or Arcs.LeaveFocus;

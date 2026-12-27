@@ -19,13 +19,13 @@ public sealed partial class LifeSession
     public const int TempLastStandBonus = 3;
 
     /// <summary>【TEMP】戰-7：失敗效果沒寫健康損失時，一記全傷多少；對方戰力每點加多少。</summary>
-    public const int TempBaseWound = 15, TempWoundPerMight = 2;
+    public const int TempBaseWound = 5, TempWoundPerMightTenths = 6;
 
     /// <summary>【TEMP】戰-6、戰-8：撤退、逃跑的基本難度；談判的基本難度。</summary>
     public const int TempFleeDc = 12, TempParleyDc = 13;
 
     /// <summary>【TEMP】戰-10：落下殘疾的機率——戰鬥中重傷、最後的機會、戰鬥以外的重傷；重傷＝健康這麼低以下。</summary>
-    public const int TempMaimInFightPercent = 30, TempMaimLastChancePercent = 50, TempMaimOtherPercent = 20, TempMaimHealth = 20, TempMaimOtherHit = 20;
+    public const int TempMaimInFightPercent = 30, TempMaimLastChancePercent = 50, TempMaimOtherPercent = 20, TempMaimHealth = 6, TempMaimOtherHit = 6;
 
     private enum FightPhase { Second, Round, LastChance }
 
@@ -36,6 +36,9 @@ public sealed partial class LifeSession
         public required Being Foe { get; init; }
         public required bool Major { get; init; }
         public required int Wound { get; init; }
+
+        /// <summary>態-22：這一仗挨過最重的一記（打完才看留下什麼傷勢）。</summary>
+        public int WorstHit { get; set; }
         public required double StartChance { get; init; }
         public FightPhase Phase { get; set; }
         public int Hits { get; set; }
@@ -172,7 +175,7 @@ public sealed partial class LifeSession
             Option = option,
             Foe = foe,
             Major = foe.Might >= TempMajorFoeMight,
-            Wound = (wound > 0 ? wound : TempBaseWound) + Math.Max(0, foe.Might) * TempWoundPerMight,
+            Wound = (wound > 0 ? wound : TempBaseWound) + (Math.Max(0, foe.Might) * TempWoundPerMightTenths + 5) / 10, // 態-2：健康上限約 30
             StartChance = MoveChance(probe, "猛攻", use),
         };
         _fight = f;
@@ -397,6 +400,8 @@ public sealed partial class LifeSession
     private void EndFight(FightState f, string outcome, bool? won, List<string>? result = null)
     {
         _fight = null;
+        if (f.WorstHit > 0 && Character.Alive)
+            Injure(f.WorstHit, MaxHealth, "戰鬥", result); // 態-22：打完才看最重的那一記留下什麼傷
         if (result is not null)
             Grudge(f.Event, f.Foe, outcome, result); // 人-16
         // 海-3：海戰打輸（落敗、認輸，或在最後的機會裡逃走）時船可能沉掉。

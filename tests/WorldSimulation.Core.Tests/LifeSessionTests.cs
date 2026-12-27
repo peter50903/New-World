@@ -335,7 +335,7 @@ public sealed class LifeSessionTests
         Assert.Equal(4, c.Target("運動", catalog));
         c.Items.Add("強健護符");
         c.Equipped.Add("強健護符"); // 物-1：穿戴中才算
-        Assert.Equal(10, c.GearBonus("健康上限", catalog));
+        Assert.Equal(3, c.GearBonus("健康上限", catalog)); // 態-2：健康上限約 30
         Assert.NotEmpty(catalog.Glossary[("道具", "治療藥水")].Consume);
         Assert.Contains("效果", catalog.Describe("專長", "警覺"), StringComparison.Ordinal);
     }

@@ -46,9 +46,11 @@ public sealed class VersionTests
         for (var i = 0; i < 600 && !h.Ended && seen.Count < 6; i++)
         {
             var rest = h.Prompt.Title == "人生重心" ? h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("休養生息", StringComparison.Ordinal)) : -1;
+            if (rest < 0 && h.Prompt.Title == "人生重心")
+                rest = h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("脫離組織", StringComparison.Ordinal) || c.Text.Contains("抽身而退", StringComparison.Ordinal)); // 加入了組織、投身大事就先離開
             h.Choose(rest >= 0 ? rest : 0);
         }
-        Assert.True(seen.Count >= 3, $"只出現了 {seen.Count} 次");
+        Assert.True(seen.Count >= 3, $"只出現了 {seen.Count} 次（{h.Age} 歲，{(h.Ended ? "已死" : "還活著")}，{h.Character.Health}/{h.MaxHealth}，重心 {h.Focus}，{h.Character.Rank}，傷 {h.Character.Injuries.Count}）");
         // 前三次是三個不同的版本，之後也不會連續兩次是同一個版本。
         Assert.Equal(3, seen.Take(3).Select(x => x.Id).Distinct().Count());
         for (var i = 1; i < seen.Count; i++)

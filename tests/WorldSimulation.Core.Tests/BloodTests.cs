@@ -72,14 +72,14 @@ public sealed class BloodTests
     {
         var s = Adult();
         s.ApplyForTest("轉化:吸血鬼");
-        s.Character.Health = 50;
+        s.Character.Health = 20;
         for (var i = 0; i < Bloodlines.TempThirstLimit; i++)
             s.BloodTickForTest();
         Assert.Equal(Bloodlines.TempThirstLimit, s.Character.Counters["血渴"]);
-        Assert.Equal(50 - Bloodlines.TempThirstHealth, s.Character.Health);
+        Assert.Equal(20 - Bloodlines.TempThirstHealth, s.Character.Health);
         s.ApplyForTest("吸血");
         Assert.Equal(0, s.Character.Counters["血渴"]);
-        Assert.Equal(50, s.Character.Health);
+        Assert.Equal(20, s.Character.Health);
 
         var w = Adult(5);
         w.ApplyForTest("轉化:狼人");
