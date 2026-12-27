@@ -35,6 +35,18 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void NewAcquaintancesNeverShareANameWithPeopleYouKnow()
+    {
+        // 人-1（2026-12-27 遊玩反饋第 25 條：戀人和母親同名同姓）：新結識的人不和你或你認識的人同名同姓。
+        var s = Born();
+        for (var i = 0; i < 40; i++)
+            s.ApplyForTest(i % 2 == 0 ? "結識:朋友" : "結識:對手");
+        var names = s.Character.People.Select(p => p.Name).ToList();
+        Assert.Equal(names.Count, names.Distinct().Count());
+        Assert.DoesNotContain(s.Character.Name, names);
+    }
+
+    [Fact]
     public void MeetingSomeoneMakesARelationThatGrowsWithOpinion()
     {
         var s = Born();
