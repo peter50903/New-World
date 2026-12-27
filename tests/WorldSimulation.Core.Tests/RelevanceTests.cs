@@ -12,6 +12,8 @@ public sealed class RelevanceTests
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 5 };
         var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        s.Character.Traits.Clear(); // 賦-8：種族特長的「多遇」另外算
+        s.Character.Feats.Clear();
         var events = LifeCatalog.Default.Events;
         var adventure = events.First(e => e.Focus == "外出冒險" && e.Conditions.Count == 0);
         var soldierly = events.First(e => e.Focus is null && e.Conditions.Count == 1 && e.Conditions[0] is { Key: "身分", Op: "=", Value: "士兵" });
