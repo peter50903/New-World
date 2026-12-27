@@ -70,7 +70,7 @@ public sealed class LifeSessionTests
         Assert.Equal(new LifeEffect("屬性", "力量", 1), LifeEffect.Parse("屬性:力量+1", "測試"));
     }
 
-    private static (LifeSession Session, List<string> Log) PlayWholeLife(ulong start, bool prepare = false)
+    private static (LifeSession Session, List<string> Log) PlayWholeLife(ulong start, bool prepare = false, int limit = int.MaxValue)
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
         var session = LifeSession.Start(NewLifeStarter.Start(options), options);
@@ -79,7 +79,7 @@ public sealed class LifeSessionTests
         while (!session.Ended && session.ChoicesMade < 3000)
         {
             if (prepare && session.CanPrepareWorld)
-                session.PrepareWorld();
+                session.PrepareWorld(default, limit);
             var pick = (int)((n++ * 2654435761UL + 7UL) % (ulong)session.Prompt.Choices.Count);
             log.AddRange(session.Choose(pick));
         }
@@ -183,6 +183,34 @@ public sealed class LifeSessionTests
         var (ahead, aheadLog) = PlayWholeLife(2, prepare: true);
         Assert.Equal(plain.Character.Biography, ahead.Character.Biography);
         Assert.Equal(plainLog, aheadLog);
+        // 2026-12-28：玩家選得快、背景只推進了一部分就被打斷（剩下的當場算），結果也一樣。
+        var (partial, partialLog) = PlayWholeLife(2, prepare: true, limit: 40);
+        Assert.Equal(plain.Character.Biography, partial.Character.Biography);
+        Assert.Equal(plainLog, partialLog);
+    }
+
+    [Fact]
+    public void ChildhoodIsPreparedWhileYouPickTraitsAndReadEachEvent()
+    {
+        // 時-10（2026-12-28，開局不能等超過一分鐘）：挑特質時先算到第一件童年事件；童年每一格的最後一件事時，先算到下一格。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 5 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        Assert.True(s.DraftingTraits);
+        var target = s.PrepareTargetDays; // 第一格童年事件（人類 3 歲，其他種族照族-4 換算）
+        Assert.Equal(0, target % 365);
+        Assert.True(target > 0);
+        var before = s.World.CommittedWeeks;
+        s.PrepareWorld(new CancellationToken(canceled: true));
+        Assert.Equal(before, s.World.CommittedWeeks); // 已經選好了＝不推進
+        s.PrepareWorld();
+        Assert.False(s.CanPrepareWorld);
+        Assert.True(s.World.CommittedWeeks > before);
+        var week = s.World.CommittedWeeks;
+        while (s.DraftingTraits)
+            s.Choose(0);
+        Assert.Equal(target / 365, s.Age);
+        Assert.Equal(week, s.World.CommittedWeeks); // 先算好的不再推進
+        Assert.True(s.PrepareTargetDays is 0 or > 0); // 這一格還有事件時是 0
     }
 
     [Fact]

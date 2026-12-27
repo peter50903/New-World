@@ -75,17 +75,19 @@ public partial class Main
             var session = _session;
             var layer = MapLayer(out var body);
             body.AddChild(new Label { Text = "正在攤開地圖……" });
-            // 和史書一樣：世界正在背景推進時先等它；畫地圖的時候，選擇與推進也等它（_digest）。
-            var before = _prepare;
+            // 和史書一樣：世界正在背景推進時先請它停下來；畫地圖的時候，選擇與推進也等它（_digest），畫完再接著推進。
+            var before = PausePreparing();
             var previous = _digest;
             var task = Task.Run(() =>
             {
-                before?.Wait();
+                before.Wait();
                 previous?.Wait();
                 return session.WorldMap();
             });
             _digest = task;
             var data = await task;
+            if (_session == session && !_busy)
+                StartPreparing();
             if (_session != session || !IsInstanceValid(layer))
                 return;
             foreach (var child in body.GetChildren())
