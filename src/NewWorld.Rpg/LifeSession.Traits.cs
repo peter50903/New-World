@@ -79,7 +79,10 @@ public sealed partial class LifeSession
     {
         var g = _catalog.Glossary[("特質", name)];
         var bonus = string.Join("、", g.Bonuses.Select(b => $"{b.Key}{b.Value:+0;-0}"));
-        return $"{LifeText.Mark("特質", name)}（{g.Rarity}）" + (bonus.Length == 0 ? "" : $"：{bonus}");
+        var kind = TraitKinds.KindOf("特質", name);
+        var features = string.Join("；", TraitKinds.FeaturesOf("特質", name).Select(f => TraitKinds.Describe(f.Key, f.Value)));
+        var parts = new[] { bonus, features }.Where(x => x.Length > 0);
+        return $"{LifeText.Mark("特質", name)}（{g.Rarity}・{kind}型）" + (parts.Any() ? $"：{string.Join("；", parts)}" : ""); // 賦-7
     }
 
     /// <summary>生-12：挑了第 index 個特質；挑滿了就開始這一生。</summary>

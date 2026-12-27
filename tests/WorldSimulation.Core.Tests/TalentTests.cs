@@ -70,7 +70,8 @@ public sealed class TalentTests
         var plain = Adult();
         var s = Adult();
         s.Character.Traits.Add("林中長大");
-        Assert.Equal(plain.Relevance(e) * Talents.TempTalentWeight, s.Relevance(e));
+        var themed = s.DrawnTo(e) ? TraitKinds.TempThemeWeight : 1; // 賦-8：林中長大也多遇森林
+        Assert.Equal(plain.Relevance(e) * Talents.TempTalentWeight * themed, s.Relevance(e));
         Assert.True(s.AboutTalent(e));
         Assert.False(plain.AboutTalent(e));
     }

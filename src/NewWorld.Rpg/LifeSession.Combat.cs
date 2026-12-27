@@ -37,6 +37,9 @@ public sealed partial class LifeSession
         public required bool Major { get; init; }
         public required int Wound { get; init; }
 
+        /// <summary>賦-8 規則「先機」：這一仗的第一記閃開了沒。</summary>
+        public bool Dodged { get; set; }
+
         /// <summary>態-22：這一仗挨過最重的一記（打完才看留下什麼傷勢）。</summary>
         public int WorstHit { get; set; }
         public required double StartChance { get; init; }
@@ -208,6 +211,12 @@ public sealed partial class LifeSession
     {
         if (announce is not null)
             result.Add(announce);
+        if (!f.Dodged && HasRule("先機"))
+        {
+            f.Dodged = true;
+            result.Add("你早一步察覺，閃開了這一記。"); // 賦-8 規則「先機」
+            return true;
+        }
         var lethal = Character.Health - amount <= 0;
         if (lethal && f.Bout)
         {

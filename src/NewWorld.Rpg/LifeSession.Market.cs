@@ -125,9 +125,9 @@ public sealed partial class LifeSession
         foreach (var skill in Rules.Skills.Select(s => s.Name).OrderBy(n => Hash(n, lessonSeed)).Take(Stock(HereTier).Lessons).OrderBy(n => n, StringComparer.Ordinal))
         {
             if (!c.Proficiencies.Contains(skill))
-                list.Add(new MarketOffer("學", skill, Price(TempProficientFee), "跟老師學到熟練"));
+                list.Add(new MarketOffer("學", skill, Price(TempProficientFee) / (HasRule("學得快") ? 2 : 1), "跟老師學到熟練")); // 賦-8 規則「學得快」
             else if (!c.Expertise.Contains(skill) && HereTier >= DemoSettlementTier.City)
-                list.Add(new MarketOffer("學", skill, Price(TempExpertFee), "跟名師學到專精"));
+                list.Add(new MarketOffer("學", skill, Price(TempExpertFee) / (HasRule("學得快") ? 2 : 1), "跟名師學到專精"));
         }
         foreach (var (name, wage) in TempHirelings.Where(h => !c.Followers.Contains(h.Name)))
             list.Add(new MarketOffer("雇", name, (long)wage * TempHireAdvance, $"之後每半年工錢 {wage} 金幣"));

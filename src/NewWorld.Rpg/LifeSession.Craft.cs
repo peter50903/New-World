@@ -91,7 +91,7 @@ public sealed partial class LifeSession
             result.Add("這一次手感出奇地好——做出來的東西比你平常做得到的還要好。");
         }
         var item = Craft.Products[kind][tier];
-        Tally("作品");
+        Tally("作品", Grown("作品", 1)); // 賦-8：成長
         Apply(new LifeEffect("道具", item, 0), result);
         if (enchant is not null)
         {
@@ -157,7 +157,7 @@ public sealed partial class LifeSession
         var c = Character;
         if (!c.Alive || c.Craft.Length == 0 || Next(100) >= Craft.TempCommissionPercent)
             return;
-        Tally("作品");
+        Tally("作品", Grown("作品", 1)); // 賦-8：成長
         SideIncome(Craft.TempCommissionGold * (CraftLevel + 1));
     }
 
