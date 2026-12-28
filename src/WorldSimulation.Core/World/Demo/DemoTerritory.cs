@@ -112,19 +112,18 @@ public static class DemoTerritory
             if (map.Contains(c.Column, c.Row) && Land(map.GetCell(c.Column, c.Row)) && seen.Add(c))
                 cells.Add(c);
         }
-        foreach (var c in map.Within(origin, TempBuildingReach).Where(c => Land(c) && sites.SettlementAt(c.Column, c.Row) is null)
-                     .OrderBy(c => DemoHexWorld.Distance(c, origin)).ThenBy(c => c.Row).ThenBy(c => c.Column).Take(TempBuildingCells(tier) - 1))
+        // New-World 世-7（2026-12-28）：附近的格先依距離、列、欄排好（地圖不變，排一次就沿用），再篩——篩選不改先後，結果相同。
+        foreach (var c in map.WithinNearestFirst(origin, TempBuildingReach).Where(c => Land(c) && sites.SettlementAt(c.Column, c.Row) is null)
+                     .Take(TempBuildingCells(tier) - 1))
             Add(new DemoCellRef(c.Column, c.Row));
         if (work is null)
             return cells;
         var targets = new List<DemoCellRef>();
-        targets.AddRange(map.Within(origin, TempWorkReach).Select(c => new DemoCellRef(c.Column, c.Row))
-            .Where(c => work.Land.StateOf(c) is DemoLandDevelopment.Farmland or DemoLandDevelopment.Clearing && sites.SettlementAt(c.Column, c.Row) is null)
-            .OrderBy(c => DemoHexWorld.Distance(c, home)).ThenBy(c => c.Row).ThenBy(c => c.Column));
+        targets.AddRange(map.WithinNearestFirst(origin, TempWorkReach).Select(c => new DemoCellRef(c.Column, c.Row))
+            .Where(c => work.Land.StateOf(c) is DemoLandDevelopment.Farmland or DemoLandDevelopment.Clearing && sites.SettlementAt(c.Column, c.Row) is null));
         foreach (var spell in work.WorksOf(settlement.Id))
             targets.AddRange(spell.Cells.Where(c => DemoHexWorld.Distance(c, home) <= TempWorkReach));
-        if (work.Hunts(settlement.Id) && map.Within(origin, TempBuildingReach).Where(c => c.Terrain == DemoTerrain.Forest)
-                .OrderBy(c => DemoHexWorld.Distance(c, origin)).ThenBy(c => c.Row).ThenBy(c => c.Column).FirstOrDefault() is { } forest)
+        if (work.Hunts(settlement.Id) && map.WithinNearestFirst(origin, TempBuildingReach).FirstOrDefault(c => c.Terrain == DemoTerrain.Forest) is { } forest)
             targets.Add(new DemoCellRef(forest.Column, forest.Row));
         foreach (var target in targets)
         {

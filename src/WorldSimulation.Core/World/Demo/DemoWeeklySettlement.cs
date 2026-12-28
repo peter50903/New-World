@@ -1531,12 +1531,13 @@ internal static class DemoWeeklySettlement
             if (source.Week != report.Week || source.SourceId <= previousId)
                 throw new InvalidOperationException($"第 {report.Week} 週來源 #{source.SourceId} 的週次或排序不符。");
             previousId = source.SourceId;
-            if (source.FoodAvailable <= 0 || source.Unharvested < 0 || source.Shares.Any(x => x is null || x.Food <= 0))
+            var empty = source.Shares.Count == 0; // 世-7（2026-12-28）：沒人採的來源（大部分）同樣的檢查，不經過 LINQ
+            if (source.FoodAvailable <= 0 || source.Unharvested < 0 || !empty && source.Shares.Any(x => x is null || x.Food <= 0))
                 throw new InvalidOperationException($"第 {report.Week} 週來源 #{source.SourceId} 的預算、份額或未採為負或為 0。");
-            if (source.Shares.Select(x => x.SettlementId).Distinct().Count() != source.Shares.Count
-                || !source.Shares.Select(x => x.SettlementId).SequenceEqual(source.Shares.Select(x => x.SettlementId).Order()))
+            if (!empty && (source.Shares.Select(x => x.SettlementId).Distinct().Count() != source.Shares.Count
+                || !source.Shares.Select(x => x.SettlementId).SequenceEqual(source.Shares.Select(x => x.SettlementId).Order())))
                 throw new InvalidOperationException($"第 {report.Week} 週來源 #{source.SourceId} 的份額聚落重複或未排序。");
-            if (checked(source.Shares.Sum(x => x.Food) + source.Unharvested) != source.FoodAvailable)
+            if ((empty ? source.Unharvested : checked(source.Shares.Sum(x => x.Food) + source.Unharvested)) != source.FoodAvailable)
                 throw new InvalidOperationException($"第 {report.Week} 週來源 #{source.SourceId} 不守恆：份額＋未採≠預算。");
             if (source.StockOpening < 0 || source.Regenerated < 0
                 || checked(source.StockOpening + source.Regenerated) != source.FoodAvailable)

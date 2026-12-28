@@ -48,8 +48,7 @@ public static class DemoCrowding
         foreach (var source in sources)
         {
             var add = SupplyOf(source) - source.Harvested;
-            var cells = DemoHexFoodCatchment.EligibleCells(map,
-                new DemoCatchmentFoodSource(source.SourceId, source.Column, source.Row, source.Kind, source.FoodAvailable));
+            var cells = DemoHexFoodCatchment.EligibleCellsOf(map, source.Column, source.Row, source.Kind);
             // 第 08-4 章【TEMP 規則】：共用來源的餘量由可及的既有聚落與新來者平分（不重複計給每一個鄰居）。
             var sharers = active is null ? 0 : cells.Count(c => places.Contains(new DemoCellRef(c.Column, c.Row)));
             foreach (var c in cells)
@@ -80,17 +79,24 @@ public static class DemoCrowding
         var settlements = active.ToList();
         var result = settlements.ToDictionary(s => s.Id, _ => 0L);
         var at = settlements.Select((s, i) => (Index: i, S: s)).GroupBy(x => (x.S.Column, x.S.Row)).ToDictionary(g => g.Key, g => g.ToList());
+        var reaching = new List<(int Index, DemoSettlement S)>();
         foreach (var source in sources)
         {
-            var spare = SupplyOf(source) - source.Harvested;
-            var cells = DemoHexFoodCatchment.EligibleCells(map,
-                new DemoCatchmentFoodSource(source.SourceId, source.Column, source.Row, source.Kind, source.FoodAvailable));
+            var cells = DemoHexFoodCatchment.EligibleCellsOf(map, source.Column, source.Row, source.Kind);
             // 第 08-4 章【TEMP 規則】：共用來源的餘量由可及的聚落平分（原本每個鄰居都算到全部，
             // 相鄰聚落同時依同一份餘量生育、接納遷入，人口超過來源後長期缺糧）。
             // 第 08-13 章第 5 節：依格查聚落（原本逐一比對全部聚落；順序同樣依聚落清單順序）。
-            var reaching = cells.SelectMany(c => at.GetValueOrDefault((c.Column, c.Row)) ?? new List<(int Index, DemoSettlement S)>())
-                .OrderBy(x => x.Index).Select(x => x.S).ToList();
-            foreach (var settlement in reaching)
+            // 世-7（2026-12-28）：沒有聚落可及的來源（大部分）不配清單、不排序。
+            reaching.Clear();
+            foreach (var c in cells)
+                if (at.TryGetValue((c.Column, c.Row), out var here))
+                    reaching.AddRange(here);
+            if (reaching.Count == 0)
+                continue;
+            if (reaching.Count > 1)
+                reaching.Sort((x, y) => x.Index.CompareTo(y.Index));
+            var spare = SupplyOf(source) - source.Harvested;
+            foreach (var (_, settlement) in reaching)
                 result[settlement.Id] = checked(result[settlement.Id] + spare / reaching.Count);
         }
         return result;

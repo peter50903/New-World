@@ -101,6 +101,19 @@ public static class DemoHexFoodCatchment
         return cells;
     }
 
+    /// <summary>
+    /// 世-7（2026-12-28）：同 <see cref="EligibleCells"/>，給引擎自己的帳（來源已在分配時驗證過）用：
+    /// 不另建來源物件、不重複驗證，結果與快取相同。
+    /// </summary>
+    internal static IReadOnlyList<DemoHexCell> EligibleCellsOf(DemoHexWorld map, int column, int row, DemoCatchmentSourceKind kind)
+    {
+        var cache = EligibleCache.GetValue(map, _ => new Dictionary<(int, int, DemoCatchmentSourceKind), IReadOnlyList<DemoHexCell>>());
+        var key = (column, row, kind);
+        if (!cache.TryGetValue(key, out var cells))
+            cache[key] = cells = ComputeEligibleCells(map, new DemoCatchmentFoodSource(1, column, row, kind, 0));
+        return cells;
+    }
+
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DemoHexWorld,
         Dictionary<(int, int, DemoCatchmentSourceKind), IReadOnlyList<DemoHexCell>>> EligibleCache = new();
 
@@ -163,18 +176,37 @@ public static class DemoHexFoodCatchment
         var taken = new Dictionary<(int Source, int Settlement), long>();
         // 第 08-13 章第 5 節：只看來源本格與八鄰格上的聚落（可及範圍就是這幾格），不再逐一比對全部聚落；
         // 結果仍依聚落編號排序，與原本相同。
-        var claimAt = claimList.ToDictionary(c => (c.Column, c.Row));
-        var eligibleOf = sourceList.ToDictionary(s => s.Id, s =>
+        // 世-7（2026-12-28）：反過來從聚落找——鄰格關係是對稱的，聚落本格與六鄰格上的來源才可及；
+        // 其他來源（大部分）的可及聚落是空的，不必逐一查鄰格。每個來源可及的聚落、順序都和原本相同。
+        var near = new Dictionary<(int Column, int Row), List<DemoCatchmentFoodClaim>>();
+        void Reach((int, int) cell, DemoCatchmentFoodClaim claim)
         {
-            var origin = map.GetCell(s.Column, s.Row);
-            var found = new List<DemoCatchmentFoodClaim>(4);
-            if (DemoCatchmentSourceKinds.IncludesOrigin(s.Kind) && claimAt.TryGetValue((origin.Column, origin.Row), out var self))
-                found.Add(self);
-            foreach (var n in map.Neighbors(origin))
-                if (claimAt.TryGetValue((n.Column, n.Row), out var c))
-                    found.Add(c);
-            return found.OrderBy(c => c.SettlementId).ToArray();
-        });
+            if (!near.TryGetValue(cell, out var list))
+                near[cell] = list = new List<DemoCatchmentFoodClaim>(2);
+            list.Add(claim);
+        }
+        foreach (var claim in claimList)
+        {
+            var site = map.GetCell(claim.Column, claim.Row);
+            Reach((site.Column, site.Row), claim);
+            foreach (var n in map.Neighbors(site))
+                Reach((n.Column, n.Row), claim);
+        }
+        // 只記有聚落可及的來源（依編號）；其他來源在分配裡本來就略過。
+        var eligibleOf = new Dictionary<int, DemoCatchmentFoodClaim[]>();
+        var reachable = new List<DemoCatchmentFoodSource>();
+        foreach (var s in sourceList)
+        {
+            if (!near.TryGetValue((s.Column, s.Row), out var list))
+                continue;
+            var self = DemoCatchmentSourceKinds.IncludesOrigin(s.Kind);
+            var found = list.Where(c => self || c.Column != s.Column || c.Row != s.Row).ToArray();
+            if (found.Length == 0)
+                continue;
+            Array.Sort(found, (x, y) => x.SettlementId.CompareTo(y.SettlementId));
+            eligibleOf[s.Id] = found;
+            reachable.Add(s);
+        }
 
         void Pass(IEnumerable<DemoCatchmentFoodSource> order, Dictionary<int, long> want)
         {
@@ -200,7 +232,7 @@ public static class DemoHexFoodCatchment
         }
 
         if (baseNeeds is null)
-            Pass(sourceList, needs);
+            Pass(reachable, needs);
         else
         {
             // 第 08-3 章【TEMP 規則】（人類採集世界）兩階段分配：先只分本週需求，而且先分「只有少數聚落可及」的來源
@@ -208,13 +240,15 @@ public static class DemoHexFoodCatchment
             // 避免某聚落用共用來源補存糧、鄰村卻挨餓。
             var first = claimList.ToDictionary(c => c.SettlementId, c => Math.Min(c.FoodNeeded, Math.Max(0, baseNeeds.GetValueOrDefault(c.SettlementId))));
             // 只計真的要採的聚落（有需求、有勞力）；沒有勞力的聚落（例如本週剛建立）不影響順序。
-            Pass(sourceList.OrderBy(s => eligibleOf[s.Id].Count(c => c.HarvestCapacity > 0 && first[c.SettlementId] > 0)).ThenBy(s => s.Id), first);
-            Pass(sourceList, needs);
+            // 沒有聚落可及的來源在 Pass 裡本來就略過，只排有聚落可及的（彼此的先後與原本相同）。
+            Pass(reachable.OrderBy(s => eligibleOf[s.Id].Count(c => c.HarvestCapacity > 0 && first[c.SettlementId] > 0)).ThenBy(s => s.Id), first);
+            Pass(reachable, needs);
         }
 
         var harvest = taken.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key.Source).ThenBy(kv => kv.Key.Settlement)
             .Select(kv => new DemoCatchmentHarvest(kv.Key.Source, kv.Key.Settlement, kv.Value)).ToList();
-        var remainingSorted = new SortedDictionary<int, long>(remainingSources);
+        // 依編號建立、只改值不刪鍵，列舉順序就是編號順序（原本另建一份排序字典）。
+        var remainingSorted = remainingSources;
         // The source and claimant budgets are each conserved, with no invented provisions.
         var bySource = new Dictionary<int, long>();
         var bySettlement = new Dictionary<int, long>();
