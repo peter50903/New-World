@@ -238,6 +238,22 @@ public sealed class DemoHexWorld
                     yield return c;
     }
 
+    /// <summary>
+    /// New-World 世-7（2026-12-28）：<paramref name="range"/> 格內的格，依距離、列、欄排好（地圖不會變，每格第一次算好就沿用）。
+    /// 等於 <c>Within(cell, range).OrderBy(距離).ThenBy(列).ThenBy(欄)</c>。
+    /// </summary>
+    public IReadOnlyList<DemoHexCell> WithinNearestFirst(DemoHexCell cell, int range)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        if (_nearestFirst.TryGetValue((cell.AxialQ, cell.AxialR, range), out var known))
+            return known;
+        var sorted = Within(cell, range).OrderBy(c => Distance(c, cell)).ThenBy(c => c.Row).ThenBy(c => c.Column).ToArray();
+        _nearestFirst[(cell.AxialQ, cell.AxialR, range)] = sorted;
+        return sorted;
+    }
+
+    private readonly Dictionary<(int, int, int), DemoHexCell[]> _nearestFirst = new();
+
     /// <summary>第 07-1 章 c 節：TEMP 水源（有水域鄰格；與原本逐次掃全圖的判斷相同），建圖時算好。</summary>
     public bool HasWaterAccess(DemoCellRef cell) => _waterAccess.Contains(cell);
 

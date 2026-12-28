@@ -312,6 +312,19 @@ public sealed class DemoCohortDemography
     /// <summary>某地的人口結構（<paramref name="batchId"/>＝0 為定居者）。</summary>
     public DemoCohortStats StatsOf(int settlementId, int batchId, int day, DemoTempDemographyRules rules)
     {
+        // 世-7（2026-12-28）：本物件不可變，同一地、同一天、同一份規則一週會被問好幾次（知識、遷徙、生育），算一次就沿用。
+        _statsMemo ??= new Dictionary<(int, int, int), (DemoTempDemographyRules Rules, DemoCohortStats Stats)>();
+        if (_statsMemo.TryGetValue((settlementId, batchId, day), out var memo) && ReferenceEquals(memo.Rules, rules))
+            return memo.Stats;
+        var stats = ComputeStats(settlementId, batchId, day, rules);
+        _statsMemo[(settlementId, batchId, day)] = (rules, stats);
+        return stats;
+    }
+
+    private Dictionary<(int, int, int), (DemoTempDemographyRules Rules, DemoCohortStats Stats)>? _statsMemo;
+
+    private DemoCohortStats ComputeStats(int settlementId, int batchId, int day, DemoTempDemographyRules rules)
+    {
         long total = 0, children = 0, adults = 0, elders = 0, fw = 0, fm = 0, pm = 0;
         rules = RulesAt(rules, settlementId, batchId); // 族-6
         var elder = rules.Elder;
@@ -367,9 +380,12 @@ public sealed class DemoCohortDemography
         return _residents.GetValueOrDefault(settlementId);
     }
 
-    public long MembersOf(int batchId) => batchId == 0 ? _groups.Where(kv => kv.Key.Batch == 0).Sum(kv => kv.Value)
+    // 世-7（2026-12-28）：定居者總數也只算一次（本物件不可變）。
+    public long MembersOf(int batchId) => batchId == 0 ? _settledTotal ??= _groups.Where(kv => kv.Key.Batch == 0).Sum(kv => kv.Value)
         : (_batchIndex ??= _groups.Where(kv => kv.Key.Batch != 0).GroupBy(kv => kv.Key.Batch).ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value)))
             .GetValueOrDefault(batchId);
+
+    private long? _settledTotal;
 
     /// <summary>某地各年齡群（依出生年、性別）。</summary>
     public IReadOnlyList<DemoCohortGroup> GroupsAt(int settlementId, int batchId)
@@ -393,7 +409,8 @@ public sealed class DemoCohortDemography
         var human = rules;
         rules = RulesAt(rules, settlementId, batchId); // 族-6
         elderAge = DemoRaces.ConvertAge(elderAge, human, rules); // 族-4
-        var mine = _groups.Where(kv => kv.Key.Batch == batchId && (batchId > 0 || kv.Key.Settlement == settlementId))
+        // 世-7（2026-12-28）：定居者直接用依地點分好的群（同樣的群、同樣的先後），不再掃過全世界的年齡群。
+        var mine = (batchId == 0 ? GroupsOfPlace(settlementId, 0) : _groups.Where(kv => kv.Key.Batch == batchId))
             .Select(kv => (kv.Key, kv.Value, Age: AgeAt(kv.Key.BirthYear, day))).ToList();
         if (mine.Sum(g => g.Value) < deaths)
             throw new InvalidOperationException("Starving more people than the cohorts hold.");
