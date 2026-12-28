@@ -63,6 +63,19 @@ public sealed class TalentTests
     }
 
     [Fact]
+    public void RaceOptionsAreMarkedWithTheRace()
+    {
+        // 賦-2（2026-12-28，參考柏德之門 3）：寫著種族的選項標〔矮人〕，別的種族看不到。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3, Race = "矮人" };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        foreach (var (id, mark, sees) in new[] { ("I1_WS2", "〔矮人〕", true), ("I1_WW2", "〔精靈〕", false) })
+        {
+            s.PresentForTest(LifeCatalog.Default.Events.First(x => x.Id == id));
+            Assert.Equal(sees, s.Prompt.Choices.Any(c => LifeText.Plain(c.Text).StartsWith(mark, StringComparison.Ordinal)));
+        }
+    }
+
+    [Fact]
     public void UndeadAndDemonsAreEvilThingsTheFaithfulCanDriveAway()
     {
         // 賦-3（2026-12-28）：不死與魔族自動也是「邪物」；有信仰天賦的人多出「驅散」。
