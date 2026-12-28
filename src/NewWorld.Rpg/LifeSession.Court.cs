@@ -113,7 +113,7 @@ public sealed partial class LifeSession
         c.Counters["陰謀進度"] = 0;
         c.Counters["同謀"] = 0;
         c.Biography.Add($"{Age} 歲：開始密謀{target}。");
-        result.Add($"你開始暗中籌劃——{target}（{victim}）。");
+        result.Add(target.EndsWith(victim) ? $"你開始暗中籌劃——{target}。" : $"你開始暗中籌劃——{target}（{victim}）。");
     }
 
     /// <summary>謀-3：照陰謀的目標下手（寫回世界的六種，以及只在這一生的毒殺配偶、繼承人）。</summary>

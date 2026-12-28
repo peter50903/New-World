@@ -43,7 +43,7 @@ public sealed partial class LifeSession
                 {
                     _focus = next.Focus;
                     _focusSinceDay = _days;
-                    result.Add($"你的日子改成圍繞著{next.Name}（人生重心：{next.Focus}）。");
+                    result.Add($"你的日子改成圍繞著{next.Place}打轉（人生重心：{next.Focus}）。");
                 }
             }
         }
@@ -58,7 +58,7 @@ public sealed partial class LifeSession
         _focus = org.Focus;
         _focusSinceDay = _days;
         _wantFocusChange = false;
-        result.Add($"從此你的日子圍繞著{org.Name}打轉（人生重心換成「{org.Focus}」；想離開可以在重心選單選「{Orgs.LeaveFocus}」）。");
+        result.Add($"從此你的日子圍繞著{org.Place}打轉（人生重心換成「{org.Focus}」；想離開可以在重心選單選「{Orgs.LeaveFocus}」）。");
     }
 
     /// <summary>組-2：在組織裡，重心只剩效忠、脫離組織與少數不衝突的；不在組織裡，沒有效忠與脫離。</summary>
@@ -177,7 +177,7 @@ public sealed partial class LifeSession
         return o with
         {
             No = o.No + Orgs.LeaveNo,
-            Text = formal ? $"離開{org.Name}（{org.FormalLeave}），{o.Text}" : $"偷偷離開{org.Name}（{org.Desertion}，會被通緝），{o.Text}",
+            Text = formal ? $"離開{org.Place}（{org.FormalLeave}），{o.Text}" : $"偷偷離開{org.Place}（{org.Desertion}，會被通緝），{o.Text}",
             Success = o.Success.Prepend(new LifeEffect(formal ? "正規脫離" : "叛逃", "", 0)).ToArray(),
         };
     }
@@ -226,14 +226,14 @@ public sealed partial class LifeSession
         var realm = Places.NameOf(World, Places.RealmOf(World, Here));
         var lines = new List<string>
         {
-            $"你在{org.Name}待了 {(_days - Character.OrgJoined.GetValueOrDefault(org.Name, _days)) / DemoSettlementHistory.DaysPerYear} 年。要離開嗎？",
+            $"你在{org.Place}待了 {(_days - Character.OrgJoined.GetValueOrDefault(org.Name, _days)) / DemoSettlementHistory.DaysPerYear} 年。要離開嗎？",
             "正規離開沒什麼代價；不告而別的人會被通緝，組織也會派人來找你。",
         };
         var choices = new List<LifeChoice>();
         choices.Add(CanLeaveFormally(org)
             ? new LifeChoice($"{org.FormalLeave}（{FormalCost(org)}）", null, null)
             : new LifeChoice($"{org.FormalLeave}（要服滿 {Orgs.TempArmyYears} 年，還不能退）", null, null));
-        choices.Add(new LifeChoice($"{org.Desertion}（會被{realm}通緝，{org.Name}會派人追你）", null, null));
+        choices.Add(new LifeChoice($"{org.Desertion}（會被{realm}通緝，{org.Place}會派人追你）", null, null));
         choices.Add(new LifeChoice("再想想", null, null));
         return new LifePrompt(Orgs.LeaveFocus, lines, choices);
     }
@@ -279,7 +279,7 @@ public sealed partial class LifeSession
             "匠人" => "你收起了作坊，把工具一件件包好。",
             _ => "你辭去了宮裡的職位。",
         });
-        Character.Biography.Add($"{Age} 歲：{org.FormalLeave}，離開了{org.Name}。");
+        Character.Biography.Add($"{Age} 歲：{org.FormalLeave}，離開了{org.Place}。");
         Quit(org, result);
     }
 
@@ -301,7 +301,7 @@ public sealed partial class LifeSession
         if (gold > 0)
             Apply(new LifeEffect("金幣", "", gold), result);
         c.Desertions.Add(new DesertionRecord(org.Name, Places.RealmOf(World, Here), _days));
-        c.Biography.Add($"{Age} 歲：{org.Desertion}，叛離了{org.Name}。");
+        c.Biography.Add($"{Age} 歲：{org.Desertion}，叛離了{org.Place}。");
         Tally("叛逃");
         Quit(org, result);
         Apply(new LifeEffect("通緝", "", 0), result);

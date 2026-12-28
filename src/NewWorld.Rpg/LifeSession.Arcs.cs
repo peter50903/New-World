@@ -179,7 +179,7 @@ public sealed partial class LifeSession
             }
             case "占領":
                 if (Places.Living(World, a.Home) && TopOf(a.Home) != a.Occupier)
-                    return (a.Side == "抵抗", $"{PlaceName(a.Home)}換了主人，{PlaceName(a.Occupier)}的人走了");
+                    return (a.Side == "抵抗", $"{PlaceName(a.Home)}換了主人，{(a.Occupier != 0 && a.Occupier != a.Home ? $"{PlaceName(a.Occupier)}的人" : "占領軍")}走了");
                 if (years >= Arcs.TempOccupyYears)
                     return (a.Side == "順從", $"{PlaceName(a.Occupier)}在{PlaceName(a.Home)}坐穩了");
                 return (null, "");

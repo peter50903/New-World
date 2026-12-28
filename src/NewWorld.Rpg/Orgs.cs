@@ -72,7 +72,11 @@ public static class Orgs
 }
 
 /// <summary>組-1：一個組織。</summary>
-public sealed record OrgInfo(string Name, string Focus, IReadOnlyList<string> Focuses, string FormalLeave, string Desertion);
+public sealed record OrgInfo(string Name, string Focus, IReadOnlyList<string> Focuses, string FormalLeave, string Desertion)
+{
+    /// <summary>文字裡的說法（「匠人」寫成「作坊」：圍繞著作坊打轉、在作坊待了幾年）。</summary>
+    public string Place => Name == "匠人" ? "作坊" : Name;
+}
 
 /// <summary>組-5、組-6：一次叛逃——哪個組織、哪個國度、哪一天（人生的第幾天）、化解了沒。</summary>
 public sealed record DesertionRecord(string Org, int Realm, int Day)

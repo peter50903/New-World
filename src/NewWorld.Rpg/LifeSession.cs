@@ -469,11 +469,18 @@ public sealed partial class LifeSession
             return;
         var focus = _catalog.Focuses.FirstOrDefault(f => f.Name == _focus);
         var days = _quietPeriods * PeriodLength;
-        var span = _quietPeriods == 1 ? $"這{Race.PeriodName}"
-            : $"這 {((double)days / DemoSettlementHistory.DaysPerYear).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} 年";
+        var span = _quietPeriods == 1 ? $"這{Race.PeriodName}" : SpanText(days);
         var wages = _quietWages > 0 ? $"（其中雇人的工錢 {_quietWages}）" : "";
         result.Insert(Math.Min(_quietAt, result.Count), $"{span}你{(focus?.Name == Arcs.Focus ? ArcDescription : null) ?? focus?.Description ?? "過日子"}。收入 {_quietIncome} 金幣，開銷 {_quietCost} 金幣{wages}。");
         _quietPeriods = _quietIncome = _quietCost = _quietWages = 0;
+    }
+
+    /// <summary>時-21：一段時間的說法（滿一年寫「這一年」，多半年寫「年半」，不寫小數）。</summary>
+    internal static string SpanText(int days)
+    {
+        var halves = (int)Math.Round(days * 2.0 / DemoSettlementHistory.DaysPerYear);
+        var (years, half) = (halves / 2, halves % 2 == 1);
+        return years == 0 ? "這半年" : (years == 1 ? "這一年" : $"這 {years} 年") + (half ? "半" : "");
     }
 
     // ── 時間 ──
@@ -701,13 +708,13 @@ public sealed partial class LifeSession
 
     private long RulerId() => Places.RulerOf(World, Places.RealmOf(World, Here));
 
-    /// <summary>所在國度統治者的名字（文字代換 {君主}；沒有統治者＝「這裡的領主」）。</summary>
+    /// <summary>所在國度統治者的名字（文字代換 {君主}；沒有統治者＝「領主」）。</summary>
     private string RulerName()
     {
         var realm = Places.RealmOf(World, Here);
         return World.RepresentativesOf(realm).Where(r => r.Role == DemoRepresentativeRole.Leader).OrderBy(r => r.Id).FirstOrDefault() is { } leader
             ? LifeText.Mark("人物", leader.Name)
-            : "這裡的領主";
+            : "領主";
     }
 
     /// <summary>態-18：目前所在的聚落。</summary>
@@ -1805,8 +1812,8 @@ public sealed partial class LifeSession
         if (InjuryNote() is { Length: > 0 } note)
             lines.Add(note); // 態-22：傷還沒好，有些重心選不了
         lines.Add(keep && !_wantFocusChange
-            ? $"這幾年你都在{_focus}。接下來要繼續，還是換個方向？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）"
-            : $"從現在起，你要把心力放在哪裡？（選了就會每{Race.PeriodName}一直照這樣過，想換隨時可以換）");
+            ? $"這幾年你都在{_focus}。接下來要繼續，還是換個方向？（選了之後就一直這樣過下去，每{Race.PeriodName}結算一次；想換隨時可以換）"
+            : $"從現在起，你要把心力放在哪裡？（選了之後就一直這樣過下去，每{Race.PeriodName}結算一次；想換隨時可以換）");
         return new LifePrompt("人生重心", lines, FocusChoices().Select(f => new LifeChoice(
             (f.Name == _focus && keep ? "照舊・" : "") + (f.Name == Arcs.Focus ? $"{ArcLabel}：{ArcDescription}" : $"{f.Name}：{f.Description}"), null, null)).ToArray());
     }
@@ -1846,7 +1853,7 @@ public sealed partial class LifeSession
         var c = Character;
         var lines = new List<string>
         {
-            $"第 {Year} 年，{c.Name}因{c.CauseOfDeath}離開人世，享年 {Age} 歲。",
+            $"第 {Year} 年，{c.Name}{DeathText(c.CauseOfDeath, "離開人世")}，享年 {Age} 歲。",
             $"世人記得你是{Remembered(c)}。",
             $"遺產 {c.Gold} 金幣",
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
@@ -2013,6 +2020,10 @@ public sealed partial class LifeSession
     /// <summary>物-4：不老不死（真神）。</summary>
     public bool Immortal => Character.GearMax("不老不死", _catalog) > 0;
 
+    /// <summary>死因的說法：「年老」這類名詞寫成「因年老去世」；「死在競技場上」「被處決」這類本身就是說法，照寫。</summary>
+    internal static string DeathText(string cause, string verb)
+        => cause is "年老" or "傷病" or "叛亂失敗" || cause.Length == 0 ? $"因{(cause.Length == 0 ? "不明的原因" : cause)}{verb}" : cause;
+
     private void Die(string cause)
     {
         if (!Character.Alive)
@@ -2020,7 +2031,7 @@ public sealed partial class LifeSession
         SlainBy(); // 人-15
         Character.Alive = false;
         Character.CauseOfDeath = cause;
-        Character.Biography.Add($"{Age} 歲：因{cause}去世。");
+        Character.Biography.Add($"{Age} 歲：{DeathText(cause, "去世")}。");
         _pending.Clear();
         CheckDeeds(null); // 業-4：壽終正寢
         Pass();

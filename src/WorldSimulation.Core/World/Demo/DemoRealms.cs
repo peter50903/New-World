@@ -484,7 +484,7 @@ public static partial class DemoRealms
                 }
             }
         }
-        string Crowned(int leader) => ctx.Leader?.Invoke(leader) is { } r ? $"擁立{r.Name}為王" : "奪得王位";
+        string Crowned(int leader, string king = "") => ctx.Leader?.Invoke(leader) is { } r ? (r.Name == king ? $"擁立{Name(leader)}的{r.Name}為王" : $"擁立{r.Name}為王") : "奪得王位";
         void Usurp(int leader, int liege, IEnumerable<int> members, string text)
         {
             // 第 08-19f 章（十字軍之王的篡位）：王位換到首領的聚落，國家、首都與隸屬都不變；派系成員滿意而一段時間不再作亂。
@@ -623,7 +623,7 @@ public static partial class DemoRealms
                 // 第 08-19f 章：篡位派系——兵力夠就逼國王退位或掀起內戰；不夠就繼續等（不請願）。
                 var king = ctx.Leader?.Invoke(fold.Seat(liege)) is { } k ? k.Name : "國王";
                 if (power >= TempAcceptPercent)
-                    Usurp(leader, liege, members, $"{who}兵臨{Name(liege)}（兵力 {rebels} 對 {loyal}），{king}被迫退位，{Crowned(leader)}");
+                    Usurp(leader, liege, members, $"{who}兵臨{Name(liege)}（兵力 {rebels} 對 {loyal}），{king}被迫退位，{Crowned(leader, king)}");
                 else if (power >= TempUltimatumPercent)
                     Add(leader, DemoSettlementEventKind.CivilWar, liege, $"{who}要求{king}退位被拒，{Name(liege)}爆發內戰（兵力 {rebels} 對 {loyal}）");
                 continue;
