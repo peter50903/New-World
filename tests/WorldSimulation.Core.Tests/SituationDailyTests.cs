@@ -102,4 +102,25 @@ public sealed class SituationDailyTests
         }
         Assert.True(news >= 4, $"世界大事只排進了 {news}／5 次");
     }
+
+    [Fact]
+    public void MildSituationsDoNotTakeEveryPeriod()
+    {
+        // 局-2（2026-12-28）：國政動盪只有輕微一級（遠方、背景）——國政的日常不會每一段都佔優先名額。
+        var periods = 0;
+        var political = 0;
+        foreach (var start in new ulong[] { 3, 5, 7 })
+        {
+            var s = Adult(start);
+            for (var i = 0; i < 12; i++)
+            {
+                var queued = s.QueueWithFlagsForTest(2, "統治者更替");
+                periods++;
+                if (queued.Any(e => e.Conditions.Any(c => c is { Key: "時局類" } && c.Value.Contains("國政"))))
+                    political++;
+            }
+        }
+        Assert.True(political > 0, "國政動盪時一件國政的日常都沒有");
+        Assert.True(political < periods * 7 / 10, $"國政的日常出現在 {political}／{periods} 段");
+    }
 }

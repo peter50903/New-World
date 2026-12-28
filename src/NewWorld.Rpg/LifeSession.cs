@@ -885,10 +885,19 @@ public sealed partial class LifeSession
             worldEvents.Clear();
         else if (mine.Count > 0)
             worldEvents = mine;
+        var background = new List<LifeEvent>();
         for (var i = 0; i < TempWorldEventsPerPeriod && worldEvents.Count > 0; i++)
         {
             // 局-2：世界記號、瘟疫帶出的事件先排；時局事件補剩下的名額（不搶走只在這一段才有的世界大事）。
             var news = worldEvents.Where(e => !SituationOnly(e)).ToList();
+            // 局-2：輕微（遠方）的時局事件只有一部分機會佔優先名額，沒佔到就和平淡事件一起照權重抽。
+            if (news.Count == 0 && worldEvents.Any(e => SituationLevelOf(e) < 2) && Next(100) >= TempMildSituationPercent)
+            {
+                background.AddRange(worldEvents.Where(e => SituationLevelOf(e) < 2));
+                worldEvents.RemoveAll(e => SituationLevelOf(e) < 2);
+                if (worldEvents.Count == 0)
+                    break;
+            }
             var pick = Weighted(news.Count > 0 ? news : worldEvents);
             worldEvents.Remove(pick);
             _pending.Enqueue(pick);
@@ -898,6 +907,7 @@ public sealed partial class LifeSession
             worldEvents.RemoveAll(e => e.Conditions.Any(c => c.Key == "世界" && flags.Contains(c.Value)) || plague && PlagueDriven(e));
         }
         var rest = candidates.Where(e => !WorldDriven(e) || MonsterPooled(e.Id)).ToList();
+        rest.AddRange(background);
         // 時-20：排不滿就讓這輩子遇不到的事件補上（節奏不變）。
         if (rest.Count < count)
             rest.AddRange(possible.Where(e => !Fated(e) && (!WorldDriven(e) || MonsterPooled(e.Id))));
@@ -926,8 +936,8 @@ public sealed partial class LifeSession
             _pending.Enqueue(chance);
             count = Math.Max(0, count - 1);
         }
-        // 時-22：時局裡平淡事件變少（路線事件已經排過，不受影響）。
-        if (stage == "成年")
+        // 時-22：時局裡平淡事件變少（路線事件已經排過，不受影響）；局-2：輕微的時局沒佔到優先名額的這一段照平常過。
+        if (stage == "成年" && !(background.Count > 0 && SituationLevel < 2))
             count = ThinOut(count);
         // 線-3：在線上時，其他事件的名額各留一半。
         if (stage == "成年" && _arc is not null)
