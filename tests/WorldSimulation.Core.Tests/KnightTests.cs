@@ -84,6 +84,33 @@ public sealed class KnightTests
     }
 
     [Fact]
+    public void KnightedPeopleJoinAsKnightsAndRenownRaisesStanding()
+    {
+        // 團-1（2026-12-28）：已經受封的人加入騎士團，直接是騎士團騎士，不從見習做起。
+        foreach (var start in new ulong[] { 3, 5, 8, 11, 13, 17, 19, 23, 29, 31 })
+        {
+            var s = Adult(start);
+            if (s.World.Culture.Faith.MainFaithOf(s.Here) is null || s.Character.Flags.Contains("已婚"))
+                continue;
+            // 行-5：平民的地位是 1～2；當上傭兵團長，地位至少算騎士那一級。
+            if (SocialRank.Expand("平民").Contains(s.Character.Rank))
+            {
+                Assert.True(s.HoldsForTest("地位<=2"));
+                s.ApplyForTest("稱號:傭兵團長");
+                Assert.True(s.HoldsForTest("地位>=3"));
+            }
+            s.ApplyForTest("身分:騎士");
+            s.ApplyForTest("加入騎士團");
+            if (!s.HoldsForTest("騎士團=任何"))
+                continue;
+            Assert.True(s.HoldsForTest("騎士團階級>=2"));
+            Assert.Contains(s.KnightLines(), l => l.Contains("騎士團騎士", StringComparison.Ordinal));
+            return;
+        }
+        throw new InvalidOperationException("找不到所在地有信仰的人生。");
+    }
+
+    [Fact]
     public void ChastityAndPovertyAreKept()
     {
         var s = Squire();

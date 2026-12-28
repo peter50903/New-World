@@ -26,6 +26,10 @@ public sealed partial class LifeSession
     /// <summary>團-1：條件「騎士團階級」的值（不在騎士團裡＝−1）。</summary>
     private int OrderLevel => Character.KnightOrder == 0 ? -1 : Knights.Level(Merit, OrderMaster);
 
+    /// <summary>行-5（2026-12-28，使用者選「身分跟經歷對上」）：地位看身分，也看名望——傭兵團長、聲名遠播、騎士團騎士以上至少算騎士那一級。</summary>
+    internal int StandingNow => Math.Max(SocialRank.Standing(Character.Rank),
+        Character.Titles.Contains("傭兵團長") || Character.Flags.Contains("聲名遠播") || OrderLevel >= 2 ? SocialRank.TempRenownStanding : 0);
+
     /// <summary>團-2：你的騎士團要立的誓言（不在騎士團裡＝沒有）。</summary>
     private IReadOnlyList<string> MyVows => Character.KnightOrder == 0 ? Array.Empty<string>() : Knights.VowsOf(OrderFaith);
 
@@ -80,8 +84,11 @@ public sealed partial class LifeSession
                     break;
                 }
                 c.KnightOrder = id;
-                if (SocialRank.Expand("上流").Contains(c.Rank) && Merit < Knights.TempNobleMerit)
-                    c.Counters["團功"] = Knights.TempNobleMerit; // 團-1：上流出身的人直接當見習騎士
+                // 團-1：已經受封的人直接是騎士團騎士；上流出身（後來落魄了）的人直接當見習騎士；其他人從侍從做起。
+                var start = SocialRank.Expand("上流").Contains(c.Rank) ? Knights.TempKnightedMerit
+                    : SocialRank.Expand("貴族|王族").Contains(BirthStatuses.Name(c.Birth.Status)) ? Knights.TempNobleMerit : 0;
+                if (Merit < start)
+                    c.Counters["團功"] = start;
                 c.Biography.Add($"{Age} 歲：加入了{Knights.OrderName(f.Name)}。");
                 result.Add($"你加入了{Knights.OrderName(f.Name)}，立下了{string.Join("、", Knights.VowsOf(f))}的誓言。");
                 JoinOrg("騎士團", result); // 態-21

@@ -25,6 +25,9 @@ public static class SocialRank
     /// <summary>身分高低（All 的位置）。</summary>
     public static int Level(string name) => Array.IndexOf(All, name);
 
+    /// <summary>【TEMP】行-5（2026-12-28）：有名望的人（傭兵團長、聲名遠播、騎士團騎士以上）的地位至少算多少（和騎士一樣）。</summary>
+    public const int TempRenownStanding = 3;
+
     /// <summary>【TEMP】行-5：地位（命令、使用特權比的是這個）。</summary>
     public static int Standing(string name) => name switch
     {
