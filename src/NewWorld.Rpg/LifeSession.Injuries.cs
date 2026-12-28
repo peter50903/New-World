@@ -18,7 +18,7 @@ public sealed partial class LifeSession
             have.Left = Math.Max(have.Left, kind.Periods);
             return;
         }
-        Character.Injuries.Add(new InjuryState { Name = kind.Name, Left = kind.Periods });
+        Character.Injuries.Add(new InjuryState { Name = kind.Name, Left = kind.Periods, Fresh = true });
         var blocked = kind.BlockedFocuses.Count > 0 ? $"；好之前不能{string.Join("、", kind.BlockedFocuses)}" : "";
         result?.Add($"你落下了傷勢：{LifeText.Mark("傷勢", kind.Name)}（{Injuries.Remaining(kind.Periods, Race.HalfYearsPerPeriod)}才會好{blocked}）。");
     }
@@ -38,6 +38,11 @@ public sealed partial class LifeSession
         var healed = new List<string>();
         foreach (var i in c.Injuries.ToList())
         {
+            if (i.Fresh)
+            {
+                i.Fresh = false; // 這一段才受的傷，下一段才開始好
+                continue;
+            }
             i.Left -= (resting && !starving ? 2 : 1) * fast;
             if (i.Left > 0)
                 continue;

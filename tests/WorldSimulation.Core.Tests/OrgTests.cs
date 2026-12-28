@@ -226,4 +226,20 @@ public sealed class OrgTests
         Assert.Equal("", t.Character.Loyalty);
         Assert.False(t.HoldsForTest("叛逃=任何")); // 傭兵團可以正規離開
     }
+
+    [Fact]
+    public void FallingToVagrancyEndsTheOrganization()
+    {
+        // 組-11：身分降為流民或奴隸時，原本效忠的組織也就沒了（不算叛逃）。
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        Assert.Equal("軍隊", s.Character.Loyalty);
+        var lines = s.ApplyForTest("降為:流民");
+        s.SyncOrgsForTest();
+        Assert.Equal("", s.Character.Loyalty);
+        Assert.False(s.HoldsForTest("組織=任何"));
+        Assert.Contains(lines, l => LifeText.Plain(l).Contains("不再是", StringComparison.Ordinal));
+        Assert.Empty(s.Character.Desertions);
+    }
 }

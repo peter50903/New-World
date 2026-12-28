@@ -201,7 +201,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             return new LifeEffect(prefix.TrimEnd(':'), text[3..], 0);
         }
         // 態-17：通緝／赦免（目前所在的國度）；態-18：遷居:目的地。
-        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "夭折" or "屠龍" or "成婚" or "對方已婚" or "姦情敗露"
+        if (text is "通緝" or "赦免" or "昇神" or "建國" or "登基" or "開拓" or "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦" or "生子" or "收養" or "夭折" or "屠龍" or "成婚" or "對方已婚" or "姦情敗露"
             or "奪教" or "叛教" or "揭曉" or "邪教覆滅" or "肅清當地邪教" or "邪神恩賜" or "解除詛咒" or "吸血" or "失控傷人"
             or "沉船" or "私掠許可" or "招安" or "討伐海怪" or "瘟疫爆發" or "散播瘟疫" or "遏止瘟疫" or "染疫" or "治好瘟疫" or "加入騎士團" or "離開騎士團" or "違誓" or "發起聖戰"
             or "加入商會" or "創立商會" or "離開商會" or "出貨" or "跑商" or "失去貨物" or "撤資" or "囤糧" or "開分號" or "借債" or "還債" or "免債" or "抄家"
@@ -306,6 +306,9 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」不是合法的國策，可用：{string.Join("；", DemoPolicies.Choices.Select(kv => kv.Key + "=" + string.Join("|", kv.Value)))}。");
             return new LifeEffect("國策", text[3..], 0);
         }
+        // 承-3（2026-12-28）：收養:孩子＝收養一個已經會走路的孩子（只寫「收養」＝嬰孩）。
+        if (text == "收養:孩子")
+            return new LifeEffect("收養", "孩子", 0);
         // 15-1（2026-12-28）：過世:父親|母親＝事件寫到父母去世，真的記成去世。
         if (text.StartsWith("過世:", StringComparison.Ordinal))
         {

@@ -52,7 +52,7 @@ public sealed partial class LifeSession
         var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
         var family = DemoNames.FamilyOf(c.Name);
         var name = $"{given[Next(given.Count)]}·{family}";
-        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name)); attempt++)
+        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name)); attempt++)
             name = $"{given[Next(given.Count)]}·{family}";
         // 血-6：有血脈的人生下的孩子，有機會天生帶著（吸血鬼的孩子是純血吸血鬼，狼人的孩子是天生狼人）。
         var blood = Bloodlines.KindOf(c.Bloodline) is { } kind && Next(100) < Bloodlines.TempInheritPercent ? kind.Born : "";
@@ -62,6 +62,24 @@ public sealed partial class LifeSession
         c.Biography.Add($"{Age} 歲：{(sex == DemoTempSex.Female ? "女兒" : "兒子")}{name}出生{(partner is not null && partner.Name != c.Spouse ? $"（{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}是{partner.Name}）" : "")}。");
         if (partner is not null)
             Remember(partner, $"{Age} 歲：為你生下了{name}"); // 人-4
+        return child;
+    }
+
+    /// <summary>承-3（2026-12-28）：收養一個孩子（<paramref name="years"/> 歲；隨機性別、姓跟玩家，沒有另一位生父母、不帶血脈）。</summary>
+    private ChildInfo Adopt(int years)
+    {
+        var c = Character;
+        var sex = Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
+        var settings = DemoNameTempSettings.Current;
+        var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
+        var family = DemoNames.FamilyOf(c.Name);
+        var name = $"{given[Next(given.Count)]}·{family}";
+        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name)); attempt++)
+            name = $"{given[Next(given.Count)]}·{family}";
+        var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay - years * DemoSettlementHistory.DaysPerYear, OtherParent = "", Standing = Harem.Primary };
+        c.Children.Add(child);
+        c.Flags.Add("有子女");
+        c.Biography.Add($"{Age} 歲：收養了{(sex == DemoTempSex.Female ? "女兒" : "兒子")}{name}。");
         return child;
     }
 

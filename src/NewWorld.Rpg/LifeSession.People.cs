@@ -219,7 +219,7 @@ public sealed partial class LifeSession
                     p.Spouse = RandomName(p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male);
                     News(p, $"成婚了，對象是{LifeText.Mark("人物", p.Spouse)}", result);
                 }
-                else if (p.Rank.Length > 0 && p.Rank != "王族" && PNext(1000) < TempPeopleRisePermille)
+                else if (p.Rank.Length > 0 && p.Rank != "王族" && PNext(1000) < TempPeopleRisePermille && !HomeParent(p))
                 {
                     // 人-5（2026-12-28）：平民要打仗時在戰場上立了功，才會受封騎士；近況寫出原因。
                     var noble = SocialRank.Peerage.Contains(p.Rank) || p.Rank == "騎士";
@@ -230,7 +230,7 @@ public sealed partial class LifeSession
                         News(p, noble ? $"受封為{risen}" : $"在戰場上立了功，受封為{risen}", result);
                     }
                 }
-                else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸") && PNext(1000) < TempPeopleFallPermille)
+                else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸") && PNext(1000) < TempPeopleFallPermille && !HomeParent(p))
                 {
                     p.RankBeforeFall = p.Rank;
                     p.Rank = "流民";
@@ -283,6 +283,9 @@ public sealed partial class LifeSession
         Remember(p, $"{Age} 歲：{text}");
         News(p, text, result, always: true);
     }
+
+    /// <summary>15-1（2026-12-28）：你還沒成年時，父母和你同一個家——家裡的興衰就是你的出身，不另外升遷、落魄（「母親家道中落，流落街頭」不合理）。</summary>
+    private bool HomeParent(Person p) => p.Kin is "父親" or "母親" && Age < AdultYears;
 
     private void PersonDies(Person p, string cause, List<string> result, bool quiet = false)
     {
