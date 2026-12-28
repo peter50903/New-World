@@ -802,6 +802,20 @@ def cmd_promises(c, a):
     return 0
 
 
+def cmd_nocost(c, a):
+    """15-1 第 8 點：要檢定、失敗卻沒有任何效果的選項（童年、少年的小事與本身就是失去的故事可以保留）。"""
+    young, adult = [], []
+    for eid, opts in c.options.items():
+        stage = (c.events.get(eid) or {}).get("階段", "")
+        for o in opts:
+            if (o.get("檢定") or "").strip() and not (o.get("失敗效果") or "").strip():
+                (young if stage in ("幼年", "少年", "少年起") else adult).append(f"{eid}#{o['序號']}〔{stage}〕{loc(o)}　{(o.get('失敗文字') or '（沒有失敗文字）')[:40]}")
+    for line in adult + young:
+        print(line)
+    print(f"共 {len(adult) + len(young)} 個（成年以後 {len(adult)}、童年與少年 {len(young)}）。")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="遊戲內容的查詢、影響範圍與目錄（參-22）")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -817,12 +831,13 @@ def main(argv=None):
     sub.add_parser("check")
     sub.add_parser("marks")
     sub.add_parser("promises")
+    sub.add_parser("nocost")
     sub.add_parser("talents")
     p = sub.add_parser("catalog")
     p.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     c = Content()
-    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "promises": cmd_promises, "talents": cmd_talents}[a.cmd](c, a)
+    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "promises": cmd_promises, "nocost": cmd_nocost, "talents": cmd_talents}[a.cmd](c, a)
 
 
 if __name__ == "__main__":
