@@ -178,7 +178,7 @@ public sealed class DemoDecreeTests
         Assert.Contains(DemoDecree.Favor(log, 5, 1, 20), f => f.Text == "受國王提拔" && f.Value > 0);
         Assert.Contains(DemoDecree.Favor(log, 6, 1, 20), f => f.Text == "領主遭廢黜" && f.Value < 0);
         Assert.Contains(DemoDecree.Favor(log, 7, 1, 20), f => f.Text == "國王任意廢黜貴族");
-        Assert.Contains(DemoDecree.Favor(log, 7, 1, 20), f => f.Text == "大赦天下");
+        Assert.Contains(DemoDecree.Favor(log, 7, 1, 20), f => f.Text == "大赦全國");
         Assert.Empty(DemoDecree.Favor(log, 7, 1, 10 + DemoDecree.TempShortWeeks));
         Assert.Empty(DemoDecree.Favor(log, 7, 2, 20));
         Assert.Empty(DemoDecree.Favor(log, 5, 1, 9));
