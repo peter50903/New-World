@@ -21,12 +21,16 @@ public sealed partial class LifeSession
                 return hit;
             if (c.Key is "特質" or "專長" or "熟練" or "專精")
                 return c.Value;
+            // 賦-2（2026-12-28，參考柏德之門 3 的種族對話選項）：寫著種族的選項標〔矮人〕。
+            if (c is { Key: "種族", Op: "=" } && c.Value.Split('|').Contains(Character.Birth.Race))
+                return Character.Birth.Race;
         }
         return null;
     }
 
-    /// <summary>賦-2：選項前的〔天賦〕。</summary>
-    private string TalentLabel(LifeEventOption o) => TalentOf(o) is { } t ? $"〔{LifeText.Mark(TalentCategory(t), t)}〕" : "";
+    /// <summary>賦-2：選項前的〔天賦〕（種族選項標〔種族名〕）。</summary>
+    private string TalentLabel(LifeEventOption o) => TalentOf(o) is not { } t ? ""
+        : RaceProfile.Names.Contains(t) ? $"〔{t}〕" : $"〔{LifeText.Mark(TalentCategory(t), t)}〕";
 
     private string TalentCategory(string name)
         => _catalog.Glossary.ContainsKey(("特質", name)) ? "特質" : _catalog.Glossary.ContainsKey(("專長", name)) ? "專長" : "技能";

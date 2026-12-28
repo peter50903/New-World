@@ -221,11 +221,13 @@ public sealed partial class LifeSession
                 }
                 else if (p.Rank.Length > 0 && p.Rank != "王族" && PNext(1000) < TempPeopleRisePermille)
                 {
-                    var risen = SocialRank.Peerage.Contains(p.Rank) || p.Rank == "騎士" ? SocialRank.Promote(p.Rank, 1) : "騎士";
-                    if (risen != p.Rank)
+                    // 人-5（2026-12-28）：平民要打仗時在戰場上立了功，才會受封騎士；近況寫出原因。
+                    var noble = SocialRank.Peerage.Contains(p.Rank) || p.Rank == "騎士";
+                    var risen = noble ? SocialRank.Promote(p.Rank, 1) : "騎士";
+                    if (risen != p.Rank && (noble || _worldFlags.Contains("國度開戰") || _worldFlags.Contains("內戰")))
                     {
                         p.Rank = risen;
-                        News(p, $"成了{risen}", result);
+                        News(p, noble ? $"受封為{risen}" : $"在戰場上立了功，受封為{risen}", result);
                     }
                 }
                 else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸") && PNext(1000) < TempPeopleFallPermille)
