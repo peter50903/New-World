@@ -293,6 +293,11 @@ public sealed partial class DemoObserverWorld
             : defense;
     }
 
+    /// <summary>第 08-6 章 e 節、New-World 局-9：某聚落某週採集與耕作的人手效率加成（工具＋還在效力內的開倉賑糧）。</summary>
+    public long YieldPercent(int settlementId, int week)
+        => DemoKnowledge.ToolYieldPercent(_knowledge, settlementId, week)
+            + (_decrees.Count > 0 && DemoDecree.Active(_decrees, DemoDecreeKind.Relief, settlementId, week, DemoDecree.TempReliefWeeks) ? DemoDecree.TempReliefYieldPercent : 0);
+
     /// <summary>第 08-37 章：某聚落完好的建築帶來的加成（研究、存糧、施工、士兵、醫護）。只讀。</summary>
     public DemoBuildingBonus BuildingBonus(int settlementId) => DemoBuildingBonus.Of(_buildings.Of(settlementId));
 
@@ -1381,7 +1386,9 @@ public sealed partial class DemoObserverWorld
                 firstEventId: checked(_history.LastEventId + 1), // 第 04-1 章：事件編號接續正式史庫（讀檔後沒有舊週報）
                 debtSourceOf: DebtSourceOf,
                 hopeRules: _weekly.HopeEra && _knowledge.Era == DemoEra.Hope, // 第 08-6 章 b 節：開拓時代恢復餓死
-                toolYieldPercent: id => DemoKnowledge.ToolYieldPercent(_knowledge, id, checked(CommittedWeeks + 1)), // e 節：工具
+                toolYieldPercent: _decrees.Any(d => d.Kind == DemoDecreeKind.Relief) // New-World 局-9：開倉賑糧
+                    ? id => YieldPercent(id, checked(CommittedWeeks + 1))
+                    : id => DemoKnowledge.ToolYieldPercent(_knowledge, id, checked(CommittedWeeks + 1)), // e 節：工具
                 wells: id => DemoKnowledge.Wells(_knowledge, _sites.Settlements, id, checked(CommittedWeeks + 1)), // 第 08-11 章：掘井
                 sourcePercent: s => checked(CachedBoost(s, checked(CommittedWeeks + 1))
                     + environmentPercent(s)

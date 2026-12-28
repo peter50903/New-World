@@ -123,4 +123,51 @@ public sealed class SituationDailyTests
         Assert.True(political > 0, "國政動盪時一件國政的日常都沒有");
         Assert.True(political < periods * 7 / 10, $"國政的日常出現在 {political}／{periods} 段");
     }
+
+    [Fact]
+    public void ReliefWritesBackForAYear()
+    {
+        // 局-9：開倉賑糧讓所在聚落一年內採集與耕作的人手效率多 50 個百分點；別的聚落不受影響。
+        var s = Adult();
+        var here = s.Here;
+        var week = checked(s.World.CommittedWeeks + 1);
+        var before = s.World.YieldPercent(here, week);
+        s.ApplyForTest("賑糧");
+        Assert.Contains(s.Character.Biography, b => b.Contains("開倉賑糧", StringComparison.Ordinal));
+        var relief = Assert.Single(s.World.Decrees, d => d.Kind == DemoDecreeKind.Relief && d.SettlementId == here);
+        Assert.Equal(before + DemoDecree.TempReliefYieldPercent, s.World.YieldPercent(here, relief.Week));
+        Assert.True(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Relief, here, relief.Week + DemoDecree.TempReliefWeeks - 1, DemoDecree.TempReliefWeeks));
+        Assert.False(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Relief, here, relief.Week + DemoDecree.TempReliefWeeks, DemoDecree.TempReliefWeeks));
+        Assert.False(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Relief, here + 1, relief.Week, DemoDecree.TempReliefWeeks));
+        for (var d = 0; d < 14; d++)
+            s.World.AdvanceOneDay(); // 世界照樣跑得動
+    }
+
+    [Fact]
+    public void ConquestBringsOccupation()
+    {
+        // 局-10：家鄉被征服——戰爭（強烈），也是占領（強烈），拖上一年。
+        var s = Adult();
+        s.NoteFlagsForTest("家鄉被征服");
+        Assert.Equal(2, s.Situations()["戰爭"]);
+        Assert.Equal(2, s.Situations()["占領"]);
+        Assert.Contains("占領", LifeSession.SituationKinds);
+    }
+
+    [Fact]
+    public void ThirdBatchCoversFamineOccupationExileAndPeace()
+    {
+        // 局-8：饑荒、被占領、流離失所、仗打完之後各 8 個；被占領的日常給所有人（不看大事線）；饑荒裡有開倉賑糧。
+        var events = LifeCatalog.Default.Events.Where(e => e.Id.StartsWith("SL", StringComparison.Ordinal)).ToList();
+        foreach (var (series, need) in new[] { ("SL1_", "饑荒"), ("SL2_", "占領"), ("SL3_", "流離") })
+        {
+            var batch = events.Where(e => e.Id.StartsWith(series, StringComparison.Ordinal)).ToList();
+            Assert.Equal(8, batch.Count);
+            Assert.All(batch, e => Assert.Contains(e.Conditions, c => c.Key == "時局類" && c.Value == need));
+        }
+        Assert.All(events.Where(e => e.Id.StartsWith("SL2_", StringComparison.Ordinal)), e => Assert.DoesNotContain(e.Conditions, c => c.Key == "大事線"));
+        Assert.All(events.Where(e => e.Id.StartsWith("SL4_", StringComparison.Ordinal)), e => Assert.Contains(e.Conditions, c => c.Key == "世界" && c.Value == "戰爭結束"));
+        Assert.True(events.Where(e => e.Id.StartsWith("SL1_", StringComparison.Ordinal))
+            .SelectMany(e => e.Options).Count(o => o.Success.Any(x => x.Key == "賑糧")) >= 3);
+    }
 }

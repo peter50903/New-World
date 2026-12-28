@@ -116,6 +116,9 @@ public enum DemoDecreeKind
 
     /// <summary>New-World 局-6：帶頭重建——那個聚落一段時間（<see cref="DemoDecree.TempRebuildWeeks"/> 週）施工的工時多 <see cref="DemoDecree.TempRebuildPercent"/>%，毀損的建築修得快。</summary>
     Rebuild = 37,
+
+    /// <summary>New-World 局-9：開倉賑糧——那個聚落一段時間（<see cref="DemoDecree.TempReliefWeeks"/> 週）採集與耕作的人手效率多 <see cref="DemoDecree.TempReliefYieldPercent"/> 個百分點，少一點人餓死。</summary>
+    Relief = 38,
 }
 
 /// <summary>
@@ -146,7 +149,10 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
     /// <summary>【TEMP】New-World 局-6：守夜隊對魔物的守方戰力加成（百分點）與持續週數；帶頭重建多幾 % 工時與持續週數。</summary>
     public const int TempWatchPercent = 30, TempWatchWeeks = 52, TempRebuildPercent = 100, TempRebuildWeeks = 52;
 
-    /// <summary>New-World 局-6：某聚落某週有沒有還在效力內的守夜隊、帶頭重建（從新到舊找，超過期限就停）。</summary>
+    /// <summary>【TEMP】New-World 局-9：開倉賑糧讓人手效率多幾個百分點（和工具的加成相加）與持續週數。</summary>
+    public const int TempReliefYieldPercent = 50, TempReliefWeeks = 52;
+
+    /// <summary>New-World 局-6、局-9：某聚落某週有沒有還在效力內的守夜隊、帶頭重建、開倉賑糧（從新到舊找，超過期限就停）。</summary>
     public static bool Active(IReadOnlyList<DemoDecree> decrees, DemoDecreeKind kind, int settlementId, int week, int weeks)
     {
         for (var i = decrees.Count - 1; i >= 0; i--)
