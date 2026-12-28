@@ -9,6 +9,9 @@ public sealed class InjuryState
     public required string Name { get; init; }
 
     public int Left { get; set; }
+
+    /// <summary>這一段才受的傷：這一段結束時先不算好轉（不然「約 6 個月才會好」的傷，同一段就寫「好了」）。不存檔。</summary>
+    public bool Fresh { get; set; }
 }
 
 /// <summary>

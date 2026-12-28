@@ -1483,6 +1483,15 @@ public sealed partial class LifeSession
                     c.Rank = effect.Target;
                     c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");
                     result.Add($"你的身分成了{effect.Target}。");
+                    if (effect.Target is "流民" or "奴隸" && Loyal is { } formerOrg) // 組-11：落魄就離開組織
+                    {
+                        if (formerOrg.Name is not ("宮廷" or "騎士團" or "商會")) // 這三個離開時自己會寫一句
+                            result.Add($"你也不再是{formerOrg.Place}的人了。");
+                        c.Biography.Add($"{Age} 歲：離開了{formerOrg.Place}。");
+                        Quit(formerOrg, result);
+                        SyncOrgs(result);
+                        _wantFocusChange = true;
+                    }
                 }
                 break;
             case "死亡":
@@ -1506,6 +1515,10 @@ public sealed partial class LifeSession
             case "生子":
                 var born = Bear(_bound); // 承-12：找上門的伴侶就是另一位父母
                 result.Add($"{(born.Sex == DemoTempSex.Female ? "女兒" : "兒子")}{born.Name}出生了{(born.OtherParent.Length > 0 && born.OtherParent != c.Spouse ? $"（{(c.Sex == DemoTempSex.Male ? "母親" : "父親")}是{LifeText.Mark("人物", born.OtherParent)}）" : "")}。");
+                break;
+            case "收養": // 承-3：收養的孩子不是生的，另寫一句
+                var adopted = Adopt(effect.Target == "孩子" ? 3 + Next(6) : 0);
+                result.Add($"你收養了{(adopted.Sex == DemoTempSex.Female ? "女兒" : "兒子")}{adopted.Name}。");
                 break;
             case "夭折":
                 if (LoseChild() is { } lost)
