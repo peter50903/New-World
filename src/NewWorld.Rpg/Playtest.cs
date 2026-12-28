@@ -62,6 +62,9 @@ public sealed record PlaytestOptions
     /// <summary>參-23：會動的世界裡同時跑幾個人生（各自一份世界；報告和一個一個跑的相同）。凍結世界一律一個一個跑。</summary>
     public int Parallel { get; init; } = 1;
 
+    /// <summary>參-25：世界庫的資料夾（有 index.json 與 world-種子.json.gz）。有設就讀出 <see cref="Seed"/> 那個世界，不自己生成前史。</summary>
+    public string? LibraryDir { get; init; }
+
     /// <summary>罕見的世界大事：一生多半遇不到一次。</summary>
     public static readonly IReadOnlySet<string> RareWorldFlags = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -81,8 +84,22 @@ public static class Playtest
     {
         ArgumentNullException.ThrowIfNull(options);
         catalog ??= LifeCatalog.Default;
-        var start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
-        var world = NewLifeStarter.Start(start).World;
+        DemoObserverWorld world;
+        NewLifeOptions start;
+        if (options.LibraryDir is { } dir)
+        {
+            // 參-25：從世界庫讀出這個種子的世界；地圖與前史照世界庫。
+            var (loaded, entry) = LoadLibraryWorld(dir, options.Seed);
+            var size = Enum.GetValues<DemoMapSize>().FirstOrDefault(m => DemoMapSizes.Name(m) == entry.MapSize, WorldLibrary.TempMapSize);
+            options = options with { MapSize = size, PrehistoryYears = entry.PrehistoryYears };
+            start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
+            world = NewLifeStarter.Born(loaded, start).World;
+        }
+        else
+        {
+            start = new NewLifeOptions { Seed = options.Seed, MapSize = options.MapSize, PrehistoryYears = options.PrehistoryYears, StartNumber = 1 };
+            world = NewLifeStarter.Start(start).World;
+        }
         var places = NewLifeStarter.BirthPlaces(world);
         var living = RaceProfile.Names.Where(r => places.Any(p => p.RaceOdds.GetValueOrDefault(r) > 0)).ToList();
         var races = RaceProfile.Names;
@@ -136,6 +153,27 @@ public static class Playtest
     private const int TempWorkerStackBytes = 16 * 1024 * 1024;
 
     /// <summary>參-11、參-14：一條人生線——出生、一代一代玩到結束，全部記進 <paramref name="report"/>。</summary>
+    /// <summary>參-25：世界庫裡這個種子的世界在哪個檔案；沒有就說明有哪些種子。</summary>
+    public static (string Path, WorldLibraryEntry Entry) FindLibraryWorld(string dir, ulong seed)
+    {
+        var indexPath = Path.Combine(dir, WorldLibrary.IndexFileName);
+        if (!File.Exists(indexPath))
+            throw new FileNotFoundException($"世界庫的資料夾裡沒有 {WorldLibrary.IndexFileName}：{dir}");
+        var entries = WorldLibrary.ReadIndex(File.ReadAllText(indexPath));
+        var entry = entries.FirstOrDefault(e => e.Seed == seed)
+            ?? throw new FileNotFoundException($"世界庫裡沒有種子 {seed} 的世界；有的種子：{string.Join("、", entries.Select(e => e.Seed))}。");
+        var path = Path.Combine(dir, entry.FileName);
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"世界庫的資料夾裡沒有 {entry.FileName}：{dir}");
+        return (path, entry);
+    }
+
+    private static (DemoObserverWorld World, WorldLibraryEntry Entry) LoadLibraryWorld(string dir, ulong seed)
+    {
+        var (path, entry) = FindLibraryWorld(dir, seed);
+        return (WorldLibrary.LoadFromLibrary(path, entry), entry);
+    }
+
     private static void RunLine(int i, PlaytestOptions options, LifeCatalog catalog, NewLifeOptions start, IReadOnlyList<string> races,
         List<string> living, DemoObserverWorld world, PlaytestReport report)
     {
@@ -1077,8 +1115,8 @@ public sealed class PlaytestReport
         L("# 自動試玩報告（參-11）");
         L();
         L(_options.Live
-            ? $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（**會動的世界**：每個人生一份副本，成年後最多跑 {_options.LivePeriods} 段{(_options.Rulers ? "；君主開局：成年就建國即位" : "")}）。"
-            : $"世界：種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；" + (_options.MeasuredWorldFlags ? $"世界記號照實測的頻率出現——{PlaytestOptions.MeasuredSource}" : $"每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰") + "）。");
+            ? $"世界：{(_options.LibraryDir is null ? "" : "世界庫的")}種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（**會動的世界**：每個人生一份副本，成年後最多跑 {_options.LivePeriods} 段{(_options.Rulers ? "；君主開局：成年就建國即位" : "")}）。"
+            : $"世界：{(_options.LibraryDir is null ? "" : "世界庫的")}種子 {_options.Seed}、{DemoMapSizes.Name(_options.MapSize)}地圖、前史 {_options.PrehistoryYears} 年（凍結；" + (_options.MeasuredWorldFlags ? $"世界記號照實測的頻率出現——{PlaytestOptions.MeasuredSource}" : $"每段每個世界記號 {_options.WorldFlagPermille}‰ 機率出現，罕見大事 {_options.RareWorldFlagPermille}‰") + "）。");
         L($"六族輪流（這個世界住得到的：{string.Join("、", _races)}；其他種族照常出生後改寫種族）。玩法輪流：隨便選、偏好善行、偏好惡行。");
         L();
         L($"**{Summary}**");

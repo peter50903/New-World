@@ -28,6 +28,9 @@ on:
       parallel:
         description: 會動的世界同時跑幾個人生（參-23；大地圖請用 1，同時 3 個在 CI 上反而更慢）
         default: '1'
+      library:
+        description: 世界庫（參-25；none＝自己生成前史；latest＝最新的 world-library-v*；或寫標籤）。世界照「世界種子」挑，地圖與前史照世界庫
+        default: 'none'
 
 permissions:
   contents: read
@@ -51,11 +54,29 @@ jobs:
           PERIODS: ${{ github.event.inputs.periods }}
           GENERATIONS: ${{ github.event.inputs.generations }}
           PARALLEL: ${{ github.event.inputs.parallel }}
+          LIBRARY: ${{ github.event.inputs.library }}
+          SEED: ${{ github.event.inputs.seed }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           dotnet build src/WorldSimulation.ObserverCli --configuration Release > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
           [[ "$YEARS" =~ ^[0-9]{1,4}$ && "$PERIODS" =~ ^[0-9]{1,4}$ && "$GENERATIONS" =~ ^[0-9]{1,2}$ && "$PARALLEL" =~ ^[0-9]{1,2}$ ]] || { echo "years／periods／generations／parallel 要是數字"; exit 2; }
           case "$LIVE" in none) extra="";; live) extra="--live --periods $PERIODS --parallel $PARALLEL";; rulers) extra="--live --rulers --periods $PERIODS --parallel $PARALLEL";; *) echo "live 要是 none／live／rulers"; exit 2;; esac
+          # 參-25：從世界庫開始——下載索引與這個種子的世界。
+          if [[ "$LIBRARY" != "none" ]]; then
+            [[ "$SEED" =~ ^[0-9]{1,19}$ ]] || { echo "seed 要是數字"; exit 2; }
+            if [[ "$LIBRARY" == "latest" ]]; then
+              tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '[.[].tagName|select(startswith("world-library-v"))]|sort_by(ltrimstr("world-library-v")|tonumber)|last')
+            else
+              [[ "$LIBRARY" =~ ^world-library-v[0-9]{1,5}$ ]] || { echo "library 要是 none、latest 或 world-library-v數字"; exit 2; }
+              tag="$LIBRARY"
+            fi
+            [[ -n "$tag" && "$tag" != "null" ]] || { echo "找不到世界庫的 Release"; exit 2; }
+            mkdir -p /tmp/lib
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir /tmp/lib --pattern index.json --pattern "world-${SEED}.json.gz" || { echo "下載 $tag 失敗（種子 $SEED 可能不在世界庫裡）"; exit 2; }
+            echo "::notice title=世界庫::${tag}，種子 ${SEED}"
+            extra="$extra --library /tmp/lib"
+          fi
           status=0
           dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- \
             --playtest --lives ${{ github.event.inputs.lives }} --seed ${{ github.event.inputs.seed }} --map ${{ github.event.inputs.map }} --years "$YEARS" --generations "$GENERATIONS" $extra --out playtest.md | tee /tmp/playtest.txt || status=$?

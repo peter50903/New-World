@@ -56,4 +56,30 @@ public sealed class PlaytestTests
         Assert.Equal(sequential.Summary, parallel.Summary);
         Assert.Equal(sequential.ToMarkdown(), parallel.ToMarkdown());
     }
+
+    [Fact]
+    public void PlaytestStartsFromTheWorldLibrary()
+    {
+        // 參-25：--library 讀出世界庫裡這個種子的世界，不自己生成前史；沒有這個種子就說明有哪些。
+        var dir = Path.Combine(Path.GetTempPath(), "nw-lib-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var world = WorldLibrary.Generate(5, DemoMapSize.Small, 20);
+            WorldLibrary.Save(world, Path.Combine(dir, WorldLibrary.FileNameOf(5)));
+            var entry = WorldLibrary.Describe(world, 5, DemoMapSize.Small, 20) with { Sha256 = WorldLibrary.Sha256Of(Path.Combine(dir, WorldLibrary.FileNameOf(5))) };
+            File.WriteAllText(Path.Combine(dir, WorldLibrary.IndexFileName), WorldLibrary.IndexJson(new[] { entry }));
+            var report = Playtest.Run(new PlaytestOptions { Lives = 4, Seed = 5, LibraryDir = dir });
+            Assert.Empty(report.Crashes);
+            var md = report.ToMarkdown();
+            Assert.Contains("世界庫的種子 5", md, StringComparison.Ordinal);
+            Assert.Contains("前史 20 年", md, StringComparison.Ordinal);
+            var missing = Assert.Throws<FileNotFoundException>(() => Playtest.FindLibraryWorld(dir, 6));
+            Assert.Contains("有的種子：5", missing.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
 }
