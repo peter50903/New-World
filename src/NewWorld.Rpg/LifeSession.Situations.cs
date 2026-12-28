@@ -163,6 +163,25 @@ public sealed partial class LifeSession
     /// 局-3：民怨——所在聚落的領主一段時間忠誠下降（寫回世界，夠低時可能起兵叛離）；
     /// 所在地就是王都（沒有上級）時落到國內最不忠的臣屬；自己獨立又沒有臣屬時只記在這一生裡。
     /// </summary>
+    /// <summary>
+    /// 局-6（使用者 2026-12-28：幾件大的寫回世界）：守夜隊、帶頭重建——寫回世界：所在聚落下一週起一年內，
+    /// 守夜隊讓魔物不容易得手（守方戰力加成），重建讓施工的工時加倍（毀損的建築修得快）。凍結的世界只記在這一生裡。
+    /// </summary>
+    private void ApplyCommunity(string what, List<string> result)
+    {
+        var c = Character;
+        var watch = what == "守夜";
+        if (!Places.Living(World, Here))
+            return;
+        result.Add(watch
+            ? $"{LifeText.Mark("地點", HereName)}的守夜隊巡了起來。這一年，魔物不容易在這裡得手。"
+            : $"{LifeText.Mark("地點", HereName)}的人跟著你一起動手。這一年，倒下的房子會修得比別處快。");
+        c.Biography.Add(watch ? $"{Age} 歲：在{HereName}組起了守夜隊。" : $"{Age} 歲：帶著{HereName}的人重建家園。");
+        if (!FrozenWorld)
+            World.IssueDecree(watch ? DemoDecreeKind.Watch : DemoDecreeKind.Rebuild, Here,
+                watch ? $"{c.Name}在{HereName}組起了守夜隊" : $"{c.Name}帶著{HereName}的人重建家園", c.Name, c.Sex);
+    }
+
     private void ApplyUnrest(List<string> result)
     {
         var c = Character;

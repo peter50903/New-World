@@ -371,7 +371,7 @@ public static class DemoBuildings
         var builders = adults >= 2 ? Math.Max(1, adults * TempBuilderPercent / 100) : 0;
         // 第 08-37 章：建築加成（工坊多做工時；木材場、採石場、礦場採得快；倉庫多備料）——看上一週完好的建築。
         var bonus = DemoBuildingBonus.Of(h);
-        var budget = builders * TempHoursPerBuilder * (100 + bonus.BuildPercent) / 100;
+        var budget = builders * TempHoursPerBuilder * (100 + bonus.BuildPercent + (week.ExtraBuildPercent?.Invoke(site.Id) ?? 0)) / 100; // New-World 局-6：帶頭重建
         if (budget <= 0)
             return h;
         var tier = week.Tier(site.Id);
@@ -740,7 +740,8 @@ public sealed record DemoBuildingWeek(
     Func<int, bool> IsMarket,
     IReadOnlyList<DemoSettlementEvent> Events,
     RngRegistry Rng,
-    IReadOnlySet<DemoCellRef>? ExtraOre = null)
+    IReadOnlySet<DemoCellRef>? ExtraOre = null,
+    Func<int, int>? ExtraBuildPercent = null)
 {
     private readonly Dictionary<int, DemoBuildingNearby> _nearby = new();
 

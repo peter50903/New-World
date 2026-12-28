@@ -284,7 +284,14 @@ public sealed partial class DemoObserverWorld
     public DemoHolding? HoldingOf(int settlementId) => _buildings.Of(settlementId);
 
     /// <summary>第 08-34 章：某聚落的城防（由目前的城牆、城門、塔樓算出；週結算時用的是上一週的建築）。</summary>
-    public DemoDefense Defense(int settlementId) => DemoDefense.Of(_buildings.Of(settlementId));
+    public DemoDefense Defense(int settlementId)
+    {
+        var defense = DemoDefense.Of(_buildings.Of(settlementId));
+        // New-World 局-6：守夜隊讓這一陣子的魔物不容易得手。
+        return _decrees.Count > 0 && DemoDecree.Active(_decrees, DemoDecreeKind.Watch, settlementId, checked(CommittedWeeks + 1), DemoDecree.TempWatchWeeks)
+            ? defense with { MonsterPercent = defense.MonsterPercent + DemoDecree.TempWatchPercent }
+            : defense;
+    }
 
     /// <summary>第 08-37 章：某聚落完好的建築帶來的加成（研究、存糧、施工、士兵、醫護）。只讀。</summary>
     public DemoBuildingBonus BuildingBonus(int settlementId) => DemoBuildingBonus.Of(_buildings.Of(settlementId));
@@ -1689,7 +1696,11 @@ public sealed partial class DemoObserverWorld
             id => food.GetValueOrDefault(id),
             // 第 08-23 章：市集＝城鎮以上、會以物易物或貨幣。
             id => ChronicleOf(id).Tier >= DemoSettlementTier.Town && (Knows(id, DemoFoodTrade.BarterTech) || Knows(id, DemoFoodTrade.CurrencyTech)),
-            report.Events, _rng, MeteoriteOre);
+            report.Events, _rng, MeteoriteOre,
+            // New-World 局-6：帶頭重建（沒有詔令時不給，算法和以前一樣）。
+            _decrees.Any(d => d.Kind == DemoDecreeKind.Rebuild)
+                ? id => DemoDecree.Active(_decrees, DemoDecreeKind.Rebuild, id, report.Week, DemoDecree.TempRebuildWeeks) ? DemoDecree.TempRebuildPercent : 0
+                : null);
     }
 
     /// <summary>

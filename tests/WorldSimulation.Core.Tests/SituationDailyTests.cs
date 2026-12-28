@@ -53,6 +53,38 @@ public sealed class SituationDailyTests
     }
 
     [Fact]
+    public void NightWatchAndRebuildingWriteBackForAYear()
+    {
+        // 局-6：守夜隊讓所在聚落一年內對魔物的守方戰力加 30；帶頭重建讓施工的工時多一倍。
+        var s = Adult();
+        var here = s.Here;
+        var before = s.World.Defense(here).MonsterPercent;
+        s.ApplyForTest("守夜");
+        Assert.Contains(s.Character.Biography, b => b.Contains("守夜隊", StringComparison.Ordinal));
+        Assert.Single(s.World.Decrees, d => d.Kind == DemoDecreeKind.Watch && d.SettlementId == here);
+        Assert.Equal(before + DemoDecree.TempWatchPercent, s.World.Defense(here).MonsterPercent);
+        s.ApplyForTest("重建");
+        Assert.Single(s.World.Decrees, d => d.Kind == DemoDecreeKind.Rebuild && d.SettlementId == here);
+        var issued = s.World.Decrees.Last().Week;
+        Assert.True(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Rebuild, here, issued + DemoDecree.TempRebuildWeeks - 1, DemoDecree.TempRebuildWeeks));
+        Assert.False(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Rebuild, here, issued + DemoDecree.TempRebuildWeeks, DemoDecree.TempRebuildWeeks)); // 一年後就過去了
+        Assert.False(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Watch, here + 1, issued, DemoDecree.TempWatchWeeks)); // 別的聚落不受影響
+        // 推進一年，世界照樣跑得動；守夜隊過期了，守方戰力回到原本的。
+        for (var d = 0; d < 7 * (DemoDecree.TempWatchWeeks + 1); d++)
+            s.World.AdvanceOneDay();
+        Assert.False(DemoDecree.Active(s.World.Decrees, DemoDecreeKind.Watch, here, checked(s.World.CommittedWeeks + 1), DemoDecree.TempWatchWeeks));
+    }
+
+    [Fact]
+    public void PoliticalDailyLifeIsOnlyForBystanders()
+    {
+        // 局-5：國政動盪的日常只給沒投身大事的人。
+        var political = LifeCatalog.Default.Events.Where(e => e.Id.StartsWith("SK3_", StringComparison.Ordinal)).ToList();
+        Assert.Equal(8, political.Count);
+        Assert.All(political, e => Assert.Contains(e.Conditions, c => c.Key == "大事線" && c.Value == "無"));
+    }
+
+    [Fact]
     public void WorldNewsKeepsItsSlotAheadOfSituationEvents()
     {
         // 局-2：家鄉鬧饑荒時，時局事件很多，但「世界=家鄉饑荒」的世界大事照樣先排進來。
