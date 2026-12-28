@@ -77,7 +77,7 @@ public sealed partial class LifeSession
     public static string OddsWord(double chance) => chance switch
     {
         >= 0.8 => "穩操勝券",
-        >= 0.6 => "佔上風",
+        >= 0.6 => "占上風",
         >= 0.4 => "勢均力敵",
         >= 0.2 => "處於下風",
         _ => "九死一生",
@@ -495,7 +495,7 @@ public sealed partial class LifeSession
         var lines = new List<string> { $"（{Age} 歲）", $"你的健康 {Character.Health}/{MaxHealth}。" };
         lines.Add(f.Phase switch
         {
-            FightPhase.LastChance => f.Arena ? "這是最後的機會。觀眾不饒你、或打不贏，就會死在這片沙地上。" : "這是最後的機會。逃不掉、或打不贏，就會死在這裡。",
+            FightPhase.LastChance => f.Arena ? "這是最後的機會。再打不贏，觀眾又不肯饒你，你就會死在這片沙地上。" : "這是最後的機會。逃不掉又打不贏，你就會死在這裡。",
             FightPhase.Second => $"你處於劣勢。{(Character.Health <= f.Wound ? "再輸一次，你可能會死。" : "再輸一次，傷會更重。")}",
             _ => $"第 {f.Rounds + 1} 輪。{f.Foe.Name}還要再被擊中 {TempFoeEndurance - f.Hits} 次。{(Character.Health <= f.Wound ? "再挨一記全傷，你可能會死。" : "")}",
         });

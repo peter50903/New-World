@@ -416,6 +416,22 @@ public sealed class LifeSessionTests
     }
 
     [Fact]
+    public void SpansAndCausesOfDeathReadNaturally()
+    {
+        // 時-21：一段時間寫「這一年」「這一年半」「這 3 年」，不寫小數。
+        var year = DemoSettlementHistory.DaysPerYear;
+        Assert.Equal("這半年", LifeSession.SpanText(year / 2));
+        Assert.Equal("這一年", LifeSession.SpanText(year));
+        Assert.Equal("這一年半", LifeSession.SpanText(year * 3 / 2));
+        Assert.Equal("這 3 年", LifeSession.SpanText(year * 3));
+        Assert.Equal("這 2 年半", LifeSession.SpanText(year * 5 / 2));
+        // 死因：名詞寫「因……」，本身就是說法的照寫。
+        Assert.Equal("因年老離開人世", LifeSession.DeathText("年老", "離開人世"));
+        Assert.Equal("死在競技場上", LifeSession.DeathText("死在競技場上", "離開人世"));
+        Assert.Equal("被處決", LifeSession.DeathText("被處決", "去世"));
+    }
+
+    [Fact]
     public void Style_check_flags_wuxia_and_chinese_words()
     {
         // 參-7：中世紀魔法奇幻，草稿不可出現中式、武俠用詞。
