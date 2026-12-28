@@ -242,4 +242,34 @@ public sealed class OrgTests
         Assert.Contains(lines, l => LifeText.Plain(l).Contains("不再是", StringComparison.Ordinal));
         Assert.Empty(s.Character.Desertions);
     }
+
+    [Fact]
+    public void BecomingASoldierJoinsTheArmy()
+    {
+        // 組-12：當了兵就是進了軍隊；態-24：淪為奴隸，身上的錢被搜走。
+        var s = Adult();
+        s.Character.Rank = "農民";
+        s.ApplyForTest("身分:士兵");
+        s.SyncOrgsForTest();
+        Assert.Equal("士兵", s.Character.Rank);
+        Assert.Contains("從軍", s.Character.Flags);
+        Assert.Equal("軍隊", s.Character.Loyalty);
+        s.Character.Gold = 120;
+        var lines = s.ApplyForTest("降為:奴隸");
+        Assert.Equal(0, s.Character.Gold);
+        Assert.Contains(lines, l => LifeText.Plain(l).Contains("搜走", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SensibleChildrenAreOldEnoughButNotGrown()
+    {
+        // 承-22：懂事的子女＝6 歲以上（人類年，其他種族換算）、還沒成年。
+        var s = Adult();
+        s.Character.Children.Clear();
+        s.Character.Children.Add(new ChildInfo { Name = "嬰兒", Sex = DemoTempSex.Female, BirthWorldDay = s.WorldDay - 100 });
+        Assert.False(s.HoldsForTest("懂事的子女>=1"));
+        Assert.True(s.HoldsForTest("未成年子女>=1"));
+        s.Character.Children.Add(new ChildInfo { Name = "大孩子", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears - 2) * 365 });
+        Assert.True(s.HoldsForTest("懂事的子女>=1"));
+    }
 }

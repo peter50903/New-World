@@ -23,7 +23,7 @@ public sealed partial class LifeSession
     /// <summary>時-23（2026-12-24）：這個事件寫的是不是自己的家庭（條件要已婚，或要有子女）。</summary>
     internal static bool AboutFamily(LifeEvent e)
         => e.Conditions.Any(c => c.Key == "標記" && c.Value == "已婚"
-            || c.Key is "子女" or "成年子女" or "未成年子女" && (c.Op == ">=" && c.Value != "0" || c.Op == ">"));
+            || c.Key is "子女" or "成年子女" or "未成年子女" or "懂事的子女" && (c.Op == ">=" && c.Value != "0" || c.Op == ">"));
 
     /// <summary>時-23：這個事件的權重要加幾倍（重心、身分、職業、家庭對上就加，相乘）。</summary>
     internal int Relevance(LifeEvent e)

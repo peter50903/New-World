@@ -214,7 +214,7 @@ public sealed partial class LifeSession
                 {
                     // 承-11：後宮裡的人不會另嫁、也不會自己升遷落魄（身分由事件決定）。
                 }
-                else if (p.Spouse.Length == 0 && p.Kin is not ("父親" or "母親" or "配偶") && PNext(1000) < TempPeopleMarryPermille)
+                else if (p.Spouse.Length == 0 && p.Kin is not ("父親" or "母親" or "配偶") && p.Relation != "戀人" && PNext(1000) < TempPeopleMarryPermille) // 人-20：你的戀人不會另外成婚
                 {
                     p.Spouse = RandomName(p.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male);
                     News(p, $"成婚了，對象是{LifeText.Mark("人物", p.Spouse)}", result);
