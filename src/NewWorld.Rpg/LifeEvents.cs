@@ -207,7 +207,7 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             or "加入商會" or "創立商會" or "離開商會" or "出貨" or "跑商" or "失去貨物" or "撤資" or "囤糧" or "開分號" or "借債" or "還債" or "免債" or "抄家"
             or "離開宮廷" or "拉攏同謀" or "放棄陰謀" or "動手" or "陰謀敗露" or "中毒" or "打壞" or "尋得傳說武具" or "民怨" or "安撫" or "鎮壓"
             or "化解" or "叛逃" or "贖罪" or "收起作坊" // 人-19；組-4～組-6
-            or "守夜" or "重建") // 局-6
+            or "守夜" or "重建" or "賑糧") // 局-6、局-9
             return new LifeEffect(text, "", 0);
         // 人-1、人-2：結識:關係[:名字[:男|女]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
         if (text.StartsWith("結識:", StringComparison.Ordinal) && text.Length > 3)

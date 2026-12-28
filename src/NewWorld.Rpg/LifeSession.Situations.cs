@@ -9,7 +9,7 @@ namespace NewWorld.Rpg;
 public sealed partial class LifeSession
 {
     /// <summary>時-22：時局的種類（條件「時局類」的值）。</summary>
-    public static readonly IReadOnlyList<string> SituationKinds = new[] { "戰爭", "瘟疫", "饑荒", "天災", "魔物", "國政", "流離" };
+    public static readonly IReadOnlyList<string> SituationKinds = new[] { "戰爭", "瘟疫", "饑荒", "天災", "魔物", "國政", "流離", "占領" };
 
     /// <summary>時-22：時局的強弱（條件「時局」的值；0 無、1 輕微、2 強烈）。</summary>
     public static readonly IReadOnlyList<string> SituationLevels = new[] { "無", "輕微", "強烈" };
@@ -25,6 +25,12 @@ public sealed partial class LifeSession
         ["魔王崛起"] = ("魔物", 1, false), ["魔物來襲"] = ("魔物", 1, false), ["龍患"] = ("魔物", 2, false),
         ["篡位"] = ("國政", 1, false), ["統治者更替"] = ("國政", 1, false),
         ["家鄉成遺跡"] = ("流離", 2, true),
+    };
+
+    /// <summary>局-10：同一個世界記號另外帶出的時局（家鄉被征服＝戰爭，也是占領）。</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Kind, int Level, bool Lasting)> FlagExtraSituations = new Dictionary<string, (string, int, bool)>(StringComparer.Ordinal)
+    {
+        ["家鄉被征服"] = ("占領", 2, true),
     };
 
     /// <summary>
@@ -59,11 +65,12 @@ public sealed partial class LifeSession
         NoteNaturalUnrest(); // 怨-7
         // 只在出事的那一段＝到這一段結束為止。
         foreach (var flag in _worldFlags)
-            if (FlagSituations.TryGetValue(flag, out var s))
-            {
-                var key = $"{s.Kind}:{s.Level}";
-                _situationUntil[key] = Math.Max(_situationUntil.GetValueOrDefault(key), _days + (s.Lasting ? TempLastingDays * Race.HalfYearsPerPeriod : PeriodLength));
-            }
+            foreach (var table in new[] { FlagSituations, FlagExtraSituations })
+                if (table.TryGetValue(flag, out var s))
+                {
+                    var key = $"{s.Kind}:{s.Level}";
+                    _situationUntil[key] = Math.Max(_situationUntil.GetValueOrDefault(key), _days + (s.Lasting ? TempLastingDays * Race.HalfYearsPerPeriod : PeriodLength));
+                }
         if (_warNear)
             _situationUntil["戰爭:2"] = Math.Max(_situationUntil.GetValueOrDefault("戰爭:2"), _days + PeriodLength);
         else if (_warAround)
@@ -183,21 +190,27 @@ public sealed partial class LifeSession
     /// </summary>
     /// <summary>
     /// 局-6（使用者 2026-12-28：幾件大的寫回世界）：守夜隊、帶頭重建——寫回世界：所在聚落下一週起一年內，
-    /// 守夜隊讓魔物不容易得手（守方戰力加成），重建讓施工的工時加倍（毀損的建築修得快）。凍結的世界只記在這一生裡。
+    /// 守夜隊讓魔物不容易得手（守方戰力加成），重建讓施工的工時加倍（毀損的建築修得快）；局-9 開倉賑糧讓人手效率加成。凍結的世界只記在這一生裡。
     /// </summary>
     private void ApplyCommunity(string what, List<string> result)
     {
         var c = Character;
-        var watch = what == "守夜";
         if (!Places.Living(World, Here))
             return;
-        result.Add(watch
-            ? $"{LifeText.Mark("地點", HereName)}的守夜隊巡了起來。這一年，魔物不容易在這裡得手。"
-            : $"{LifeText.Mark("地點", HereName)}的人跟著你一起動手。這一年，倒下的房子會修得比別處快。");
-        c.Biography.Add(watch ? $"{Age} 歲：在{HereName}組起了守夜隊。" : $"{Age} 歲：帶著{HereName}的人重建家園。");
+        var place = LifeText.Mark("地點", HereName);
+        var (text, line, kind, cause) = what switch
+        {
+            "守夜" => ($"{place}的守夜隊巡了起來。這一年，魔物不容易在這裡得手。", $"{Age} 歲：在{HereName}組起了守夜隊。",
+                DemoDecreeKind.Watch, $"{c.Name}在{HereName}組起了守夜隊"),
+            "賑糧" => ($"{place}的人分到了糧食，有力氣下田了。這一年，這裡餓死的人會少一些。", $"{Age} 歲：在{HereName}開倉賑糧。",
+                DemoDecreeKind.Relief, $"{c.Name}在{HereName}開倉賑糧"), // 局-9
+            _ => ($"{place}的人跟著你一起動手。這一年，倒下的房子會修得比別處快。", $"{Age} 歲：帶著{HereName}的人重建家園。",
+                DemoDecreeKind.Rebuild, $"{c.Name}帶著{HereName}的人重建家園"),
+        };
+        result.Add(text);
+        c.Biography.Add(line);
         if (!FrozenWorld)
-            World.IssueDecree(watch ? DemoDecreeKind.Watch : DemoDecreeKind.Rebuild, Here,
-                watch ? $"{c.Name}在{HereName}組起了守夜隊" : $"{c.Name}帶著{HereName}的人重建家園", c.Name, c.Sex);
+            World.IssueDecree(kind, Here, cause, c.Name, c.Sex);
     }
 
     private void ApplyUnrest(List<string> result)

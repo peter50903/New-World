@@ -522,6 +522,7 @@ public sealed class PlaytestReport
                 DemoDecreeKind.Poison => "毒殺", DemoDecreeKind.PoisonConsort => "毒殺王后", DemoDecreeKind.PoisonHeir => "毒殺王儲",
                 DemoDecreeKind.Incite => "挑撥", DemoDecreeKind.Puppet => "傀儡", DemoDecreeKind.Unrest => "民怨", DemoDecreeKind.Appease => "安撫", DemoDecreeKind.Suppress => "鎮壓",
                 DemoDecreeKind.Relic => "傳說武具", DemoDecreeKind.RelicClaimed => "拿走傳說武具", DemoDecreeKind.RelicReleased => "傳說武具留在世上",
+                DemoDecreeKind.WarAid => "戰功", DemoDecreeKind.Watch => "守夜", DemoDecreeKind.Rebuild => "重建", DemoDecreeKind.Relief => "賑糧", // 線-4、局-6、局-9
                 _ => d.Policy is { Length: > 0 } mode ? mode : "求和",
             });
         foreach (var (k, n) in c.Counters.Where(kv => kv.Key is "出兵" or "戰勝" or "戰敗" or "白和平" || kv.Key.StartsWith("出兵未成", StringComparison.Ordinal)))
