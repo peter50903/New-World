@@ -1533,7 +1533,7 @@ public sealed partial class LifeSession
                 };
                 World.IssueDecree(DemoDecreeKind.Peace, World.Realms().Seat(peaceTop), $"{c.Name}{what}", c.Name, c.Sex, policy: mode);
                 break;
-            // 權-16：提拔、廢黜最不忠的直屬臣屬；大赦天下。
+            // 權-16：提拔、廢黜最不忠的直屬臣屬；大赦全國。
             case "提拔" or "廢黜" when RealmTop is { } nobleTop && World.VassalLoyalties(nobleTop).FirstOrDefault() is var worst && worst.Id != 0:
                 var seatOfRealm = World.Realms().Seat(nobleTop);
                 World.IssueDecree(effect.Key == "提拔" ? DemoDecreeKind.Promote : DemoDecreeKind.Depose, worst.Id,
@@ -1542,7 +1542,7 @@ public sealed partial class LifeSession
                 result.Add(effect.Key == "提拔" ? $"受到提拔的是{Places.NameOf(World, worst.Id)}的領主。" : $"被廢黜的是{Places.NameOf(World, worst.Id)}的領主。");
                 break;
             case "大赦" when RealmTop is { } amnestyTop:
-                World.IssueDecree(DemoDecreeKind.Amnesty, World.Realms().Seat(amnestyTop), $"{c.Name}大赦天下", c.Name, c.Sex);
+                World.IssueDecree(DemoDecreeKind.Amnesty, World.Realms().Seat(amnestyTop), $"{c.Name}大赦全國", c.Name, c.Sex);
                 c.Wanted.Clear();
                 break;
             case "宣戰" or "求和" or "白和平" or "投降" or "勝利議和" or "提拔" or "廢黜" or "大赦":

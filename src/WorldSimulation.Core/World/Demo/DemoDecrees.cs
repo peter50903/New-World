@@ -204,7 +204,7 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
             else if (d.Kind == DemoDecreeKind.Depose && d.SettlementId != vassal && d.Policy == realmSeat.ToString(System.Globalization.CultureInfo.InvariantCulture) && age < TempShortWeeks)
                 yield return new("國王任意廢黜貴族", TempDeposeFearLoyalty);
             else if (d.Kind == DemoDecreeKind.Amnesty && d.SettlementId == realmSeat && age < TempShortWeeks)
-                yield return new("大赦天下", TempAmnestyLoyalty);
+                yield return new("大赦全國", TempAmnestyLoyalty);
             else if (d.Kind == DemoDecreeKind.Incite && d.SettlementId == vassal && age < TempLongWeeks)
                 yield return new("受人挑撥", TempIncitedLoyalty); // New-World 謀-3
             else if (d.Kind == DemoDecreeKind.Unrest && d.SettlementId == vassal && age < TempLongWeeks && !Calmed(i, d))
