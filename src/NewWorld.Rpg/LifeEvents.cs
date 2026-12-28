@@ -8,7 +8,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
 {
     private static readonly string[] Ops = { ">=", "<=", "!=", ">", "<", "=" };
     private static readonly string[] NumberKeys = { "線上戰功", "年齡", "金幣", "健康", "善惡", "善名", "惡名", "超凡", "秩序", "勇敢", "謙遜", "清廉", "地位", "戰況", "臣屬", "子女", "成年子女", "未成年子女", "殘疾", "船級", "騎士團階級", "商會階級", "匠人階級" };
-    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親", "邪教", "邪教身分", "邪神", "邪神暗", "當地邪教", "血脈", "血脈名", "港口", "船", "私掠", "航線封鎖", "瘟疫", "騎士團", "當地騎士團", "誓言", "國君", "商會", "貨物", "行情", "國君性格", "宮廷", "陰謀", "匠人", "傳說武具", "時局", "時局類", "民怨", "上級", "出事", "宿敵出事", "組織", "叛逃", "吃住", "探親", "大事線", "大事結局", "知識類" };
+    private static readonly string[] TextKeys = { "出身", "性別", "重心", "身分", "奴隸制", "種族", "外族待遇", "通緝", "所在地", "領地", "陣營", "性格", "在位", "國策", "交戰", "列國", "婚姻", "近親", "邪教", "邪教身分", "邪神", "邪神暗", "當地邪教", "血脈", "血脈名", "港口", "船", "私掠", "航線封鎖", "瘟疫", "騎士團", "當地騎士團", "誓言", "國君", "商會", "貨物", "行情", "國君性格", "宮廷", "陰謀", "匠人", "傳說武具", "時局", "時局類", "民怨", "上級", "出事", "宿敵出事", "組織", "叛逃", "吃住", "探親", "大事線", "大事結局", "知識類", "父親", "母親" };
 
     public static IReadOnlyList<LifeCondition> ParseList(string text, string where)
         => Split(text).Select(t => Parse(t, where)).ToArray();
@@ -305,6 +305,13 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             if (DemoPolicies.Parse(text[3..]) is null)
                 throw new InvalidDataException($"{where}：「{text}」不是合法的國策，可用：{string.Join("；", DemoPolicies.Choices.Select(kv => kv.Key + "=" + string.Join("|", kv.Value)))}。");
             return new LifeEffect("國策", text[3..], 0);
+        }
+        // 15-1（2026-12-28）：過世:父親|母親＝事件寫到父母去世，真的記成去世。
+        if (text.StartsWith("過世:", StringComparison.Ordinal))
+        {
+            if (text[3..] is not ("父親" or "母親"))
+                throw new InvalidDataException($"{where}：「{text}」要寫成 過世:父親 或 過世:母親。");
+            return new LifeEffect("過世", text[3..], 0);
         }
         // 戰-10：治癒＝治好最近得到的一個殘疾。
         if (text == "治癒")
