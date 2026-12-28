@@ -86,7 +86,7 @@ public partial class Main
             });
             _digest = task;
             var data = await task;
-            if (_session == session && !_busy)
+            if (_session == session && !_busy && !_awaitingContinue)
                 StartPreparing();
             if (_session != session || !IsInstanceValid(layer))
                 return;

@@ -48,6 +48,12 @@ public partial class Main
         if (_session is not { } session)
             return;
         // 時-10：市集要看這裡的世界（聚落大小、時局），背景先推進的世界先停下來，看完再接著推進。
+        if (TimePassing)
+        {
+            _marketHeader.Text = "時光流逝中，等一下再逛市集。";
+            _marketLog.Clear();
+            return;
+        }
         PausePreparing().Wait();
         try
         {
@@ -55,7 +61,7 @@ public partial class Main
         }
         finally
         {
-            if (!_busy)
+            if (!_busy && !_awaitingContinue)
                 StartPreparing();
         }
     }
@@ -98,7 +104,7 @@ public partial class Main
     /// <summary>市-1～市-7：做一筆交易，結果寫在市集頁上面。</summary>
     private void Deal(int index)
     {
-        if (_session is not { } session || _busy)
+        if (_session is not { } session || _busy || TimePassing)
             return;
         PausePreparing().Wait(); // 時-10
         var lines = session.MarketDeal(index);

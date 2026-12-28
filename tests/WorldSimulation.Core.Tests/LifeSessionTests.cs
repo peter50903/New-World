@@ -70,10 +70,11 @@ public sealed class LifeSessionTests
         Assert.Equal(new LifeEffect("屬性", "力量", 1), LifeEffect.Parse("屬性:力量+1", "測試"));
     }
 
-    private static (LifeSession Session, List<string> Log) PlayWholeLife(ulong start, bool prepare = false, int limit = int.MaxValue)
+    private static (LifeSession Session, List<string> Log) PlayWholeLife(ulong start, bool prepare = false, int limit = int.MaxValue, bool defer = false)
     {
         var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
         var session = LifeSession.Start(NewLifeStarter.Start(options), options);
+        session.DeferProceed = defer;
         var log = new List<string>();
         var n = 0UL;
         while (!session.Ended && session.ChoicesMade < 3000)
@@ -82,6 +83,12 @@ public sealed class LifeSessionTests
                 session.PrepareWorld(default, limit);
             var pick = (int)((n++ * 2654435761UL + 7UL) % (ulong)session.Prompt.Choices.Count);
             log.AddRange(session.Choose(pick));
+            if (session.ProceedPending)
+            {
+                Assert.False(session.CanSave);
+                Assert.False(session.CanPrepareWorld);
+                log.AddRange(session.Continue());
+            }
         }
         return (session, log);
     }
@@ -187,6 +194,23 @@ public sealed class LifeSessionTests
         var (partial, partialLog) = PlayWholeLife(2, prepare: true, limit: 40);
         Assert.Equal(plain.Character.Biography, partial.Character.Biography);
         Assert.Equal(plainLog, partialLog);
+        // 2026-12-28：選擇的結果先回來、接下來的時光另外算（介面在擲骰動畫時算），結果也一樣。
+        var (deferred, deferredLog) = PlayWholeLife(2, prepare: true, limit: 40, defer: true);
+        Assert.Equal(plain.Character.Biography, deferred.Character.Biography);
+        Assert.Equal(plainLog, deferredLog);
+    }
+
+    [Fact]
+    public void PreparingAheadNeverChangesALifeAcrossSeveralStarts()
+    {
+        // 時-10（2026-12-28，成年的事件也先算）：換幾個開局，先算（一部分或全部）和當場算都一樣。
+        foreach (var start in new ulong[] { 3, 5, 7 })
+        {
+            var (plain, plainLog) = PlayWholeLife(start);
+            var (ahead, aheadLog) = PlayWholeLife(start, prepare: true, defer: true);
+            Assert.Equal(plain.Character.Biography, ahead.Character.Biography);
+            Assert.Equal(plainLog, aheadLog);
+        }
     }
 
     [Fact]
