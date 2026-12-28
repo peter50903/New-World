@@ -15,10 +15,10 @@ public static class Knights
     public const string Master = "團長", MasterFlag = "騎士團長";
 
     /// <summary>
-    /// 【TEMP】團-1：上流出身的人加入時直接從幾點團功起算；團員每段出任務的機會（%）。
+    /// 【TEMP】團-1：上流出身的人加入時直接從幾點團功起算（已經受封的人從 <see cref="TempKnightedMerit"/> 起算，直接是騎士團騎士）；團員每段出任務的機會（%）。
     /// 團-2：清貧的誓言每段身上最多留幾枚金幣。團-4：坐大的團功門檻、國君多疑時每段起疑的機會（%）。
     /// </summary>
-    public const int TempNobleMerit = 3, TempMissionPercent = 10, TempPovertyGold = 200, TempPowerMerit = 30, TempPurgePercent = 15;
+    public const int TempNobleMerit = 3, TempKnightedMerit = 10, TempMissionPercent = 10, TempPovertyGold = 200, TempPowerMerit = 30, TempPurgePercent = 15;
 
     /// <summary>團-2：誓言（每個騎士團都要服從；其他依信仰而定）。</summary>
     public static readonly IReadOnlyList<string> Vows = new[] { "守貞", "清貧", "服從" };

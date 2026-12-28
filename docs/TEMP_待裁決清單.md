@@ -722,7 +722,7 @@
 | `src/NewWorld.Rpg/Guilds.cs` | 3 | New-World 會-2、會-3、會-5：成員每段跑腿聲望的機會、首領每段的收入、竊盜初犯的罰金與坐牢扣的健康（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/Bloodlines.cs` | 1 | New-World 血-2～血-7：被咬吸血鬼老死的除數、血渴門檻與傷害、吸血回復、月圓機會、孩子天生帶著的機會、血族獵人的門檻 |
 | `src/NewWorld.Rpg/Plague.cs` | 2 | New-World 疫-1、疫-3、疫-4：染疫每段扣的健康、撐過去與留下病根的機會、家人被傳染的機會；醫者每段救人的機會與酬勞；凍結世界裡瘟疫持續幾天（名號門檻移到 config/rpg/professions.csv，職-6） |
-| `src/NewWorld.Rpg/Knights.cs` | 1 | New-World 團-1、團-2、團-4：上流出身起算的團功、每段出任務的機會、清貧誓言留下的金幣、坐大的團功門檻、國君多疑時每段起疑的機會（名號門檻移到 config/rpg/professions.csv，職-6） |
+| `src/NewWorld.Rpg/Knights.cs` | 1 | New-World 團-1、團-2、團-4：上流出身與已受封的人起算的團功、每段出任務的機會、清貧誓言留下的金幣、坐大的團功門檻、國君多疑時每段起疑的機會（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/Trade.cs` | 7 | New-World 商-1～商-8：商會的人每段做成生意的機會與分到的錢；貨物的底價與行情；一次進幾擔、跑商多遠、行情好壞的門檻；投資、放貸、囤糧、分號、借債的金額與利息、破產與抄家的門檻；商隊、船隊的分紅與風險；賴帳的機會；商路開拓者要幾間分號（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/Coherence.cs` | 1 | New-World 組-10：檢查器把多少金幣以上算有錢 |
 | `src/NewWorld.Rpg/Court.cs` | 1 | New-World 謀-2～謀-5：陰謀進度多少能動手、每段走漏的機會；有權有勢的人被盯上的機會、中毒扣的健康；「毒師」要毒殺幾個人 |
@@ -731,5 +731,5 @@
 | `src/NewWorld.Rpg/Seafaring.cs` | 2 | New-World 海-3～海-8：船級加的成功率、快船逃走的加成、海戰打輸沉船的機會；大副的聲望門檻、私掠船長要劫掠幾次、海盜每段出海的機會與船長的分紅 |
 | `src/NewWorld.Rpg/Arena.cs` | 1 | New-World 鬥-2、鬥-3：比武大會被打倒時落下殘疾的機會（名號門檻移到 config/rpg/professions.csv，職-6） |
 | `src/NewWorld.Rpg/LifeSession.Cults.cs` | 1 | New-World 教-8：當地邪教的門檻（說明） |
-| `src/NewWorld.Rpg/SocialRank.cs` | 4 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位；行-5 地位換算 |
+| `src/NewWorld.Rpg/SocialRank.cs` | 5 | New-World 時-13、態-12、態-14：依目前身分的生活開銷、騎士／五等爵／王族的俸祿、貴族出身依聚落等級決定爵位；行-5 地位換算；行-5（2026-12-28）有名望的人地位至少 3 |
 | `src/NewWorld.Rpg/Rules.cs` | 4 | New-World 判-3：天賦 4d6 去最低換算 20～80；判-5：難度修正 5×(11－難度)；判-6：熟練 +10；態-7：本心區間名稱 |
