@@ -574,6 +574,7 @@ public partial class Main : Control
     private void Begin(LifeSession session, bool resumed = false)
     {
         Clear();
+        session.DeferProceed = true; // 時-10：選擇的結果先出來，接下來的時光在背景算
         _session = session;
         _commands.Clear();
         _page = -1;
@@ -1332,6 +1333,9 @@ public partial class Main : Control
         });
     }
 
+    /// <summary>時-10：選擇之後的時光正在背景算（停不下來，只能等）。</summary>
+    private bool TimePassing => _prepare is { IsCompleted: false } && _prepareStop is null;
+
     /// <summary>時-10：請背景的推進停下來（做完這一天就停），回傳要等的工作。</summary>
     private Task PausePreparing()
     {
@@ -1363,38 +1367,46 @@ public partial class Main : Control
             session.OnResolved = () => resolved = LifeSnapshot.Of(session); // 介-32：結果與過場的變化分開列
             var result = await Task.Run(() => session.Choose(index));
             session.OnResolved = null;
-            // 介-33：先播擲骰動畫，再顯示結果。
             var rolls = session.Rolls.ToList();
             _rollsSeen += rolls.Count;
-            await PlayDice(rolls);
-            var after = LifeSnapshot.Of(session);
-            var mid = resolved ?? after;
+            var mid = resolved ?? LifeSnapshot.Of(session);
             var split = Math.Clamp(session.OutcomeLines, 0, result.Count);
+            var inFight = session.InFight;
+            // 結果的文字先排好（排的時候會看人物與地點的說明），再讓接下來的時光在背景算。
+            var outcome = result.Take(split).Select(Rich).ToList();
+            var interlude = result.Skip(split).ToList();
+            // 時-10：選擇的結果先出來；接下來的時光（推進世界、下一件事）在播擲骰動畫、讀結果的時候在背景算。
+            Task<IReadOnlyList<string>>? rest = null;
+            if (session.ProceedPending)
+            {
+                rest = Task.Run(() => session.Continue());
+                _prepare = rest;
+                _prepareStop = null;
+            }
+            // 介-33：先播擲骰動畫，再顯示結果。
+            await PlayDice(rolls);
             _typeFrom = _log.GetTotalCharacterCount();
             _log.PushColor(Pixel.Chosen);
             _log.AddText($"→ {LifeText.Plain(chosen)}\n");
             _log.Pop();
-            foreach (var line in result.Take(split))
-                _log.AppendText(Rich(line) + "\n");
+            foreach (var line in outcome)
+                _log.AppendText(line + "\n");
             var outcomeTags = LifeSnapshot.Changes(before, mid);
             AppendTags(outcomeTags);
-            var interlude = result.Skip(split).ToList();
-            var interludeTags = LifeSnapshot.Changes(mid, after);
             // 介-32：事件選完先停在結果，按「繼續」才往下（開局挑特質、選人生重心、戰鬥中的回合不停）。
-            var pause = (split > 0 || outcomeTags.Count > 0) && title is not ("特質" or "人生重心" or "新的一生") && !session.InFight && !wasFight
-                || wasFight && !session.InFight;
+            var pause = (split > 0 || outcomeTags.Count > 0) && title is not ("特質" or "人生重心" or "新的一生") && !inFight && !wasFight
+                || wasFight && !inFight;
             if (pause)
             {
                 ClearCommands();
-                AddCommand("繼續", null, null, "按 Enter、空白鍵或點一下", () => ContinueAfterResult(interlude, interludeTags));
+                AddCommand("繼續", null, null, "按 Enter、空白鍵或點一下", () => _continuing = ContinueAfterResult(rest, interlude, mid));
                 if (_typeFrom >= 0)
                     StartTyping(_typeFrom);
                 _awaitingContinue = true;
                 _sawPause = true;
                 return;
             }
-            ShowInterlude(interlude, interludeTags);
-            ShowPrompt();
+            await FinishTurn(rest, interlude, mid);
         }
         finally
         {
@@ -1402,20 +1414,48 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>時-10：等背景算完接下來的時光，列出過場，再出現下一個畫面。</summary>
+    private async Task FinishTurn(Task<IReadOnlyList<string>>? rest, List<string> interlude, LifeSnapshot mid)
+    {
+        if (rest is not null)
+        {
+            if (!rest.IsCompleted)
+            {
+                ClearCommands();
+                _choices.AddChild(new Label { Text = "時光流逝……", ThemeTypeVariation = "Dim" });
+            }
+            interlude.AddRange(await rest);
+            _prepare = null;
+        }
+        var session = _session!;
+        ShowInterlude(interlude, LifeSnapshot.Changes(mid, LifeSnapshot.Of(session)));
+        ShowPrompt();
+    }
+
     private bool _awaitingContinue, _sawPause;
+
+    /// <summary>時-10：按了「繼續」之後，等背景算完的那件工作（自動玩要等它）。</summary>
+    private Task? _continuing;
 
     /// <summary>冒煙測試：一共擲了幾次骰（介-33）。</summary>
     private int _rollsSeen;
 
-    /// <summary>介-32：按了「繼續」——先列過場（平靜時光、近況），再出現下一段。</summary>
-    private void ContinueAfterResult(IReadOnlyList<string> interlude, IReadOnlyList<ChangeTag> tags)
+    /// <summary>介-32：按了「繼續」——先列過場（平靜時光、近況），再出現下一段（時-10：背景還沒算完就等它）。</summary>
+    private async Task ContinueAfterResult(Task<IReadOnlyList<string>>? rest, List<string> interlude, LifeSnapshot mid)
     {
-        if (!_awaitingContinue || _session is null)
+        if (!_awaitingContinue || _session is null || _busy)
             return;
         _awaitingContinue = false;
-        _typeFrom = _log.GetTotalCharacterCount();
-        ShowInterlude(interlude, tags);
-        ShowPrompt();
+        _busy = true;
+        try
+        {
+            _typeFrom = _log.GetTotalCharacterCount();
+            await FinishTurn(rest, interlude, mid);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     /// <summary>介-32：過場淡色另成一段，標籤另列。</summary>
@@ -1432,14 +1472,19 @@ public partial class Main : Control
     /// <summary>介-32：自動玩（冒煙測試、截圖）用——停在結果就先按繼續，再選。</summary>
     private async Task Pick(int index)
     {
-        ResumeIfPaused();
+        await ResumeIfPaused();
         await Choose(index);
     }
 
-    private void ResumeIfPaused()
+    private async Task ResumeIfPaused()
     {
         if (_awaitingContinue)
             _commands[0].Run();
+        if (_continuing is { } c)
+        {
+            await c;
+            _continuing = null;
+        }
     }
 
     /// <summary>介-27：結果下面一行變化標籤（變好綠、變壞紅、大事金、其他淡色）。</summary>
@@ -1707,7 +1752,7 @@ public partial class Main : Control
         var lines = await digest;
         if (_session != session)
             return;
-        if (!_busy)
+        if (!_busy && !_awaitingContinue)
             StartPreparing();
         _history.Clear();
         foreach (var line in lines)
@@ -1749,7 +1794,7 @@ public partial class Main : Control
                     break;
                 await Pick(0);
             }
-            ResumeIfPaused();
+            await ResumeIfPaused();
             MoveCursor(1);
             await Shot("2-event");
             // 只在截圖時塞幾件道具，看道具窗的圖示（金框＝穿戴中、紫框＝世界道具）。
@@ -1772,7 +1817,7 @@ public partial class Main : Control
             // 介-28：一路玩到死，看墓碑畫面。
             for (var i = 0; i < 900 && !_session!.Ended; i++)
                 await Pick(0);
-            ResumeIfPaused(); // 介-32：最後的結果看完才是墓碑
+            await ResumeIfPaused(); // 介-32：最後的結果看完才是墓碑
             await Shot("5-tomb");
             ShowDeedBook();
             await Shot("6-deedbook");
@@ -1807,7 +1852,7 @@ public partial class Main : Control
                     await Pick(0);
                     sawTags |= !_session.Ended && _log.GetParsedText().Contains("〕", StringComparison.Ordinal);
                 }
-                ResumeIfPaused();
+                await ResumeIfPaused();
                 if (!_session!.Ended)
                     break;
                 GD.Print($"NEW_WORLD_SMOKE_NOTE: 第 {start} 個人生選 40 次內就結束了（{_session.Character.CauseOfDeath}，{_session.Age} 歲），換下一個。");
@@ -1905,7 +1950,7 @@ public partial class Main : Control
                     throw new InvalidOperationException("換人生重心沒有作用");
                 for (var i = 0; i < 20 && !_session.Ended && _session.Prompt.Title != "人生重心"; i++)
                     await Pick(0);
-                ResumeIfPaused();
+                await ResumeIfPaused();
                 if (!_session.Ended && _session.Prompt.Title != "人生重心")
                     throw new InvalidOperationException("按了換人生重心，下一段沒有請你重選");
             }

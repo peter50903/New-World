@@ -184,23 +184,68 @@ public sealed partial class LifeSession
 
     /// <summary>
     /// 企劃書 時-10「背景先算」：玩家看畫面、做選擇的時候，世界可以先推進到下一次要推進到的那一天，這裡是那個天數（0＝現在不能先算）。
-    /// 成年後：選人生重心時，先算下一段（半年）。童年（含挑特質）：這是這一格的最後一件事時，先算到下一格童年事件（或成年）。
-    /// 玩家的選擇不會改動這幾段的世界，所以先算與當場算的結果完全相同。
+    /// 選人生重心時先算下一段（半年）；挑特質時先算到第一件童年事件；一件事是這一格（這一段）的最後一件、畫面上的選項都不會讀或改世界時，
+    /// 先算到下一格童年事件（或成年）、下一段。所以先算與當場算的結果完全相同。
     /// </summary>
-    /// <remarks>權-9：成年後只在選人生重心時先算——一般事件可能下詔令（建國、屠龍……），詔令要在世界剛好推進到玩家這一刻時才下。童年的事件不會下詔令。</remarks>
+    /// <remarks>權-9：會下詔令、會看世界的選項（建國、屠龍、遷居、投身大事、做生意……，<see cref="TouchesWorld"/>），要在世界剛好推進到玩家這一刻時才選，那一件事就不先算。</remarks>
     public int PrepareTargetDays
     {
         get
         {
-            if (Ended || _fight is not null || _leaving || _arcLeaving)
+            if (Ended || _proceedPending || _fight is not null || _leaving || _arcLeaving)
                 return 0;
             if (Age >= AdultYears)
-                return _choosingFocus && _childhood.Count == 0 ? PeriodLength : 0;
-            if (_pending.Count > 0 || _traitDraft is null && _current is null)
+            {
+                if (_choosingFocus)
+                    return _childhood.Count == 0 ? PeriodLength : 0;
+                // 2026-12-28（使用者選「成年的事件也先算」）：這一段的最後一件事，選項都不碰世界、不在大事線上、不是一方之主、下一段不必重選人生重心。
+                return _current is not null && _pending.Count == 0 && _arc is null && RealmTop is null && RuledSettlements.Count == 0
+                    && !NeedFocus() && !_currentOptions.Any(TouchesWorld) ? PeriodLength : 0;
+            }
+            if (_pending.Count > 0 || _traitDraft is null && _current is null || _current is not null && _currentOptions.Any(TouchesWorld))
                 return 0;
             var next = _childhood.Count > 0 ? _childhood.Peek().Age : AdultYears;
             return Math.Max(0, next * DemoSettlementHistory.DaysPerYear - _days);
         }
+    }
+
+    /// <summary>時-10：會讀或改世界的效果（選了要在世界剛好推進到這一刻時才發生），有這些效果的事件不先算。</summary>
+    private static readonly HashSet<string> WorldEffects = new(StringComparer.Ordinal)
+    {
+        "投身", "遷居", "通緝", "赦免", "身分", "降為", "建國", "登基", "開拓", "宣戰", "求和", "白和平", "投降", "勝利議和", "提拔", "廢黜", "大赦", "屠龍", "國策",
+        "起義", "安撫", "鎮壓", "民怨", "瘟疫爆發", "散播瘟疫", "遏止瘟疫", "發起聖戰", "加入騎士團", "離開騎士團", "違誓", "加入商會", "創立商會", "離開商會",
+        "進貨", "出貨", "跑商", "失去貨物", "投資", "撤資", "放貸", "囤糧", "開分號", "抄家", "進宮", "密謀", "動手", "刺殺", "落網", "劫掠", "討伐海怪", "私掠許可",
+        "招安", "船", "沉船", "學藝", "打造", "尋得傳說武具", "入教", "創教", "奪教", "叛教", "肅清當地邪教", "流浪商人", "交手", "收服", "叛逃", "贖罪", "昇神", "抽身",
+    };
+
+    /// <summary>時-10：結果文字會看世界的代換字（目前的君主、當地的騎士團與商會、大事線）。</summary>
+    private static readonly string[] WorldTexts = { "{君主}", "{統治者}", "{當地邪教}", "{騎士團}", "{商會}", "{大事", "{陣營}", "{對手}" };
+
+    /// <summary>時-10：這個選項會讀或改世界（戰鬥、上面那些效果、會看世界的代換字）。</summary>
+    private static bool TouchesWorld(LifeEventOption o)
+        => o.Foe is not null || o.Success.Concat(o.Failure).Any(x => WorldEffects.Contains(x.Key))
+            || WorldTexts.Any(t => o.SuccessText.Contains(t, StringComparison.Ordinal) || o.FailureText.Contains(t, StringComparison.Ordinal));
+
+    /// <summary>
+    /// 時-10（2026-12-28）：介面設成 true 時，<see cref="Choose"/> 只算這個選擇的結果就回來（<see cref="ProceedPending"/>），
+    /// 接下來的時光（推進世界、下一件事）留給 <see cref="Continue"/>——介面在播擲骰動畫、玩家讀結果的時候在背景呼叫它。結果和一次算完完全相同。
+    /// </summary>
+    public bool DeferProceed { get; set; }
+
+    private bool _proceedPending;
+
+    /// <summary>時-10：選擇的結果算好了，接下來的時光還沒算（要呼叫 <see cref="Continue"/>）。</summary>
+    public bool ProceedPending => _proceedPending;
+
+    /// <summary>時-10：算接下來的時光，回傳過場的文字（平靜時光的總結、近況…），<see cref="Prompt"/> 換成下一個畫面。</summary>
+    public IReadOnlyList<string> Continue()
+    {
+        if (!_proceedPending)
+            return Array.Empty<string>();
+        _proceedPending = false;
+        var result = new List<string>();
+        Proceed(result);
+        return result;
     }
 
     /// <summary>時-10：現在可以在背景先推進世界（還沒推進到 <see cref="PrepareTargetDays"/>）。</summary>
@@ -234,10 +279,13 @@ public sealed partial class LifeSession
     {
         if (Ended)
             throw new InvalidOperationException("這一生已經結束了。");
+        if (_proceedPending)
+            throw new InvalidOperationException("上一個選擇之後的時光還沒算（先呼叫 Continue）。");
         if (index < 0 || index >= Prompt.Choices.Count)
             throw new ArgumentOutOfRangeException(nameof(index), $"請選 1～{Prompt.Choices.Count}。");
         ChoicesMade++;
         var result = new List<string>();
+        var ranPeriod = false; // 選了人生重心：這一段已經過了，不留給 Continue（平靜時光的總結要寫在同一串文字裡）
         _split = false;
         OutcomeLines = 0;
         Rolls.Clear(); // 介-33
@@ -289,6 +337,7 @@ public sealed partial class LifeSession
             _wantFocusChange = false;
             Split(result); // 介-32：選了人生重心沒有「結果」，接著的這一段都是過場
             RunPeriod(result);
+            ranPeriod = true;
         }
         else if (_fight is not null)
         {
@@ -316,6 +365,11 @@ public sealed partial class LifeSession
             return result;
         }
         _fight = null;
+        if (DeferProceed && !ranPeriod)
+        {
+            _proceedPending = true; // 時-10：接下來的時光留給 Continue
+            return result;
+        }
         Proceed(result);
         return result;
     }

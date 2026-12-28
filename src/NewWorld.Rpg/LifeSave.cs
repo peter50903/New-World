@@ -311,7 +311,7 @@ public static class LifeSave
 public sealed partial class LifeSession
 {
     /// <summary>介-10：現在可以存檔嗎（成年後輪到選人生重心，或畫面上是一個還沒選的事件；童年與戰鬥中不存）。</summary>
-    public bool CanSave => !Ended && _childhood.Count == 0 && _fight is null && Age >= AdultYears
+    public bool CanSave => !Ended && !_proceedPending && _childhood.Count == 0 && _fight is null && Age >= AdultYears
         && (_choosingFocus && _current is null && _pending.Count == 0 || !_choosingFocus && _current is not null);
 
     internal LifeSaveData ToSaveData()
