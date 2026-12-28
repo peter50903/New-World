@@ -61,5 +61,11 @@ public sealed class StoryPriorityTests
         var echoes = LifeCatalog.Default.Events.Where(e => e.Id.StartsWith("EC", StringComparison.Ordinal)).ToList();
         Assert.True(echoes.Count >= 20);
         Assert.All(echoes, e => Assert.True(s.Fated(e), e.Id));
+        // 時-27：逃兵、叛徒、告密者的往事都有回聲事件，也都有選項會給這個記號。
+        foreach (var mark in new[] { "逃兵", "叛徒", "告密者" })
+        {
+            Assert.Contains(echoes, e => e.Conditions.Any(c => c.Key == "往事" && c.Value == mark));
+            Assert.Contains(LifeCatalog.Default.Events.SelectMany(e => e.Options), o => o.Success.Concat(o.Failure).Any(f => f.Key == "標記" && f.Target == mark));
+        }
     }
 }

@@ -78,6 +78,9 @@ public sealed class ArcTests
         Assert.Equal(2, s.ArcMeritNow);
         Assert.True(s.HoldsForTest("線上戰功>=2"));
         Assert.Contains("倒戈", s.Character.Flags);
+        // 時-27：倒戈的人記下「叛徒」，幾年後舊日的同伴才會找上門（不是當下就來）。
+        Assert.Contains("叛徒", s.Character.Flags);
+        Assert.False(s.HoldsForTest("往事:叛徒"));
         s.Character.Gold = 50;
         s.ApplyForTest("抽身:投降");
         Assert.Null(s.Arc);
@@ -89,6 +92,8 @@ public sealed class ArcTests
         t.ApplyForTest("抽身:逃走");
         Assert.Null(t.Arc);
         Assert.Contains(t.Character.Wanted, w => w.Realm == realm);
+        Assert.Contains("逃兵", t.Character.Flags);
+        Assert.False(t.HoldsForTest("往事:逃兵"));
     }
 
     [Fact]
