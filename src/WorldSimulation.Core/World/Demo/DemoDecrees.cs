@@ -109,7 +109,13 @@ public enum DemoDecreeKind
     Suppress = 34,
 
     /// <summary>New-World 線-4：戰功——玩家在大事線裡替一方立了功（聚落欄＝那一方：戰爭是國度的頂層聚落，內戰是起兵的首領或國君）；那一方一段時間交戰的殺傷加重（<see cref="DemoTrade.AidPercent"/>）。</summary>
-    WarAid = 35
+    WarAid = 35,
+
+    /// <summary>New-World 局-6：守夜隊——那個聚落的人組起了守夜隊，一段時間（<see cref="DemoDecree.TempWatchWeeks"/> 週）對魔物的守方戰力加 <see cref="DemoDecree.TempWatchPercent"/> 個百分點。</summary>
+    Watch = 36,
+
+    /// <summary>New-World 局-6：帶頭重建——那個聚落一段時間（<see cref="DemoDecree.TempRebuildWeeks"/> 週）施工的工時多 <see cref="DemoDecree.TempRebuildPercent"/>%，毀損的建築修得快。</summary>
+    Rebuild = 37,
 }
 
 /// <summary>
@@ -136,6 +142,25 @@ public sealed record DemoDecree(int Week, DemoDecreeKind Kind, int SettlementId,
     /// 怨-3：安撫之後領主忠誠加多少（<see cref="TempShortWeeks"/> 週內）。
     /// </summary>
     public const int TempUnrestLoyalty = -25, TempAppeaseLoyalty = 10;
+
+    /// <summary>【TEMP】New-World 局-6：守夜隊對魔物的守方戰力加成（百分點）與持續週數；帶頭重建多幾 % 工時與持續週數。</summary>
+    public const int TempWatchPercent = 30, TempWatchWeeks = 52, TempRebuildPercent = 100, TempRebuildWeeks = 52;
+
+    /// <summary>New-World 局-6：某聚落某週有沒有還在效力內的守夜隊、帶頭重建（從新到舊找，超過期限就停）。</summary>
+    public static bool Active(IReadOnlyList<DemoDecree> decrees, DemoDecreeKind kind, int settlementId, int week, int weeks)
+    {
+        for (var i = decrees.Count - 1; i >= 0; i--)
+        {
+            var d = decrees[i];
+            if (d.Week > week)
+                continue;
+            if (week - d.Week >= weeks)
+                return false; // 詔令只追加、舊的在前：再往前都更舊
+            if (d.Kind == kind && d.SettlementId == settlementId)
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>New-World 怨-3：這些詔令讓同一個聚落之前的民怨平息。</summary>
     public static bool Calms(DemoDecreeKind kind) => kind is DemoDecreeKind.Appease or DemoDecreeKind.Suppress or DemoDecreeKind.Depose;
