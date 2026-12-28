@@ -289,7 +289,10 @@ public sealed partial class LifeSession
             case "逃走":
                 result.Add(Arcs.Soldier(a.Side) ? "你丟下兵器，趁夜離開了。" : "你收拾了家當，離開這片亂局。");
                 if (Arcs.Soldier(a.Side))
+                {
                     Apply(new LifeEffect("通緝", "", 0), result);
+                    Apply(new LifeEffect("標記", "逃兵", 0), result); // 時-27：逃兵的往事
+                }
                 Apply(new LifeEffect("遷居", "他國", 0), result);
                 Character.Biography.Add($"{Age} 歲：從{a.Kind}裡逃走了。");
                 CloseArc(result);
@@ -308,12 +311,13 @@ public sealed partial class LifeSession
                 a.MeritAtStart += ArcMeritNow - ArcMeritNow / 2;
                 a.Aids = Math.Min(a.Aids, ArcMeritNow / Arcs.TempAidMerit);
                 Character.Flags.Add("倒戈");
+                Apply(new LifeEffect("標記", "叛徒", 0), result); // 時-27：舊日的同伴記得
                 Character.Biography.Add($"{Age} 歲：在{a.Kind}裡倒戈，改投{other}。");
                 break;
             case "倒戈" when a.Kind == "戰爭" && a.Side is not "後方":
                 result.Add("你帶著打探到的消息，投向了敵軍。");
                 Apply(new LifeEffect("通緝", "", 0), result);
-                Character.Flags.Add("叛徒");
+                Apply(new LifeEffect("標記", "叛徒", 0), result); // 時-27：記下拿到的日子
                 Character.Biography.Add($"{Age} 歲：在戰爭裡投敵。");
                 CloseArc(result);
                 break;
