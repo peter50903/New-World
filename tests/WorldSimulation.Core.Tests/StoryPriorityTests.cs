@@ -68,4 +68,26 @@ public sealed class StoryPriorityTests
             Assert.Contains(LifeCatalog.Default.Events.SelectMany(e => e.Options), o => o.Success.Concat(o.Failure).Any(f => f.Key == "標記" && f.Target == mark));
         }
     }
+
+    [Fact]
+    public void ParentsAliveConditionAndDeathEffect()
+    {
+        // 15-1（2026-12-28）：父親=在世|過世、母親=在世|過世；過世:父親 真的記成去世、寫進生平。
+        LifeSession? s = null;
+        for (ulong start = 1; start <= 8 && s is null; start++)
+        {
+            var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
+            var t = LifeSession.Start(NewLifeStarter.Start(options), options);
+            if (t.Character.People.Any(p => p.Alive && p.Kin == "父親"))
+                s = t;
+        }
+        Assert.NotNull(s);
+        Assert.True(s!.HoldsForTest("父親=在世"));
+        Assert.False(s.HoldsForTest("父親=過世"));
+        s.ApplyForTest("過世:父親");
+        Assert.True(s.HoldsForTest("父親=過世"));
+        Assert.DoesNotContain(s.Character.People, p => p.Alive && p.Kin == "父親");
+        Assert.Contains(s.Character.Biography, line => line.Contains("父親", StringComparison.Ordinal) && line.Contains("過世", StringComparison.Ordinal));
+        s.ApplyForTest("過世:父親"); // 已經過世：沒有作用
+    }
 }

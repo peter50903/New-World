@@ -1594,6 +1594,12 @@ public sealed partial class LifeSession
                     result.Add("你的通緝令撤銷了。");
                 }
                 break;
+            case "過世" when c.People.FirstOrDefault(p => p.Alive && p.Kin == effect.Target) is { } parent: // 15-1：事件寫到父母去世
+                PersonDies(parent, "過世", result, quiet: true);
+                c.Biography.Add($"{Age} 歲：{effect.Target}{parent.Name}過世了。");
+                break;
+            case "過世":
+                break;
             case "遷居":
                 if (Places.Destination(World, Here, c.Birth.SettlementId, c.Birth.Race, effect.Target, Next) is { } to)
                 {
@@ -1765,6 +1771,7 @@ public sealed partial class LifeSession
             "列國" => World.Era == DemoEra.Hope ? "否" : "是", // 權-14：希望時代還沒有國家，沒有戰爭
             "交戰" => RealmTop is { } fightTop && World.Realms().Wars.Values.Any(w => w.AttackerId == fightTop || w.DefenderId == fightTop) ? "是" : "否",
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
+            "父親" or "母親" => c.People.Any(p => p.Alive && p.Kin == condition.Key) ? "在世" : "過世", // 15-1：父母還在不在
             "重心" => _focus ?? "",
             _ => null,
         };
