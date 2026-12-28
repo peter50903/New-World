@@ -35,6 +35,12 @@ public sealed partial class LifeSession
     /// </summary>
     public const int TempLastingDays = 365, TempMildDropPercent = 30, TempStrongDropPercent = 70, TempStrongFlagRestDays = 365, TempWarCloseCells = 1;
 
+    /// <summary>
+    /// 【TEMP】局-2（2026-12-28 事件檢查：國政動盪的日常一半以上的人生都會遇到）：輕微（遠方、背景）的時局事件，
+    /// 一段裡只有這個機率佔優先名額；沒佔到的和平淡事件一起照權重抽。強烈（就在身邊）的時局照舊優先。
+    /// </summary>
+    public const int TempMildSituationPercent = 35;
+
     /// <summary>時-22：世界記號帶出、還沒過期的時局（「類:級」→ 到哪一天為止）。</summary>
     private readonly Dictionary<string, int> _situationUntil = new(StringComparer.Ordinal);
 
@@ -105,6 +111,18 @@ public sealed partial class LifeSession
 
     /// <summary>時-22：最強的一級（0 無、1 輕微、2 強烈）。</summary>
     internal int SituationLevel => Situations().Values.DefaultIfEmpty(0).Max();
+
+    /// <summary>局-2：這個時局事件現在算輕微還是強烈——看它條件裡的時局類現在是哪一級（寫了 `時局=強烈` 就是強烈；沒寫類就看整體）。</summary>
+    private int SituationLevelOf(LifeEvent e)
+    {
+        if (e.Conditions.Any(c => c is { Key: "時局", Op: "=", Value: "強烈" }))
+            return 2;
+        var kinds = e.Conditions.Where(c => c is { Key: "時局類", Op: "=" }).SelectMany(c => c.Value.Split('|')).ToList();
+        if (kinds.Count == 0)
+            return SituationLevel;
+        var now = Situations();
+        return kinds.Select(k => now.GetValueOrDefault(k)).Max();
+    }
 
     /// <summary>時-22：所在地的國度正在打仗。</summary>
     private bool HomeAtWar()
