@@ -5,7 +5,7 @@ using WorldSimulation.Core.World.Demo;
 namespace WorldSimulation.ObserverCli;
 
 /// <summary>
-/// 參-11：自動試玩。用法：--playtest [--lives N] [--seed S] [--map small|large|vast] [--years N] [--parallel N] [--out 報告.md]
+/// 參-11：自動試玩。用法：--playtest [--lives N] [--seed S] [--map small|large|vast] [--years N] [--parallel N] [--library 世界庫資料夾] [--out 報告.md]
 /// 印出一行摘要；有 --out 就寫出完整報告（Markdown）。有崩潰時結束碼 1。
 /// </summary>
 public static class PlaytestCommand
@@ -53,21 +53,38 @@ public static class PlaytestCommand
                     options = options with { Parallel = parallel };
                     i++;
                     break;
+                case "--library" when value is not null: // 參-25：從世界庫開始
+                    options = options with { LibraryDir = value };
+                    i++;
+                    break;
                 case "--out" when value is not null:
                     outPath = value;
                     i++;
                     break;
                 default:
-                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--generations 1～50] [--parallel 1～16] [--out 報告.md]");
+                    output.WriteLine("用法：--playtest [--lives 1～100000] [--seed 非負整數] [--map small|large|vast] [--years 1～1000] [--live] [--rulers] [--periods 0～1000] [--generations 1～50] [--parallel 1～16] [--library 世界庫資料夾] [--out 報告.md]");
                     return 2;
             }
         }
-        var report = Playtest.Run(options, progress: i =>
+        if (options.LibraryDir is { } dir)
+        {
+            try
+            {
+                Playtest.FindLibraryWorld(dir, options.Seed); // 參-25：先確認世界庫有這個種子
+            }
+            catch (FileNotFoundException e)
+            {
+                output.WriteLine(e.Message);
+                return 2;
+            }
+        }
+        var report = Playtest.Run(options, progress: Progress);
+        void Progress(int i)
         {
             // 參-23：平行跑時 i＝跑完的人生數；一個一個跑時＝開始第 i 個之前已跑完的數。
             if (i > 0 && (options.Live ? i % 5 == 0 : i % 100 == 0))
                 output.WriteLine($"……已模擬 {i} 個人生");
-        });
+        }
         output.WriteLine(report.Summary);
         if (outPath is not null)
         {
