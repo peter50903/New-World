@@ -816,6 +816,28 @@ def cmd_nocost(c, a):
     return 0
 
 
+# 參-24 銜接檢查器「開頭沒交代你為什麼在這裡」的同一套判斷（Coherence.cs），不用跑人生就能列出全部。
+COMES_TO_YOU = ("上門", "來到", "找上", "登門", "敲門", "捎信", "送來", "傳來", "來找", "帶來", "貼著", "貼出", "家裡", "父親", "母親", "祖母", "祖父", "傳遍", "招人", "召集")
+
+
+def cmd_openings(c, a):
+    """15-1：第一句沒有「你」、也不是事情找上門、世界大事、家裡的事的事件（銜接檢查器只列遇到的，這裡列全部）。"""
+    found = []
+    for eid, e in c.events.items():
+        text = (e.get("內容") or "").strip()
+        first = re.split("[。！？]", text)[0]
+        cond = e.get("條件") or ""
+        if re.search(r"(^|;)(世界|瘟疫|時局|時局類|民怨)", cond):
+            continue
+        if "你" in first or first.startswith("{") or any(w in first for w in COMES_TO_YOU):
+            continue
+        found.append(f"{eid}〈{e.get('標題', '')}〉〔{e.get('階段', '')}〕　{first[:40]}")
+    for line in found:
+        print(line)
+    print(f"共 {len(found)} 個。")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="遊戲內容的查詢、影響範圍與目錄（參-22）")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -832,12 +854,13 @@ def main(argv=None):
     sub.add_parser("marks")
     sub.add_parser("promises")
     sub.add_parser("nocost")
+    sub.add_parser("openings")
     sub.add_parser("talents")
     p = sub.add_parser("catalog")
     p.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     c = Content()
-    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "promises": cmd_promises, "nocost": cmd_nocost, "talents": cmd_talents}[a.cmd](c, a)
+    return {"find": cmd_find, "show": cmd_show, "refs": cmd_refs, "series": cmd_series, "check": cmd_check, "catalog": cmd_catalog, "marks": cmd_marks, "promises": cmd_promises, "nocost": cmd_nocost, "openings": cmd_openings, "talents": cmd_talents}[a.cmd](c, a)
 
 
 if __name__ == "__main__":
