@@ -1944,6 +1944,7 @@ public sealed partial class LifeSession
             // 承-3、承-5：活著的子女與繼承人。
             $"子女：{(LivingChildren.Count == 0 ? "無" : string.Join("、", LivingChildren.Select(k => $"{k.Name}（{(k.Sex == DemoTempSex.Female ? "女" : "男")}，{AgeOf(k)} 歲{(k == LawHeir ? "，繼承人" : "")}）")))}",
         };
+        lines.AddRange(PeopleEpilogue()); // 承-24
         lines.AddRange(DeedLines()); // 業-4、業-5
         lines.Add("");
         lines.Add("── 生平 ──");

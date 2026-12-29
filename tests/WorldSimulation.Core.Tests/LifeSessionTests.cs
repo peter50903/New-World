@@ -104,6 +104,10 @@ public sealed class LifeSessionTests
         Assert.True(life.ChoicesMade > 10);
         Assert.StartsWith("0 歲：出生於", life.Character.Biography[0], StringComparison.Ordinal);
         Assert.Contains(life.Prompt.Lines, l => l.Contains("享年", StringComparison.Ordinal));
+        // 承-24：有重要的人（配偶、旅伴、摯友…）時，結算畫面寫出他們後來怎麼了，放在偉業之前。
+        var epilogue = life.Prompt.Lines.ToList().IndexOf("── 身邊的人 ──");
+        if (epilogue >= 0)
+            Assert.True(epilogue < life.Prompt.Lines.ToList().IndexOf("── 偉業 ──"));
         Assert.All(life.Character.Abilities, a => Assert.InRange(a, 0, life.Character.ScoreCap(LifeCatalog.Default))); // 判-8：上限看位階（英雄 119…）
 
         var (again, logAgain) = PlayWholeLife(1);
