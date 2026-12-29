@@ -29,7 +29,7 @@ public sealed class TroubleTests
         Assert.False(LifeSession.Important(friend));
         friend.Relation = "摯友";
         Assert.True(LifeSession.Important(friend));
-        Assert.Equal("被關進了大牢", LifeSession.TroubleText("入獄"));
+        Assert.Equal("被關進了地牢", LifeSession.TroubleText("入獄"));
     }
 
     [Fact]

@@ -101,7 +101,10 @@ public sealed partial class LifeSession
                 result.Add($"{lost.Name}也染上了瘟疫，沒能熬過去。");
             Hurt(Plague.TempSickHealth, "死於瘟疫", result);
             if (!c.Alive)
+            {
+                result.Add("你的燒一直沒有退。瘟疫一天比一天重，你再也沒能下床。"); // 疫-3：病死要交代
                 return;
+            }
             if (Next(100) < Plague.TempRecoverPercent)
             {
                 c.Flags.Remove("染疫");

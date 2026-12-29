@@ -25,6 +25,9 @@ public sealed class WorldNewsTextTests
         Assert.Equal("地震", WorldNewsText.Disaster(E(DemoSettlementEventKind.Earthquake, "大地震動，房舍倒塌，2 人罹難")));
         Assert.Equal("洪水", WorldNewsText.Disaster(E(DemoSettlementEventKind.Flood, "河水暴漲")));
         Assert.Equal("災難", WorldNewsText.Disaster(null));
+        // 2026-12-29：「佔」統一成「占」；國度和城同名時不寫兩次。
+        Assert.Equal("托爾菲爾的軍隊占領了澤恩丘",
+            WorldNewsText.For(E(DemoSettlementEventKind.Occupied, "托爾菲爾的軍隊佔領了澤恩丘的澤恩丘（圍城 6 週）")));
     }
 
     [Fact]
