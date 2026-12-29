@@ -37,9 +37,12 @@ public sealed class CareerTests
         var knight = Adult("騎士");
         knight.ApplyForTest("身分:神職");
         Assert.Equal("騎士", knight.Character.Rank);
+        // 組-13：奴隸被組織收留就不再是奴隸，離開時是流民。
         var slave = Adult("奴隸");
         slave.ApplyForTest("加入商會");
-        Assert.Equal("奴隸", slave.Character.Rank);
+        Assert.Equal("商人", slave.Character.Rank);
+        slave.ApplyForTest("離開商會");
+        Assert.Equal("流民", slave.Character.Rank);
     }
 
     [Fact]
