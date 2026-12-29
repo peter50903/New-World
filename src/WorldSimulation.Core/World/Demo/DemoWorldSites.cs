@@ -357,6 +357,34 @@ public sealed class DemoWorldSites
     /// （<c>FoundedWeek &lt; week</c>），當時已成遺跡的（<c>RuinedWeek &lt; week</c>）才算遺跡。進行中的世界結果與 <see cref="SettlementAt"/> 相同；
     /// 讀檔驗證拿最後的聚落清單重算較早的週時，遺跡上後來重建的聚落不會被算進去。
     /// </summary>
+    private Dictionary<(int, int), List<DemoSettlement>>? _livingByCell;
+
+    /// <summary>
+    /// New-World 世-7 第五階段：<paramref name="range"/> 格（切比雪夫距離）內還有人住的聚落（不含遺跡），依格子索引；
+    /// 順序是格子的順序，不是編號順序，呼叫端自己決定怎麼挑。
+    /// </summary>
+    public IEnumerable<DemoSettlement> LivingWithin(int column, int row, int range)
+    {
+        if (_livingByCell is null)
+        {
+            var index = new Dictionary<(int, int), List<DemoSettlement>>(Settlements.Count);
+            foreach (var s in Settlements)
+            {
+                if (s.IsRuin)
+                    continue;
+                if (!index.TryGetValue((s.Column, s.Row), out var list))
+                    index[(s.Column, s.Row)] = list = new List<DemoSettlement>(1);
+                list.Add(s);
+            }
+            _livingByCell = index;
+        }
+        for (var dr = -range; dr <= range; dr++)
+            for (var dc = -range; dc <= range; dc++)
+                if (_livingByCell.TryGetValue((column + dc, row + dr), out var here))
+                    foreach (var s in here)
+                        yield return s;
+    }
+
     public DemoSettlement? SettlementAtWeek(int column, int row, int week)
     {
         if (_allByCell is null)
