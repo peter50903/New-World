@@ -253,6 +253,59 @@ public sealed partial class LifeSession
     /// <summary>人-8：正跟著你一起走的旅伴（記號「名字同行」）。</summary>
     private bool Traveling(Person p) => Character.Flags.Contains(p.Name + "同行");
 
+    /// <summary>【TEMP】人-8a：善惡變動多少以上旅伴才有反應；暗中惡行多少以上算出賣；同一位旅伴一年最多反應幾次。</summary>
+    internal const int TempReactMorality = 3, TempReactSecretEvil = 5, TempReactPerYear = 2;
+
+    /// <summary>人-8a：三位旅伴——同行記號、好感計數。</summary>
+    private static readonly (string Name, string Counter)[] Companions = { ("莉恩", "旅伴好感"), ("霍爾特", "霍爾特好感"), ("妮薇", "妮薇好感") };
+
+    /// <summary>人-8a：每位旅伴今年反應過幾次（第幾歲）。</summary>
+    private readonly Dictionary<string, (int Age, int Count)> _reacted = new(StringComparer.Ordinal);
+
+    /// <summary>測試用：人-8a 照效果字串看旅伴的反應。</summary>
+    internal List<string> CompanionsReactForTest(string effects)
+    {
+        var result = new List<string>();
+        CompanionsReact(LifeEffect.ParseList(effects, "測試"), result);
+        return result;
+    }
+
+    /// <summary>人-8a：旅伴看你在別的事件裡怎麼選（效果裡的善惡、勇敢、出賣、求知），好感跟著動。</summary>
+    private void CompanionsReact(IReadOnlyList<LifeEffect> effects, List<string> result)
+    {
+        var morality = effects.Where(x => x.Key == "善惡").Sum(x => x.Amount);
+        var courage = effects.Where(x => x.Key == "勇敢").Sum(x => x.Amount);
+        var betrayal = effects.Any(x => x.Key == "標記" && x.Target is "告密者" or "叛徒")
+            || effects.Where(x => x.Key == "暗中惡行").Sum(x => x.Amount) >= TempReactSecretEvil;
+        var learning = effects.Any(x => x.Key == "熟練" && x.Target is "奧秘" or "歷史" || x.Key == "屬性" && x.Target == "智力" && x.Amount > 0);
+        foreach (var (name, counter) in Companions)
+        {
+            if (!Character.Flags.Contains(name + "同行") || effects.Any(x => x.Key == "計數" && x.Target == counter))
+                continue;
+            if (!Character.People.Any(p => p.Alive && p.Name == name))
+                continue;
+            var (delta, line) = name switch
+            {
+                "莉恩" when morality <= -TempReactMorality => (-1, "莉恩看了你一眼，什麼也沒說。"),
+                "莉恩" when morality >= TempReactMorality => (1, "莉恩對你點了點頭。"),
+                "霍爾特" when betrayal => (-2, "霍爾特一整天沒跟你說話。"),
+                "霍爾特" when courage > 0 => (1, "霍爾特哼了一聲，算是讚許。"),
+                "妮薇" when morality <= -TempReactMorality => (-1, "妮薇別過頭去，指尖的火光暗了下來。"),
+                "妮薇" when learning => (1, "妮薇湊過來看，眼睛都亮了。"),
+                "妮薇" when morality >= TempReactMorality => (1, "妮薇對你笑了笑。"),
+                _ => (0, ""),
+            };
+            if (delta == 0)
+                continue;
+            var seen = _reacted.GetValueOrDefault(name);
+            if (seen.Age == Age && seen.Count >= TempReactPerYear)
+                continue;
+            _reacted[name] = (Age, seen.Age == Age ? seen.Count + 1 : 1);
+            Character.Counters[counter] = Character.Counters.GetValueOrDefault(counter) + delta;
+            result.Add($"{line}（{LifeText.Mark("人物", name)}的好感 {delta:+0;-0}）");
+        }
+    }
+
     /// <summary>人-3：一般的好感慢慢淡回去；朋友、對手、戀人看好感升級或結束。</summary>
     private void Fade(Person p, List<string> result)
     {

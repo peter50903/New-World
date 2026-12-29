@@ -1279,6 +1279,7 @@ public sealed partial class LifeSession
             Apply(new LifeEffect("打壞", "", 0), result); // 判-10：大失敗，材料全毀
         _forgeCritical = 0;
         _resolving = false;
+        CompanionsReact(success ? option.Success : option.Failure, result); // 人-8a
         RememberChoice(e, option); // 人-4
         // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
         Character.Recompute(Age, AdultYears, _catalog);

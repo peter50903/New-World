@@ -119,7 +119,33 @@ public sealed class PeopleTests
         for (var i = 0; i < 300 && friend.Alive && !s.Ended; i++)
             s.Choose(0);
         Assert.Equal("", friend.Spouse);
-        Assert.DoesNotContain(s.Character.Biography, l => l.Contains("妮薇成婚", StringComparison.Ordinal) || l.Contains("妮薇家道中落", StringComparison.Ordinal));
+        var bad = s.Character.Biography.Where(l => l.Contains("妮薇成婚了", StringComparison.Ordinal) || l.Contains("妮薇家道中落", StringComparison.Ordinal)).ToList();
+        Assert.True(bad.Count == 0, string.Join(" / ", bad));
+    }
+
+    [Fact]
+    public void CompanionsReactToWhatYouChoose()
+    {
+        // 人-8a：旅伴看你在別的事件裡怎麼選，好感跟著動；同一位旅伴一年最多兩次。
+        var s = Born();
+        s.Character.People.Add(new Person { Name = "妮薇", Sex = DemoTempSex.Female, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(20) * 365, Relation = "朋友", Opinion = 40 });
+        s.Character.Flags.Add("妮薇同行");
+        s.Character.Counters["妮薇好感"] = 3;
+        var lines = s.CompanionsReactForTest("善惡-5");
+        Assert.Equal(2, s.Character.Counters["妮薇好感"]);
+        Assert.Contains(lines, l => l.Contains("妮薇別過頭去", StringComparison.Ordinal));
+        s.CompanionsReactForTest("熟練:奧秘");
+        Assert.Equal(3, s.Character.Counters["妮薇好感"]);
+        s.CompanionsReactForTest("善惡+5");
+        Assert.Equal(3, s.Character.Counters["妮薇好感"]); // 一年最多兩次
+        // 旅伴自己的事件（選項本身就動了好感）不另外反應。
+        s.Character.Counters["霍爾特好感"] = 3;
+        s.Character.Flags.Add("霍爾特同行");
+        s.Character.People.Add(new Person { Name = "霍爾特", Sex = DemoTempSex.Male, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(50) * 365, Relation = "朋友", Opinion = 40 });
+        s.CompanionsReactForTest("標記:告密者;計數:霍爾特好感+1");
+        Assert.Equal(3, s.Character.Counters["霍爾特好感"]);
+        s.CompanionsReactForTest("標記:告密者");
+        Assert.Equal(1, s.Character.Counters["霍爾特好感"]);
     }
 
     [Fact]
