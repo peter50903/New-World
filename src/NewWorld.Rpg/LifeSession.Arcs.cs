@@ -269,8 +269,11 @@ public sealed partial class LifeSession
     /// <summary>線-6：這條線可以怎麼抽身（照順序）。</summary>
     private IReadOnlyList<string> ArcExits()
         => _arc is not { } a ? Array.Empty<string>()
-            : Arcs.Exits.Where(x => x != "投降" || Arcs.Rebel(a.Side)).Where(x => x != "倒戈" || a.Side is not ("中立" or "後方"))
+            : Arcs.Exits.Where(x => x != "投降" || Arcs.Rebel(a.Side)).Where(x => x != "倒戈" || a.Side is not ("中立" or "後方") && !a.Defected) // 線-6：倒戈只能一次
                 .Where(x => x != "逃走" || EscapeTo() is not null).ToList(); // 線-6：沒有別的國度可逃，就沒有「逃走」
+
+    /// <summary>測試用：線-6 現在可以怎麼抽身。</summary>
+    internal IReadOnlyList<string> ArcExitsForTest() => ArcExits();
 
     /// <summary>線-6：逃走要去的別國聚落（最近的一個；沒有＝null）。</summary>
     private int? EscapeTo() => Places.Destination(World, Here, Character.Birth.SettlementId, Character.Birth.Race, "他國", _ => 0);
@@ -315,9 +318,13 @@ public sealed partial class LifeSession
                 Character.Biography.Add($"{Age} 歲：在{a.Kind}裡投降了。");
                 CloseArc(result);
                 break;
+            case "倒戈" when a.Defected:
+                result.Add("你已經倒戈過一次了。兩邊都不會再相信你。"); // 線-6：倒戈只能一次
+                break;
             case "倒戈" when Arcs.Opposite(a.Side) is { } other:
                 result.Add($"你改投{other}。舊日的同伴從此把你當成叛徒。");
                 a.Side = other;
+                a.Defected = true;
                 a.MeritAtStart += ArcMeritNow - ArcMeritNow / 2;
                 a.Aids = Math.Min(a.Aids, ArcMeritNow / Arcs.TempAidMerit);
                 Character.Flags.Add("倒戈");
