@@ -45,7 +45,10 @@ public sealed partial class LifeSession
                 arc.Liege = struggle.LiegeId;
                 break;
             case "占領":
-                arc.Occupier = realm;
+                // 線-8：占領軍是誰——家鄉最近一次被攻陷、征服的攻方（人數欄＝攻方）；找不到才用目前的國度。
+                var week = WorldDay / 7;
+                arc.Occupier = World.SettlementEvents().LastOrDefault(e => e.SettlementId == Here && e.Week <= week && e.Count > 0 && e.Count != Here
+                    && e.Kind is DemoSettlementEventKind.Occupied or DemoSettlementEventKind.Conquered) is { } taken ? TopOf((int)taken.Count) : realm;
                 break;
             case "篡位":
                 arc.Seat = fold.Seat(realm);

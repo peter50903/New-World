@@ -27,7 +27,7 @@ public static partial class WorldNewsText
     private static string Fallback(DemoSettlementEventKind kind) => kind switch
     {
         DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterSwarm => "一大群魔物從荒野裡湧了出來",
-        DemoSettlementEventKind.DemonOccupied => "魔族的軍隊佔了附近的城",
+        DemoSettlementEventKind.DemonOccupied => "魔族的軍隊占了附近的城",
         DemoSettlementEventKind.DragonRaid or DemoSettlementEventKind.DragonOccupied => "龍在附近的山頭落了腳",
         _ => "出了大事",
     };
@@ -106,6 +106,8 @@ public static partial class WorldNewsText
         text = Coordinates().Replace(text, "");
         text = MonsterLevel().Replace(text, "怪物");
         text = NoKills().Replace(text, "");
+        text = text.Replace('佔', '占'); // 15-1 用詞一致：占領、占據
+        text = SameNameTwice().Replace(text, "$1"); // 國度和城同名時：「占領了澤恩丘的澤恩丘」→「占領了澤恩丘」
         return text.Trim().TrimEnd('，', '、', '；').Trim();
     }
 
@@ -126,6 +128,9 @@ public static partial class WorldNewsText
 
     /// <summary>史書裡待裁決數值的標記（拆開寫，免得被當成這個檔案自己的待裁決數值）。</summary>
     private const string PendingMark = "【" + "TE" + "MP】";
+
+    [GeneratedRegex(@"(\p{IsCJKUnifiedIdeographs}{2,6})的\1")]
+    private static partial Regex SameNameTwice();
 
     [GeneratedRegex(@"（[^（）]*\d[^（）]*）")]
     private static partial Regex DigitParens();
