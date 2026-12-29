@@ -490,6 +490,9 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】時-12：40 歲起每幾年健康上限 −1（態-2：上限改成約 30 之後，照比例三年一次）。</summary>
     public const int TempAgingHealthYears = 3;
 
+    /// <summary>【TEMP】態-17：通緝告示貼了幾年（人類年，照種族換算）沒再犯，就沒人記得了。</summary>
+    public const int TempWantedFadeYears = 15;
+
     /// <summary>
     /// 【TEMP】判-7：人類 50 歲起力量、敏捷、體質每五年 −1；60 歲起智力、感知、魅力每十五年 −1。時-12：40 歲起每三年健康上限 −1。
     /// 族-4：其他種族看相當的人類年齡，每多過一個「人類年」才算一次。
@@ -553,6 +556,25 @@ public sealed partial class LifeSession
     }
 
     /// <summary>時-7：世界事件找上玩家（統治者更替、家鄉成廢墟）。</summary>
+    /// <summary>態-17：告示貼了太久沒再犯，就沒人記得了（年數照種族壽命換算）。</summary>
+    private void ForgetOldWanted()
+    {
+        for (var i = Character.Wanted.Count - 1; i >= 0; i--)
+        {
+            var w = Character.Wanted[i];
+            if (w.Year == 0)
+                Character.Wanted[i] = w with { Year = Year };
+            else if (Year - w.Year >= Race.Years(TempWantedFadeYears))
+            {
+                Character.Wanted.RemoveAt(i);
+                Character.Flags.Add("通緝令作廢");
+                Character.Biography.Add($"{Age} 歲：多年過去，{Places.NameOf(World, w.Realm)}已經沒有人記得通緝你的告示了。");
+            }
+        }
+    }
+
+    internal void ForgetOldWantedForTest() => ForgetOldWanted();
+
     private void UpdateWorldFlags()
     {
         RollPursuit(); // 組-6：叛逃後的追兵
@@ -586,6 +608,7 @@ public sealed partial class LifeSession
             Character.Flags.Add("通緝令作廢");
             Character.Biography.Add($"{Age} 歲：{Places.NameOf(World, w.Realm)}改朝換代，通緝你的命令作廢了。");
         }
+        ForgetOldWanted();
         CollectWorldNews();
         // 怪-20：所在地附近有龍巢。
         if (NearestLair() is not null)
@@ -1613,10 +1636,16 @@ public sealed partial class LifeSession
                 break;
             case "通緝":
                 var realm = Places.RealmOf(World, Here);
-                if (!WantedHere)
+                if (WantedHere)
+                {
+                    // 態-17：又犯了案，告示重新貼過，從今年重新算起。
+                    var at = c.Wanted.FindIndex(w => w.Realm == realm);
+                    c.Wanted[at] = c.Wanted[at] with { Year = Year };
+                }
+                else
                 {
                     c.Wanted.RemoveAll(w => w.Realm == realm);
-                    c.Wanted.Add(new WantedRecord(realm, Places.RulerOf(World, realm)));
+                    c.Wanted.Add(new WantedRecord(realm, Places.RulerOf(World, realm), Year));
                     c.Biography.Add($"{Age} 歲：被{Places.NameOf(World, realm)}通緝。");
                     result.Add($"你被{LifeText.Mark("地點", Places.NameOf(World, realm))}通緝了。");
                 }

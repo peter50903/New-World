@@ -128,7 +128,7 @@ public sealed partial class LifeSession
         if (spared >= 0)
             Tally("私掠");
         c.Wanted.RemoveAll(w => w.Realm == realm);
-        c.Wanted.Add(new WantedRecord(realm, Places.RulerOf(World, realm)));
+        c.Wanted.Add(new WantedRecord(realm, Places.RulerOf(World, realm), Year));
         c.Biography.Add($"{Age} 歲：劫掠了{target.Name}，被{Places.NameOf(World, realm)}通緝。");
         result.Add($"你的人衝上了{LifeText.Mark("地點", target.Name)}的碼頭。{LifeText.Mark("地點", Places.NameOf(World, realm))}從此懸賞你的腦袋。");
         if (!FrozenWorld && Places.Living(World, target.Id))
