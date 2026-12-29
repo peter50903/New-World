@@ -230,7 +230,7 @@ public sealed partial class LifeSession
                         News(p, noble ? $"受封為{risen}" : $"在戰場上立了功，受封為{risen}", result);
                     }
                 }
-                else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸") && PNext(1000) < TempPeopleFallPermille && !HomeParent(p))
+                else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸" or "王族") && PNext(1000) < TempPeopleFallPermille && !HomeParent(p)) // 人-5：王族不會無緣無故流落街頭
                 {
                     p.RankBeforeFall = p.Rank;
                     p.Rank = "流民";
