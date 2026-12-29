@@ -45,7 +45,7 @@ public sealed partial class LifeSession
         new("攻破地城", false, "", s => s.Character.Counters.GetValueOrDefault("地城通關") > 0),
         new("開拓新城", false, "", s => s.Character.Counters.GetValueOrDefault("建城") > 0),
         new("傳奇之器", true, "得到了傳奇之器", s => s.Character.Items.Any(i => s._catalog.Glossary.TryGetValue(("道具", i), out var g) && g.Rarity is "傳說" or "神器")),
-        new("大法師", false, "", s => s.Character.Expertise.Contains("奧秘") && s.Character.Counters.GetValueOrDefault("施法") >= TempArchmageSpells),
+        new("大法師", false, "", s => s.Character.Expertise.Contains("奧秘") && s.Character.Counters.GetValueOrDefault("奧術") >= TempArchmageSpells),
         new("聖者", false, "", s => s.Character.Feats.Contains("聖者") || s.Character.Feats.Contains("大祭司")),
         new("化身為龍", true, "浴火化身為龍", s => s.Character.Feats.Contains("龍身")),
         new("成為真神", true, "登上神座，成為真神", s => s.Character.Feats.Contains("真神")),

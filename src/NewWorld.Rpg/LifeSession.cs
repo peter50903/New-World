@@ -1239,6 +1239,8 @@ public sealed partial class LifeSession
             var bonus = CheckTarget(e, rolled) - Bias(option) + (use is null ? 0 : UseBonus(use, rolled));
             if (rolled is "奧秘" or "宗教")
                 Tally("施法"); // 業-5
+            if (rolled == "奧秘")
+                Tally("奧術"); // 業-4：大法師只算奧術，不算禱告
             (success, _forgeCritical) = RollCheck(rolled, bonus, Versus(option).Dc, IsForge(option), result, OptionExtras(option, use, rolled), ChildExtra(e, rolled)); // 人-12
         }
         OnResolve?.Invoke(e, option, success);
