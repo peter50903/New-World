@@ -3,8 +3,9 @@ using WorldSimulation.Core.World.Demo;
 
 namespace NewWorld.Rpg;
 
-/// <summary>態-17 通緝的紀錄：被哪個國度（頂層聚落）通緝、當時的統治者是誰（統治者換人＝作廢）。</summary>
-public sealed record WantedRecord(int Realm, long Ruler);
+/// <summary>態-17 通緝的紀錄：被哪個國度（頂層聚落）通緝、當時的統治者是誰（統治者換人＝作廢）、
+/// 告示發出（或又犯案而重發）的世界年——太久沒再犯就沒人記得（0＝舊存檔，下次檢查時從當年算起）。</summary>
+public sealed record WantedRecord(int Realm, long Ruler, int Year = 0);
 
 /// <summary>態-17、態-18：所在地、國度與遷居。</summary>
 public static class Places

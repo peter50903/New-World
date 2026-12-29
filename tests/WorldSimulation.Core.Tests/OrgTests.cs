@@ -125,6 +125,26 @@ public sealed class OrgTests
     }
 
     [Fact]
+    public void AWantedNoticeIsForgottenAfterManyQuietYears()
+    {
+        // 態-17：告示貼了太久沒再犯就沒人記得；又犯案，從那年重新算起。
+        var s = Adult();
+        var fade = s.Race.Years(LifeSession.TempWantedFadeYears);
+        s.ApplyForTest("通緝");
+        Assert.True(s.HoldsForTest("通緝=此地"));
+        s.PassYearsForTest(fade - 1);
+        s.ForgetOldWantedForTest();
+        s.ApplyForTest("通緝");
+        s.PassYearsForTest(fade - 1);
+        s.ForgetOldWantedForTest();
+        Assert.True(s.HoldsForTest("通緝=此地"));
+        s.PassYearsForTest(2);
+        s.ForgetOldWantedForTest();
+        Assert.False(s.HoldsForTest("通緝=此地"));
+        Assert.Contains(s.Character.Biography, l => l.Contains("沒有人記得通緝你的告示", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void LoyaltySurvivesASave()
     {
         var s = Adult();
