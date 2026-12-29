@@ -31,7 +31,8 @@ public sealed partial class LifeSession
             return false;
         var recent = Race.Years(TempThreadYears) * DemoSettlementHistoryDays;
         return e.Conditions.Any(c => c.Key == "標記" && c.Value.Split('|').Any(v => _markDays.TryGetValue(v, out var day) && _days - day <= recent)
-            || c.Key == "人物");
+            || c.Key == "人物"
+            || c.Key == "通緝" && c.Value == "此地" && WantedHere); // 時-25：在這裡被通緝，追捕、懸賞的事會找上門
     }
 
     private const int DemoSettlementHistoryDays = WorldSimulation.Core.World.Demo.DemoSettlementHistory.DaysPerYear;

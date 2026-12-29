@@ -166,7 +166,8 @@ public static class Encounters
             if (a.Occasion == "敵意" && !b.Hostile || a.Occasion == "和平" && b.Hostile || b.Excluded.Contains(a.Name) || a.Name == "購買" && !b.Trades
                 || skip.Contains(a.Name)
                 || !b.Speaks && !MuteActions.Contains(a.Name) // 怪-10
-                || a.Name == "馴服" && b.Tame.Length == 0) // 怪-11
+                || a.Name == "馴服" && b.Tame.Length == 0 // 怪-11
+                || a.Name is "搶奪" or "偷竊" && b.Wealth == 0) // 行-8：身上沒有錢的對象，沒有東西可以搶、偷
                 continue;
             var at = $"{where} 行為「{a.Name}」";
             var conditions = LifeCondition.ParseList(Join(T(a.Conditions)), at);

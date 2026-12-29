@@ -9,6 +9,9 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】承-6：家族仇敵——父母惡名多少以上。</summary>
     public const int TempFeudFame = 5;
 
+    /// <summary>【TEMP】承-22：孩子幾歲（人類年，其他種族換算）算「懂事」——會吵著要東西、會帶玩伴回家、該請老師、該學手藝。</summary>
+    public const int TempSensibleChildYears = 6;
+
     /// <summary>玩家現在的世界日。</summary>
     public int WorldDay => checked(_birthWorldDay + _days);
 

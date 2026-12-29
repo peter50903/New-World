@@ -544,6 +544,14 @@ public sealed partial class LifeSession
         UpdateWorldFlags();
     }
 
+    /// <summary>態-18：所在地成了遺跡，流落到最近的有人聚落。</summary>
+    private void Flee()
+    {
+        int? Find(string where) => Places.Destination(World, Here, Character.Birth.SettlementId, Character.Birth.Race, where, Next);
+        if ((Find("鄰近") ?? Find("城市") ?? Find("遠方")) is { } refuge)
+            MoveTo(refuge, "流離失所");
+    }
+
     /// <summary>時-7：世界事件找上玩家（統治者更替、家鄉成廢墟）。</summary>
     private void UpdateWorldFlags()
     {
@@ -553,6 +561,8 @@ public sealed partial class LifeSession
         {
             foreach (var flag in ExtraWorldFlags?.Invoke() ?? Array.Empty<string>())
                 _worldFlags.Add(flag);
+            if (_worldFlags.Contains("家鄉成遺跡")) // 態-18：試玩器丟下的「家鄉成遺跡」也要真的流落到別處
+                Flee();
             NoteSituations(); // 時-22
             return;
         }
@@ -563,9 +573,7 @@ public sealed partial class LifeSession
         if (!Places.Living(World, Here))
         {
             _worldFlags.Add("家鄉成遺跡");
-            int? Find(string where) => Places.Destination(World, Here, Character.Birth.SettlementId, Character.Birth.Race, where, Next);
-            if ((Find("鄰近") ?? Find("城市") ?? Find("遠方")) is { } refuge)
-                MoveTo(refuge, "流離失所");
+            Flee();
         }
         var ruler = RulerId();
         if (_ruler != 0 && ruler != 0 && ruler != _ruler)
@@ -1483,6 +1491,18 @@ public sealed partial class LifeSession
                     c.Rank = effect.Target;
                     c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");
                     result.Add($"你的身分成了{effect.Target}。");
+                    // 組-12：當了兵就是進了軍隊（徵兵、應徵、被抓去充軍）；已經在傭兵團、騎士團的不算。
+                    if (effect.Target == "士兵" && !c.Flags.Contains("從軍") && !c.Flags.Contains("傭兵") && c.KnightOrder == 0)
+                    {
+                        NoteMark("從軍");
+                        c.Flags.Add("從軍");
+                    }
+                    // 態-24：淪為奴隸，身上的錢都被搜走。
+                    if (effect.Target == "奴隸" && c.Gold > 0)
+                    {
+                        result.Add($"你身上的 {c.Gold} 金幣都被搜走了。");
+                        c.Gold = 0;
+                    }
                     if (effect.Target is "流民" or "奴隸" && Loyal is { } formerOrg) // 組-11：落魄就離開組織
                     {
                         if (formerOrg.Name is not ("宮廷" or "騎士團" or "商會")) // 這三個離開時自己會寫一句
@@ -1721,6 +1741,7 @@ public sealed partial class LifeSession
             "子女" => LivingChildren.Count,
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
             "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3
+            "懂事的子女" => LivingChildren.Count(k => AgeOf(k) >= Race.Years(TempSensibleChildYears) && AgeOf(k) < AdultYears), // 承-22
             "殘疾" => c.Disabilities.Count,
             "船級" => Seafaring.Tier(c.Ship), // 海-2
             "騎士團階級" => OrderLevel, // 團-1
