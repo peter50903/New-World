@@ -1818,7 +1818,7 @@ public sealed partial class LifeSession
         return condition.Key switch
         {
             "標記" => c.Flags.Contains(condition.Value),
-            "往事" => c.Flags.Contains(condition.Value) && OldEnough(condition.Value), // 時-27
+            "往事" => c.Flags.Contains(condition.Value) && OldEnough(condition.Value) && !TooOld(condition.Value), // 時-27
             "無標記" => !c.Flags.Contains(condition.Value),
             "道具" => c.Items.Contains(condition.Value),
             "專長" => c.Feats.Contains(condition.Value),

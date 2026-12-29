@@ -579,7 +579,13 @@ public sealed partial class LifeSession
                 break;
             case "成婚":
                 if (Marry(p.Name, result)) // 承-9：和找上門的那個人成婚；承-14：信仰不允許就不成
+                {
                     Character.Flags.Add("已婚");
+                    // 承-23：同一個選項剛結識就成婚，畫面直接寫配偶，不先寫「（戀人）」。
+                    var met = result.FindLastIndex(l => l.Contains(p.Name, StringComparison.Ordinal) && l.Contains("（戀人）", StringComparison.Ordinal));
+                    if (met >= 0)
+                        result[met] = result[met].Replace("（戀人）", "（配偶）", StringComparison.Ordinal);
+                }
                 break;
             case "對方已婚":
                 // 承-18：找上門的那個人有另一半（沒有就給他一位）。

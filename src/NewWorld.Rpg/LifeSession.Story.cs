@@ -44,6 +44,13 @@ public sealed partial class LifeSession
     private bool OldEnough(string mark)
         => !_markDays.TryGetValue(mark, out var day) || _days - day >= Race.Years(TempEchoYears) * DemoSettlementHistoryDays;
 
+    /// <summary>【TEMP】時-27：往事最多隔幾年還會回來（真的年數，不換算種族——找上門的人多半是人類，四十年後多半已經老了、死了）。</summary>
+    public const int TempEchoMaxYears = 40;
+
+    /// <summary>時-27：這個記號拿到太久了，當年的人不會再找上門（舊存檔不知道哪天拿到的＝不算太久）。</summary>
+    private bool TooOld(string mark)
+        => _markDays.TryGetValue(mark, out var day) && _days - day > TempEchoMaxYears * DemoSettlementHistoryDays;
+
     /// <summary>時-25：記下拿到記號的日子。</summary>
     private void NoteMark(string mark) => _markDays[mark] = _days;
 
