@@ -272,4 +272,16 @@ public sealed class OrgTests
         s.Character.Children.Add(new ChildInfo { Name = "大孩子", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears - 2) * 365 });
         Assert.True(s.HoldsForTest("懂事的子女>=1"));
     }
+
+    [Fact]
+    public void ASlaveTakenInByAnOrganizationIsFree()
+    {
+        // 組-13：奴隸被組織收留就不再是奴隸，離開時回到流民。
+        var s = Adult();
+        s.Character.Rank = "奴隸";
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        Assert.NotEqual("奴隸", s.Character.Rank);
+        Assert.Equal("流民", s.Character.RankBefore["軍隊"]);
+    }
 }

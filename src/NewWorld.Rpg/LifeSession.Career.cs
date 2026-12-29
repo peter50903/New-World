@@ -35,6 +35,13 @@ public sealed partial class LifeSession
     private void JoinOrg(string org, List<string> result)
     {
         var c = Character;
+        // 組-13：奴隸被組織收留（騎士團收容逃奴…）就不再是誰的奴隸；離開時回到流民，不會回去當奴隸。
+        if (c.Rank == "奴隸" && !c.RankBefore.ContainsKey(org))
+        {
+            c.Rank = "流民";
+            c.Biography.Add($"{Age} 歲：被收留，不再是奴隸。");
+            result.Add("從今天起，你不再是誰的奴隸了。");
+        }
         if (!FreeCommoner(c.Rank) || c.RankBefore.ContainsKey(org))
             return;
         c.RankBefore[org] = c.Rank;

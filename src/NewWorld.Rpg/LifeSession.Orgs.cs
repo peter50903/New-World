@@ -122,7 +122,7 @@ public sealed partial class LifeSession
             _lastLeaveDay = _days;
             return;
         }
-        if (_days - _lastLeaveDay < Orgs.TempLeaveYears * DemoSettlementHistory.DaysPerYear)
+        if (_days - _lastLeaveDay < Race.Years(Orgs.TempLeaveYears) * DemoSettlementHistory.DaysPerYear) // 組-7：長壽的種族照比例隔得久一點
             return;
         _onLeave = true;
         _lastLeaveDay = _days;
