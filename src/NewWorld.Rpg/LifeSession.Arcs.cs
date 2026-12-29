@@ -269,7 +269,11 @@ public sealed partial class LifeSession
     /// <summary>線-6：這條線可以怎麼抽身（照順序）。</summary>
     private IReadOnlyList<string> ArcExits()
         => _arc is not { } a ? Array.Empty<string>()
-            : Arcs.Exits.Where(x => x != "投降" || Arcs.Rebel(a.Side)).Where(x => x != "倒戈" || a.Side is not ("中立" or "後方")).ToList();
+            : Arcs.Exits.Where(x => x != "投降" || Arcs.Rebel(a.Side)).Where(x => x != "倒戈" || a.Side is not ("中立" or "後方"))
+                .Where(x => x != "逃走" || EscapeTo() is not null).ToList(); // 線-6：沒有別的國度可逃，就沒有「逃走」
+
+    /// <summary>線-6：逃走要去的別國聚落（最近的一個；沒有＝null）。</summary>
+    private int? EscapeTo() => Places.Destination(World, Here, Character.Birth.SettlementId, Character.Birth.Race, "他國", _ => 0);
 
     private void ChooseArcLeave(int index, List<string> result)
     {
@@ -289,6 +293,9 @@ public sealed partial class LifeSession
             return;
         switch (how)
         {
+            case "逃走" when EscapeTo() is null:
+                result.Add("你想逃，可是四面八方都找不到別的國度可去，只好留了下來。"); // 線-6：不會「趁夜離開了」又留下來
+                break;
             case "逃走":
                 result.Add(Arcs.Soldier(a.Side) ? "你丟下兵器，趁夜離開了。" : "你收拾了家當，離開這片亂局。");
                 if (Arcs.Soldier(a.Side))
