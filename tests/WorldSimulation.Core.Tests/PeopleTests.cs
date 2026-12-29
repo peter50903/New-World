@@ -131,6 +131,9 @@ public sealed class PeopleTests
         s.Character.People.Add(new Person { Name = "妮薇", Sex = DemoTempSex.Female, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(20) * 365, Relation = "朋友", Opinion = 40 });
         s.Character.Flags.Add("妮薇同行");
         s.Character.Counters["妮薇好感"] = 3;
+        // 人-8：選一位熟人的事件（關係:朋友）不會選到正跟著你走的旅伴。
+        if (!s.Character.People.Any(p => p.Alive && p.Relation == "朋友" && p.Name != "妮薇"))
+            Assert.False(s.HoldsForTest("關係:朋友"));
         var lines = s.CompanionsReactForTest("善惡-5");
         Assert.Equal(2, s.Character.Counters["妮薇好感"]);
         Assert.Contains(lines, l => l.Contains("妮薇別過頭去", StringComparison.Ordinal));

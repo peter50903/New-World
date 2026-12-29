@@ -264,9 +264,10 @@ public sealed partial class LifeSession
         ("妮薇", "妮薇好感", new[] { "奧秘", "歷史" }),
     };
 
-    /// <summary>人-8b：這個檢定有沒有旅伴幫得上忙（正跟著你走、還活著、拿手；好幾位時取第一位）。</summary>
+    /// <summary>人-8b：這個檢定有沒有旅伴幫得上忙（正跟著你走、還活著、拿手；好幾位時取第一位）。事件寫的就是那位旅伴（勸她留下、她的私事）時，她不會幫你。</summary>
     private string? Helper(string? check)
-        => check is null ? null : Companions.Where(c => c.Skills.Contains(check) && Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name))
+        => check is null ? null : Companions.Where(c => c.Skills.Contains(check) && Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name)
+                && !(_current is { } e && (e.Text.Contains(c.Name, StringComparison.Ordinal) || e.Title.Contains(c.Name, StringComparison.Ordinal))))
             .Select(c => c.Name).FirstOrDefault();
 
     /// <summary>人-8a：每位旅伴今年反應過幾次（第幾歲）。</summary>
@@ -297,6 +298,7 @@ public sealed partial class LifeSession
         var courage = effects.Where(x => x.Key == "勇敢").Sum(x => x.Amount);
         var betrayal = effects.Any(x => x.Key == "標記" && x.Target is "告密者" or "叛徒")
             || effects.Where(x => x.Key == "暗中惡行").Sum(x => x.Amount) >= TempReactSecretEvil;
+        var slaving = effects.Any(x => x.Key == "身分" && x.Target == "奴隸商人"); // 人-8a：當了奴隸商人
         var learning = effects.Any(x => x.Key == "熟練" && x.Target is "奧秘" or "歷史" || x.Key == "屬性" && x.Target == "智力" && x.Amount > 0);
         foreach (var (name, counter, _) in Companions)
         {
@@ -306,6 +308,8 @@ public sealed partial class LifeSession
                 continue;
             var (delta, line) = name switch
             {
+                "莉恩" when slaving => (-3, "莉恩把琴收了起來，一整晚都沒有彈。"),
+                "妮薇" when slaving => (-3, "妮薇看著你很久：「塔裡的人，也是這樣看我們的。」"),
                 "莉恩" when morality <= -TempReactMorality => (-1, "莉恩看了你一眼，什麼也沒說。"),
                 "莉恩" when morality >= TempReactMorality => (1, "莉恩對你點了點頭。"),
                 "霍爾特" when betrayal => (-2, "霍爾特一整天沒跟你說話。"),
@@ -540,6 +544,7 @@ public sealed partial class LifeSession
         if (relations.Count == 0 && states.Count == 0 && names.Count == 0 && harem.Count == 0)
             return;
         var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name)
+                && (relations.Count == 0 || names.Count > 0 || !Traveling(p)) // 人-8：寫「你去看{人物}」的朋友事件不會選到正跟著你走的旅伴
                 && harem.All(h => Intimacy(p, h.Key, h.Value)))
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
         if (candidates.Count == 0)
@@ -596,8 +601,9 @@ public sealed partial class LifeSession
         if (condition.Key == "人物")
             return LivingPeople.Any(p => p.Name == condition.Value); // 人-8
         var set = condition.Value.Split('|');
-        var any = LivingPeople.Any(p => set.Contains(p.Relation));
-        return condition.Key == "關係" ? any : !any;
+        if (condition.Key == "關係")
+            return LivingPeople.Any(p => set.Contains(p.Relation) && !Traveling(p)); // 人-8：和 Bind 一致
+        return !LivingPeople.Any(p => set.Contains(p.Relation));
     }
 
     /// <summary>人-3、人-2、人-5：作用在找上門的那個人身上的效果。</summary>
