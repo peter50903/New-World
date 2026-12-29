@@ -146,6 +146,12 @@ public sealed class PeopleTests
         Assert.Equal(3, s.Character.Counters["霍爾特好感"]);
         s.CompanionsReactForTest("標記:告密者");
         Assert.Equal(1, s.Character.Counters["霍爾特好感"]);
+        // 人-8b：旅伴幫忙拿手的檢定。
+        Assert.Equal("妮薇", s.HelperForTest("奧秘"));
+        Assert.Equal("霍爾特", s.HelperForTest("威嚇"));
+        Assert.Null(s.HelperForTest("巧手"));
+        s.Character.Flags.Remove("妮薇同行");
+        Assert.Null(s.HelperForTest("奧秘"));
     }
 
     [Fact]

@@ -253,14 +253,34 @@ public sealed partial class LifeSession
     /// <summary>人-8：正跟著你一起走的旅伴（記號「名字同行」）。</summary>
     private bool Traveling(Person p) => Character.Flags.Contains(p.Name + "同行");
 
-    /// <summary>【TEMP】人-8a：善惡變動多少以上旅伴才有反應；暗中惡行多少以上算出賣；同一位旅伴一年最多反應幾次。</summary>
-    internal const int TempReactMorality = 3, TempReactSecretEvil = 5, TempReactPerYear = 2;
+    /// <summary>【TEMP】人-8a：善惡變動多少以上旅伴才有反應；暗中惡行多少以上算出賣；同一位旅伴一年最多反應幾次；人-8b：旅伴幫忙的檢定加值。</summary>
+    internal const int TempReactMorality = 3, TempReactSecretEvil = 5, TempReactPerYear = 2, TempCompanionHelp = 2;
 
-    /// <summary>人-8a：三位旅伴——同行記號、好感計數。</summary>
-    private static readonly (string Name, string Counter)[] Companions = { ("莉恩", "旅伴好感"), ("霍爾特", "霍爾特好感"), ("妮薇", "妮薇好感") };
+    /// <summary>人-8a、人-8b：三位旅伴——同行記號、好感計數、拿手的檢定。</summary>
+    private static readonly (string Name, string Counter, string[] Skills)[] Companions =
+    {
+        ("莉恩", "旅伴好感", new[] { "表演", "說服" }),
+        ("霍爾特", "霍爾特好感", new[] { "威嚇", "運動", "求生" }),
+        ("妮薇", "妮薇好感", new[] { "奧秘", "歷史" }),
+    };
+
+    /// <summary>人-8b：這個檢定有沒有旅伴幫得上忙（正跟著你走、還活著、拿手；好幾位時取第一位）。</summary>
+    private string? Helper(string? check)
+        => check is null ? null : Companions.Where(c => c.Skills.Contains(check) && Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name))
+            .Select(c => c.Name).FirstOrDefault();
 
     /// <summary>人-8a：每位旅伴今年反應過幾次（第幾歲）。</summary>
     private readonly Dictionary<string, (int Age, int Count)> _reacted = new(StringComparer.Ordinal);
+
+    /// <summary>人-8b：重心選單的狀態列寫出正跟著你走的旅伴（沒有＝空字串）。</summary>
+    private string TravelingWith()
+    {
+        var names = Companions.Where(c => Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name)).Select(c => c.Name).ToList();
+        return names.Count == 0 ? "" : $"｜同行：{string.Join("、", names)}";
+    }
+
+    /// <summary>測試用：人-8b 這個檢定誰幫得上忙。</summary>
+    internal string? HelperForTest(string check) => Helper(check);
 
     /// <summary>測試用：人-8a 照效果字串看旅伴的反應。</summary>
     internal List<string> CompanionsReactForTest(string effects)
@@ -278,7 +298,7 @@ public sealed partial class LifeSession
         var betrayal = effects.Any(x => x.Key == "標記" && x.Target is "告密者" or "叛徒")
             || effects.Where(x => x.Key == "暗中惡行").Sum(x => x.Amount) >= TempReactSecretEvil;
         var learning = effects.Any(x => x.Key == "熟練" && x.Target is "奧秘" or "歷史" || x.Key == "屬性" && x.Target == "智力" && x.Amount > 0);
-        foreach (var (name, counter) in Companions)
+        foreach (var (name, counter, _) in Companions)
         {
             if (!Character.Flags.Contains(name + "同行") || effects.Any(x => x.Key == "計數" && x.Target == counter))
                 continue;
