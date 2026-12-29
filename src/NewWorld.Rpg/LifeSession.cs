@@ -1510,6 +1510,7 @@ public sealed partial class LifeSession
                     c.Rank = promoted;
                     c.Biography.Add($"{Age} 歲：受封為{promoted}。");
                     result.Add($"你受封為{promoted}。");
+                    KnightedInOrder(result); // 團-1
                 }
                 break;
             case "身分" or "降為":
@@ -1521,6 +1522,7 @@ public sealed partial class LifeSession
                     c.Rank = effect.Target;
                     c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");
                     result.Add($"你的身分成了{effect.Target}。");
+                    KnightedInOrder(result); // 團-1
                     // 組-12：當了兵就是進了軍隊（徵兵、應徵、被抓去充軍）；已經在傭兵團、騎士團的不算。
                     if (effect.Target == "士兵" && !c.Flags.Contains("從軍") && !c.Flags.Contains("傭兵") && c.KnightOrder == 0)
                     {

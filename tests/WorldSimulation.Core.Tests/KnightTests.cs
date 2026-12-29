@@ -111,6 +111,27 @@ public sealed class KnightTests
     }
 
     [Fact]
+    public void KnightedInsideTheOrderBecomesAnOrderKnight()
+    {
+        // 團-1（2026-12-29）：侍從在騎士團裡受封騎士，騎士團也承認是騎士團騎士，不再遇到〈侍從的日子〉。
+        foreach (var start in new ulong[] { 3, 5, 8, 11, 13, 17, 19, 23, 29, 31 })
+        {
+            var s = Adult(start);
+            if (s.World.Culture.Faith.MainFaithOf(s.Here) is null || s.Character.Flags.Contains("已婚") || !SocialRank.Expand("平民").Contains(s.Character.Rank))
+                continue;
+            s.ApplyForTest("加入騎士團");
+            if (!s.HoldsForTest("騎士團=任何"))
+                continue;
+            Assert.True(s.HoldsForTest("騎士團階級<=1"));
+            var lines = s.ApplyForTest("身分:騎士");
+            Assert.True(s.HoldsForTest("騎士團階級>=2"), string.Join(" / ", lines));
+            Assert.Contains(lines, l => l.Contains("騎士團的騎士", StringComparison.Ordinal));
+            return;
+        }
+        throw new InvalidOperationException("找不到所在地有信仰的人生。");
+    }
+
+    [Fact]
     public void ChastityAndPovertyAreKept()
     {
         var s = Squire();
