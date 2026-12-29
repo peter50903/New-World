@@ -43,6 +43,10 @@ public sealed class ArcTests
         // 已經在線上時再投身沒有作用。
         s.ApplyForTest("投身:戰爭:上前線");
         Assert.Equal("內戰", s.Arc!.Kind);
+        // 線-6：倒戈到忠臣之後不能再倒戈、忠臣不能投降；沒有別的國度可逃時，選單就不列抽身而退。
+        s.ApplyForTest("抽身:倒戈");
+        s.OpenFocusMenuForTest();
+        Assert.Equal(s.Arc!.Side == "忠臣" && s.ArcExitsForTest().Count == 0, !s.Prompt.Choices.Any(c => c.Text.Contains(Arcs.LeaveFocus, StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -81,6 +85,9 @@ public sealed class ArcTests
         // 時-27：倒戈的人記下「叛徒」，幾年後舊日的同伴才會找上門（不是當下就來）。
         Assert.Contains("叛徒", s.Character.Flags);
         Assert.False(s.HoldsForTest("往事:叛徒"));
+        // 線-6：同一條線只能倒戈一次，不會再倒戈回忠臣那一邊。
+        s.ApplyForTest("抽身:倒戈");
+        Assert.Equal("叛軍", s.Arc!.Side);
         s.Character.Gold = 50;
         s.ApplyForTest("抽身:投降");
         Assert.Null(s.Arc);

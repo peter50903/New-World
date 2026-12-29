@@ -124,6 +124,9 @@ public sealed class ArcState
     /// <summary>線-4：寫回世界幾次了。</summary>
     public int Aids { get; set; }
 
+    /// <summary>線-6：在這條線裡倒戈過了（不能再倒戈回去）。</summary>
+    public bool Defected { get; set; }
+
     /// <summary>線-3：這條線出現過的事件。</summary>
     public List<string> Seen { get; set; } = new();
 }

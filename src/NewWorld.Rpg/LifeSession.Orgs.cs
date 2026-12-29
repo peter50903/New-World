@@ -68,7 +68,7 @@ public sealed partial class LifeSession
             return false; // 態-22：傷還沒好
         // 線-2：投身大事時只剩它和抽身而退；不在線上時沒有這兩個。
         if (_arc is not null)
-            return f.Name is Arcs.Focus or Arcs.LeaveFocus;
+            return f.Name == Arcs.Focus || f.Name == Arcs.LeaveFocus && ArcExits().Count > 0; // 線-6：沒有路可以抽身（倒戈過、不能投降、無處可逃）就不列
         if (f.Name is Arcs.Focus or Arcs.LeaveFocus)
             return false;
         var loyal = Loyal;
@@ -126,7 +126,25 @@ public sealed partial class LifeSession
             return;
         _onLeave = true;
         _lastLeaveDay = _days;
-        result.Add($"你向{Character.Loyalty}告了假，回到家鄉住了一陣子。");
+        result.Add(LeaveLine());
+    }
+
+    /// <summary>組-7：告假回家那一段的開頭（換著寫，父母都不在了另有一句）。</summary>
+    private string LeaveLine()
+    {
+        var org = Character.Loyalty;
+        if (!Character.People.Any(p => p.Alive && p.Kin is "父親" or "母親"))
+            return _days / DemoSettlementHistory.DaysPerYear % 2 == 0
+                ? $"你向{org}告了假。家裡已經沒有人在等你了，你還是回去住了一陣子。"
+                : $"你向{org}告了假，回到家鄉。熟悉的人一年比一年少，你還是住了一陣子才走。";
+        return (_days / DemoSettlementHistory.DaysPerYear % 4) switch
+        {
+            0 => $"你向{org}告了假，回到家鄉住了一陣子。",
+            1 => $"{org}放了你一段長假，你回到了家鄉。",
+            2 when Character.People.Any(p => p.Alive && p.Kin == "母親") => $"你向{org}告了假回家。母親一見到你，就說你又瘦了。",
+            2 => $"你向{org}告了假回家。父親一見到你，只說了一句「回來了」。",
+            _ => $"你向{org}告了假。家鄉的路還是老樣子，你在家裡住了一陣子。",
+        };
     }
 
     /// <summary>組-7：寫在家鄉、村子、家裡的事件（看標題與內文；寫著組織的事件不算）。</summary>

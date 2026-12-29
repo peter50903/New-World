@@ -22,6 +22,16 @@ public sealed class PlaytestTests
     }
 
     [Fact]
+    public void ManyChoicesAtTheSameAgeCountAsALoop()
+    {
+        // 參-11：同一歲連做太多選擇還沒長一歲，當成原地打轉，停下、算卡住，報告寫出在哪個選單。
+        var report = Playtest.Run(new PlaytestOptions { Lives = 2, Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, TempLoopChoices = 1 });
+        var md = report.ToMarkdown();
+        Assert.Contains("原地打轉", md, StringComparison.Ordinal);
+        Assert.Contains("卡住 2", report.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PlaytestContinuesAsChildren()
     {
         // 參-14：一生結束後接續子女——各代都算一個人生，報告有家族一節。

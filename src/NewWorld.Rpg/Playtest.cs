@@ -20,6 +20,9 @@ public sealed record PlaytestOptions
     /// <summary>一生最多幾個選擇（超過就當成卡住）。</summary>
     public int MaxChoices { get; init; } = 5000;
 
+    /// <summary>【TEMP】參-11：同一歲連做幾個選擇還沒長一歲，就當成原地打轉（停下、算卡住）。</summary>
+    public int TempLoopChoices { get; init; } = 80;
+
     /// <summary>【TEMP】凍結世界時，每段每個世界記號出現的機率（千分比）；罕見的大事（魔王崛起、帝國建立…）另用 <see cref="RareWorldFlagPermille"/>。</summary>
     public int WorldFlagPermille { get; init; } = 40;
 
@@ -214,8 +217,22 @@ public static class Playtest
                 var crowned = generation > 1;
                 var adultPeriods = 0;
                 var lastAge = session.Age;
+                var loopAge = session.Age;
+                var loopStart = session.ChoicesMade;
+                var looped = false;
                 while (!session.Ended && session.ChoicesMade < options.MaxChoices)
                 {
+                    if (session.Age != loopAge)
+                    {
+                        loopAge = session.Age;
+                        loopStart = session.ChoicesMade;
+                    }
+                    else if (session.ChoicesMade - loopStart > options.TempLoopChoices)
+                    {
+                        report.Looped(i, generation, session); // 參-11：原地打轉
+                        looped = true;
+                        break;
+                    }
                     if (options.Rulers && !crowned && session.Age >= session.AdultYears)
                     {
                         session.ApplyForTest("身分:男爵;建國"); // 參-11：君主開局
@@ -243,7 +260,7 @@ public static class Playtest
                         session.Character.Items.Where(i => !itemsBefore.Contains(i)).Distinct(StringComparer.Ordinal));
                 }
                 next = session.Ended && generation < options.Generations ? session.LawHeir ?? session.LivingChildren.FirstOrDefault() : null;
-                report.Finished(session, policy, capped: options.Live && !session.Ended && session.ChoicesMade < options.MaxChoices,
+                report.Finished(session, policy, capped: options.Live && !looped && !session.Ended && session.ChoicesMade < options.MaxChoices,
                     generation: generation, lastOfLine: next is null, seen: presented);
             }
             catch (Exception e)
@@ -362,6 +379,12 @@ public sealed class PlaytestReport
     private readonly List<int> _featCounts = new();
     private readonly List<string> _crashes = new();
     private int _stuck, _ageless;
+
+    /// <summary>參-11：原地打轉的人生（第幾生、幾歲、在哪個選單）。</summary>
+    private readonly List<string> _loops = new();
+
+    public void Looped(int life, int generation, LifeSession s)
+        => _loops.Add($"第 {life} 生第 {generation} 代 {s.Age} 歲：在「{s.Prompt.Title}」繞圈（選項：{string.Join(" / ", s.Prompt.Choices.Select(c => LifeText.Plain(c.Text)))}）");
 
     /// <summary>血-2、物-4：不老的人生（純血、始祖、真神）在試玩裡活到這個歲數就收尾（不算卡住）。</summary>
     public const int AgelessYears = 500;
@@ -1126,8 +1149,10 @@ public sealed class PlaytestReport
             L("沒有。");
         foreach (var c in _crashes)
             L($"- {c}");
-        if (_stuck > 0)
-            L($"- {_stuck} 個人生超過 {_options.MaxChoices} 個選擇還沒結束。");
+        if (_stuck > _loops.Count)
+            L($"- {_stuck - _loops.Count} 個人生超過 {_options.MaxChoices} 個選擇還沒結束。");
+        foreach (var l in _loops.Take(10))
+            L($"- 原地打轉：{l}");
         if (_capped > 0)
             L($"- （{_capped} 個人生跑滿 {_options.LivePeriods} 段收尾，不算卡住。）");
         if (_ageless > 0)

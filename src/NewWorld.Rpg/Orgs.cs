@@ -19,7 +19,7 @@ public static class Orgs
     public static readonly IReadOnlySet<string> Residential = new HashSet<string>(new[] { "騎士團", "軍隊", "傭兵團", "神殿", "商會", "宮廷" }, StringComparer.Ordinal);
 
     /// <summary>【TEMP】組-7：寫著這些字的事件發生在家鄉、村子、家裡（住在組織裡的人只在探親時遇到）。</summary>
-    public static readonly IReadOnlyList<string> HomeWords = new[] { "村裡", "村子", "村口", "村民", "全村", "鄰居", "鄰村", "隔壁", "媒人", "田裡", "田埂", "麥田", "家門口", "院子" };
+    public static readonly IReadOnlyList<string> HomeWords = new[] { "村裡", "村子", "村口", "村民", "全村", "鄰居", "鄰村", "隔壁", "媒人", "田裡", "田埂", "麥田", "家門口", "院子", "你家門", "家門檻", "你家附近", "你家柴房", "你家的田", "你家田邊", "你家的地", "你家的狗", "你家的犁" };
 
     /// <summary>【TEMP】組-7：每幾年告假回家一次。</summary>
     public const int TempLeaveYears = 2;
