@@ -539,6 +539,17 @@ public static class DemoFaiths
 
         // 改信（只改無信仰者；信仰之間的改宗留給第 11 章）。
         var mains = living.ToDictionary(s => s.Id, s => Main(s.Id));
+        // New-World 世-7 第五階段：有主要信仰的聚落依所在格建索引，只看 TempRange 格（切比雪夫距離）內的格子——
+        // 和逐一比對全部聚落的距離結果相同（計數與挑選不看順序：最多聚落信的、同數取編號小的）。
+        var believersAt = new Dictionary<(int Column, int Row), List<DemoSettlement>>();
+        foreach (var o in living)
+            if (mains[o.Id] is not null)
+            {
+                if (!believersAt.TryGetValue((o.Column, o.Row), out var here))
+                    believersAt[(o.Column, o.Row)] = here = new List<DemoSettlement>();
+                here.Add(o);
+            }
+        var nearCounts = new Dictionary<int, int>();
         foreach (var s in living)
         {
             var own = faiths.FirstOrDefault(f => f.FounderSettlementId == s.Id && f.ExtinctWeek == 0 && !purged.Contains((s.Id, f.Name))); // New-World 教-8
@@ -546,11 +557,18 @@ public static class DemoFaiths
             var rate = own is null ? 0 : TempFounderRate * SpreadPercent(own) / 100;
             if (target is null)
             {
-                var near = living.Where(o => o.Id != s.Id && mains[o.Id] is not null && DemoKnowledge.Distance(map, s, o) <= TempRange)
-                    .GroupBy(o => mains[o.Id]!.Value).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault();
-                if (near is null)
+                ArgumentNullException.ThrowIfNull(map);
+                nearCounts.Clear();
+                for (var dr = -TempRange; dr <= TempRange; dr++)
+                    for (var dc = -TempRange; dc <= TempRange; dc++)
+                        if (believersAt.TryGetValue((s.Column + dc, s.Row + dr), out var there))
+                            foreach (var o in there)
+                                if (o.Id != s.Id)
+                                    nearCounts[mains[o.Id]!.Value] = nearCounts.GetValueOrDefault(mains[o.Id]!.Value) + 1;
+                if (nearCounts.Count == 0)
                     continue;
-                target = faiths.First(f => f.Id == near.Key);
+                var nearKey = nearCounts.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).First().Key;
+                target = faiths.First(f => f.Id == nearKey);
                 rate = TempNeighbourRate * SpreadPercent(target) / 100;
             }
             var before = Of(s.Id);

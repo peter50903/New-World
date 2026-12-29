@@ -1595,17 +1595,23 @@ internal static class DemoWeeklySettlement
         Func<int, long>? committed = null)
     {
         // 第 02-3 步（效能）：先只比步數，最後才為選中的目的地建路線（結果相同）。
+        // New-World 世-7 第五階段：只看範圍內格子裡的聚落、不必排序——挑步數最少、同步數取編號最小的那一個
+        // （和依編號逐一看全部聚落、只取更短者的結果相同）；陸路步數不會少於兩格的切比雪夫距離（每一步最多走一格），
+        // 所以範圍外的聚落本來就不會選上，比目前最好的還遠也不必算路。
         (DemoSettlement Settlement, int Steps, int NewsWeek)? best = null;
         var origin = new DemoCellRef(source.Column, source.Row);
-        foreach (var candidate in sites.Settlements.OrderBy(s => s.Id))
+        foreach (var candidate in sites.LivingWithin(source.Column, source.Row, config.KnownRouteMaxSteps))
         {
             if (candidate.Id == source.Id || candidate.IsRuin) // 第 07 章 c 節：遺跡不是遷徙目的地
+                continue;
+            var floor = DemoHexWorld.Distance(origin, new DemoCellRef(candidate.Column, candidate.Row));
+            if (floor > config.KnownRouteMaxSteps || best is not null && (floor > best.Value.Steps || floor == best.Value.Steps && candidate.Id > best.Value.Settlement.Id))
                 continue;
 
             var steps = DemoMigrationRoutes.RouteSteps(map, origin, new DemoCellRef(candidate.Column, candidate.Row));
             if (steps is not { } d || d < 1 || d > config.KnownRouteMaxSteps)
                 continue;
-            if (best is not null && d >= best.Value.Steps) // 只取更短的（同長取編號小者＝先遇到的）
+            if (best is not null && (d > best.Value.Steps || d == best.Value.Steps && candidate.Id > best.Value.Settlement.Id)) // 步數少的優先，同長取編號小者
                 continue;
 
             var news = DemoMigrationNews.Received(publishedWeeks, week, candidate.Id, d,
