@@ -124,6 +124,20 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void CompanionsSaySomethingAboutTheBigDaysOfYourLife()
+    {
+        // 人-8e（2026-12-31）：成婚、生子、受封、被通緝時，正跟著你走的旅伴說一句話（不動好感）；和她成婚時她不另外說。
+        var s = Born();
+        s.Character.People.Add(new Person { Name = "莉恩", Sex = DemoTempSex.Female, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(20) * 365, Relation = "朋友", Opinion = 40 });
+        s.Character.Flags.Add("莉恩同行");
+        s.Character.Counters["旅伴好感"] = 3;
+        Assert.Contains(s.CompanionsReactForTest("通緝"), l => l.Contains("被通緝的人在歌裡", StringComparison.Ordinal));
+        Assert.Contains(s.CompanionsReactForTest("生子"), l => l.Contains("搖籃曲", StringComparison.Ordinal));
+        Assert.Equal(3, s.Character.Counters["旅伴好感"]);
+        Assert.DoesNotContain(s.CompanionsReactForTest("配偶:莉恩"), l => l.Contains("婚禮", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void CompanionsReactToWhatYouChoose()
     {
         // 人-8a：旅伴看你在別的事件裡怎麼選，好感跟著動；同一位旅伴一年最多兩次。
