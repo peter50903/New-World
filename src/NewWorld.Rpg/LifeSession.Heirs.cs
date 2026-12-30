@@ -51,8 +51,7 @@ public sealed partial class LifeSession
         var other = partner?.Name ?? (married ? c.Spouse! : "");
         var standing = partner is null || partner.Name == c.Spouse ? Harem.Primary : partner.Kin == "配偶" ? Harem.OtherSpouse : Harem.Baseborn;
         var sex = Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
-        var settings = DemoNameTempSettings.Current;
-        var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
+        var given = RpgNames.Given(sex); // 人-1b
         var family = DemoNames.FamilyOf(c.Name);
         var name = $"{given[Next(given.Count)]}·{family}";
         for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name) || attempt < 12 && GivenTaken(name)); attempt++)
@@ -73,8 +72,7 @@ public sealed partial class LifeSession
     {
         var c = Character;
         var sex = Next(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
-        var settings = DemoNameTempSettings.Current;
-        var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
+        var given = RpgNames.Given(sex); // 人-1b
         var family = DemoNames.FamilyOf(c.Name);
         var name = $"{given[Next(given.Count)]}·{family}";
         for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name) || attempt < 12 && GivenTaken(name)); attempt++)
@@ -179,11 +177,10 @@ public sealed partial class LifeSession
     /// <summary>承-9：隨機一個異性的名字（姓氏隨機）。</summary>
     private string SpouseName()
     {
-        var settings = DemoNameTempSettings.Current;
-        var given = Character.Sex == DemoTempSex.Male ? settings.FemaleGiven : settings.MaleGiven;
+        var given = RpgNames.Given(Character.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male); // 人-1b
         var name = "";
         for (var attempt = 0; attempt < 12 && (name.Length == 0 || GivenTaken(name)); attempt++) // 人-1（2026-12-31）：配偶不和父親、手足同名
-            name = $"{given[Next(given.Count)]}·{settings.Family[Next(settings.Family.Count)]}";
+            name = $"{given[Next(given.Count)]}·{RpgNames.Family[Next(RpgNames.Family.Count)]}";
         return name;
     }
 
