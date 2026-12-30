@@ -382,6 +382,23 @@ public sealed partial class LifeSession
     /// <summary>15-1（2026-12-28）：你還沒成年時，父母和你同一個家——家裡的興衰就是你的出身，不另外升遷、落魄（「母親家道中落，流落街頭」不合理）。</summary>
     private bool HomeParent(Person p) => p.Kin is "父親" or "母親" && Age < AdultYears;
 
+    /// <summary>承-26（2026-12-31）：你帶著家人一起逃難——父母與還住在家裡的弟妹也成了流民（之後不會再「為了田地、房子」分家產）。</summary>
+    private void FamilyFalls()
+    {
+        var fell = false;
+        foreach (var p in Character.People.Where(p => p.Alive && (p.Kin is "父親" or "母親" || ChildAtHome(p)) && p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸")).ToList())
+        {
+            if (p.RankBeforeFall.Length == 0)
+                p.RankBeforeFall = p.Rank;
+            p.Rank = "流民";
+            fell = true;
+        }
+        if (fell)
+            Character.Biography.Add($"{Age} 歲：家人也一起成了流民。");
+    }
+
+    internal void FamilyFallsForTest() => FamilyFalls();
+
     /// <summary>人-5（2026-12-30）：還沒成年、父母還在世的手足，和父母住在同一個家，不會自己家道中落。</summary>
     private bool ChildAtHome(Person p)
         => p.Kin == "手足" && RaceProfile.Of(p.Race).HumanAge(p.AgeAt(WorldDay)) < Harem.AdultHumanYears

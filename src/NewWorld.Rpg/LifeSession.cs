@@ -1705,6 +1705,9 @@ public sealed partial class LifeSession
                 break;
             case "過世":
                 break;
+            case "家人落魄": // 承-26
+                FamilyFalls();
+                break;
             case "遷居":
                 if (Places.Destination(World, Here, c.Birth.SettlementId, c.Birth.Race, effect.Target, Next) is { } to)
                 {
