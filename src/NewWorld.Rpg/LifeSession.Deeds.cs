@@ -169,6 +169,42 @@ public sealed partial class LifeSession
         return Next(100) < Math.Min(TempDeterMax, infamy / TempDeterInfamyPerPercent);
     }
 
+    /// <summary>【TEMP】承-24：結算畫面「身邊的人」最多幾行。</summary>
+    internal const int TempEpilogueLines = 8;
+
+    /// <summary>承-24：結算畫面的「身邊的人」——這一生最重要的人後來怎麼了。</summary>
+    private IEnumerable<string> PeopleEpilogue()
+    {
+        var companions = new[] { "莉恩", "霍爾特", "妮薇" };
+        int Order(Person p) => p.Kin == "配偶" ? 0 : companions.Contains(p.Name) ? 1 : p.Relation switch
+        {
+            "摯友" => 2, "戀人" => 3, "宿敵" => 4, "對手" => 5, "恩人" => 6, _ => 9,
+        };
+        var people = Character.People.Where(p => p.EngineId == 0 && Order(p) < 9).OrderBy(Order).ThenBy(p => p.BirthWorldDay)
+            .Take(TempEpilogueLines).ToList();
+        if (people.Count == 0)
+            yield break;
+        yield return "";
+        yield return "── 身邊的人 ──";
+        foreach (var p in people)
+        {
+            var who = p.Kin == "配偶" ? "配偶" : companions.Contains(p.Name) ? "旅伴" : p.Relation;
+            var fate = !p.Alive ? $"比你先走了（{p.Death}）。"
+                : companions.Contains(p.Name) ? Character.Flags.Contains(p.Name + "同行") ? "一直陪你走到了最後。" : "後來各走各的路。"
+                : p.Kin == "配偶" ? "為你守了靈。"
+                : p.Relation switch
+                {
+                    "摯友" => "在你的墓前喝了一杯。",
+                    "戀人" => "在你的葬禮上哭了很久。",
+                    "宿敵" => "聽說你死了，沉默了很久。",
+                    "對手" => "說，這世上少了一個值得一比的人。",
+                    "恩人" => "還記得當年幫過你的事。",
+                    _ => "還活著。",
+                };
+            yield return $"{LifeText.Mark("人物", p.Name)}（{who}）：{fate}";
+        }
+    }
+
     /// <summary>業-4、業-5：結算畫面的偉業與生平統計。</summary>
     private IEnumerable<string> DeedLines()
     {
