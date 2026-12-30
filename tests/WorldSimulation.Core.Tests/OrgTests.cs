@@ -46,6 +46,22 @@ public sealed class OrgTests
     }
 
     [Fact]
+    public void ASoldiersChildEnlistsAndLeavesByTakingUpATrade()
+    {
+        // 組-12（2026-12-31）：身分是士兵、卻不在軍中的成年人——成年就進了軍營；解甲回家種田就離開了軍隊。
+        var s = Adult();
+        s.Character.Rank = "士兵";
+        s.ComeOfAgeForTest();
+        Assert.Contains("從軍", s.Character.Flags);
+        Assert.Equal("軍隊", s.Character.Loyalty);
+        Assert.Equal("流民", s.Character.RankBefore["軍隊"]);
+        s.ApplyForTest("身分:農民");
+        Assert.Equal("農民", s.Character.Rank);
+        Assert.DoesNotContain("從軍", s.Character.Flags);
+        Assert.Equal("", s.Character.Loyalty);
+    }
+
+    [Fact]
     public void LoyalLivesDoNotGetAdventuresButGetDrill()
     {
         var s = Adult();

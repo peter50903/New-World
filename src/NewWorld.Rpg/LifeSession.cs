@@ -431,6 +431,7 @@ public sealed partial class LifeSession
             {
                 AdvanceTo(AdultYears);
                 Character.Biography.Add($"{Age} 歲：成年。");
+                ComeOfAge(result); // 組-12
                 continue;
             }
             // 時-5：人生重心選了就沿用；第一次、想換、不能選了、或每 5 年提醒一次，才請玩家選。
@@ -1546,6 +1547,7 @@ public sealed partial class LifeSession
                     break;
                 if (effect.Key == "身分" ? rankLevel > SocialRank.Level(c.Rank) || SwitchesTrade(c.Rank, effect.Target) : rankLevel < SocialRank.Level(c.Rank))
                 {
+                    var oldRank = c.Rank;
                     c.Rank = effect.Target;
                     c.Biography.Add($"{Age} 歲：身分成為{effect.Target}。");
                     result.Add($"你的身分成了{effect.Target}。");
@@ -1568,6 +1570,15 @@ public sealed partial class LifeSession
                         c.Flags.Remove("見過未婚配偶");
                         result.Add("和你訂了親的那一家聽說你落魄了，派人來退了婚約。");
                         c.Biography.Add($"{Age} 歲：婚約被退了。");
+                    }
+                    // 組-12（2026-12-31）：換了別的本行（解甲回家種田、還俗經商），就離開了原本給你那個身分的組織。
+                    if (effect.Key == "身分" && Loyal is { Name: "軍隊" or "傭兵團" or "神殿" or "商會" or "匠人" } tradeOrg && RankOfOrg(tradeOrg.Name) == oldRank && CommonTrades.Contains(effect.Target))
+                    {
+                        result.Add($"你也不再是{tradeOrg.Place}的人了。");
+                        c.Biography.Add($"{Age} 歲：離開了{tradeOrg.Place}。");
+                        Quit(tradeOrg, result);
+                        SyncOrgs(result);
+                        _wantFocusChange = true;
                     }
                     if (effect.Target is "流民" or "奴隸" && Loyal is { } formerOrg) // 組-11：落魄就離開組織
                     {
