@@ -524,15 +524,27 @@ public sealed partial class LifeSession
             var sex = parts.Length > 2 && parts[2] is "男" or "女" ? (parts[2] == "女" ? DemoTempSex.Female : DemoTempSex.Male)
                 : parts.Length > 2 && parts[2] == "異性" ? (Character.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male) : RandomSex(); // 承-16
             var age = Math.Max(Race.Years(16), Age + Race.Years(PNext(21) - 10));
-            if (relation == "導師")
+            var race = parts.Length > 3 && parts[3].Length > 0 ? parts[3] : Character.Birth.Race;
+            if (race != Character.Birth.Race)
+            {
+                // 人-1（2026-12-30）：寫明種族的人（精靈小時候的人類玩伴）照那一族的歲數算，和你差不多大（換成人類年）。
+                var human = relation switch
+                {
+                    "導師" => HumanAge + 15 + PNext(20),
+                    "學生" => Math.Max(10, HumanAge - 10 - PNext(10)),
+                    _ => Math.Max(6, HumanAge + PNext(5) - 2),
+                };
+                age = RaceProfile.Of(race).Years(human);
+            }
+            else if (relation == "導師")
                 age = Age + Race.Years(15 + PNext(20));
-            if (relation == "學生")
+            else if (relation == "學生")
                 age = Math.Max(Race.Years(10), Age - Race.Years(10 + PNext(10)));
             if (relation == "後宮")
                 age = Math.Max(Race.Years(Harem.AdultHumanYears), age); // 承-11：只限成年人
             person = new Person
             {
-                Name = name ?? RandomName(sex), Sex = sex, Race = Character.Birth.Race,
+                Name = name ?? RandomName(sex), Sex = sex, Race = race,
                 BirthWorldDay = WorldDay - age * DemoSettlementHistory.DaysPerYear - PNext(DemoSettlementHistory.DaysPerYear),
             };
         }
@@ -552,25 +564,58 @@ public sealed partial class LifeSession
             _troubleShown = true;
             return;
         }
-        var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
-        var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
-        var names = e.Conditions.Where(c => c.Key == "人物").Select(c => c.Value).ToList();
-        var harem = e.Conditions.Where(c => c.Key is "後宮" or "手足" or "偷情").Select(c => (c.Key, c.Value)).ToList();
-        if (relations.Count == 0 && states.Count == 0 && names.Count == 0 && harem.Count == 0)
-            return;
-        var candidates = LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name)
-                && (relations.Count == 0 || names.Count > 0 || !Traveling(p)) // 人-8：寫「你去看{人物}」的朋友事件不會選到正跟著你走的旅伴
-                && harem.All(h => Intimacy(p, h.Key, h.Value)))
-            .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
-        if (candidates.Count == 0)
+        var candidates = Candidates(e);
+        if (candidates is not { Count: > 0 })
             return;
         _bound = candidates[PNext(candidates.Count)];
+        var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
         // 人-11、人-13：剛回來、剛背叛的消息，找上門一次就用掉。
         if (states.Contains("歸來"))
             _bound.Returned = false;
         if (states.Contains("背叛"))
             _bound.Betrayed = false;
     }
+
+    /// <summary>人-6：事件上全部的人物條件都符合的人（照名字排；事件沒有人物條件＝null）。</summary>
+    private List<Person>? Candidates(LifeEvent e)
+    {
+        var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
+        var states = e.Conditions.Where(c => c.Key == "宿敵").Select(c => c.Value).ToList();
+        var names = e.Conditions.Where(c => c.Key == "人物").Select(c => c.Value).ToList();
+        var harem = e.Conditions.Where(c => c.Key is "後宮" or "手足" or "偷情").Select(c => (c.Key, c.Value)).ToList();
+        var counterpart = e.Conditions.Where(c => c.Key == "對方").Select(c => c.Value).ToList();
+        if (relations.Count == 0 && states.Count == 0 && names.Count == 0 && harem.Count == 0)
+            return null;
+        return LivingPeople.Where(p => relations.All(set => set.Contains(p.Relation)) && states.All(state => InState(p, state)) && names.All(n => n == p.Name)
+                && (relations.Count == 0 || names.Count > 0 || !Traveling(p)) // 人-8：寫「你去看{人物}」的朋友事件不會選到正跟著你走的旅伴
+                && harem.All(h => Intimacy(p, h.Key, h.Value)) && counterpart.All(state => Counterpart(p, state)))
+            .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>人-6a：條件「對方:」的狀態。</summary>
+    public static readonly IReadOnlyList<string> CounterpartStates = new[] { "未婚", "已婚", "年輕", "年長" };
+
+    /// <summary>【TEMP】人-6a：「年輕」是人類年幾歲以下、「年長」是幾歲以上。</summary>
+    public const int TempCounterpartYoungYears = 40, TempCounterpartOldYears = 50;
+
+    private bool Counterpart(Person p, string state)
+    {
+        var human = RaceProfile.Of(p.Race).HumanAge(p.AgeAt(WorldDay));
+        return state switch
+        {
+            "未婚" => p.Spouse.Length == 0 && p.Kin != "配偶",
+            "已婚" => p.Spouse.Length > 0 || p.Kin == "配偶",
+            "年輕" => human <= TempCounterpartYoungYears,
+            "年長" => human >= TempCounterpartOldYears,
+            _ => false,
+        };
+    }
+
+    internal bool CounterpartFitsForTest(LifeEvent e) => CounterpartFits(e);
+
+    /// <summary>人-6a：寫了「對方:」的事件，要真的有一個符合全部人物條件的人才排得進來。</summary>
+    private bool CounterpartFits(LifeEvent e)
+        => !e.Conditions.Any(c => c.Key == "對方") || Candidates(e) is { Count: > 0 };
 
     /// <summary>人-11～人-14：條件 宿敵:狀態（只看宿敵）。</summary>
     private static bool InState(Person p, string state) => Relations.Hostile(p.Relation) && state switch // 人-17：對手也算
