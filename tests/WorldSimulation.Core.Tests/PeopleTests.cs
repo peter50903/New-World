@@ -158,6 +158,22 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void AFallenParentIsKnownToEvents()
+    {
+        // 15-1（2026-12-30）：父母家道中落之後，寫家裡的田、生意、分家的事件用 `父親落魄=否` 排除。
+        var s = Born();
+        var father = s.Character.People.FirstOrDefault(p => p.Kin == "父親" && p.Alive);
+        if (father is null)
+            return;
+        Assert.True(s.HoldsForTest("父親落魄=否"));
+        father.RankBeforeFall = father.Rank;
+        father.Rank = "流民";
+        Assert.True(s.HoldsForTest("父親落魄=是"));
+        father.Alive = false;
+        Assert.True(s.HoldsForTest("父親落魄=否"));
+    }
+
+    [Fact]
     public void PeopleSurviveASave()
     {
         var s = Born();
