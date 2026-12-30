@@ -174,6 +174,24 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void NewPeopleAvoidTheGivenNamesOfYourFamily()
+    {
+        // 人-1（2026-12-30）：配偶和姊妹都叫希雅——新的人名字盡量不和家人、戀人、後宮重複。
+        var s = Born();
+        var family = s.Character.People.Where(p => p.Alive && p.Kin.Length > 0).ToList();
+        foreach (var p in family)
+            Assert.True(s.GivenTaken(p.Name.Split('·')[0] + "·某某"));
+        Assert.True(s.GivenTaken(s.Character.Name));
+        Assert.False(s.GivenTaken("（沒人用的名字）·某某"));
+        var mother = family.FirstOrDefault(p => p.Kin == "母親");
+        if (mother is null || family.Count(p => p.Name.Split('·')[0] == mother.Name.Split('·')[0]) > 1
+            || s.Character.Name.Split('·')[0] == mother.Name.Split('·')[0])
+            return;
+        mother.Alive = false;
+        Assert.False(s.GivenTaken(mother.Name.Split('·')[0] + "·某某"));
+    }
+
+    [Fact]
     public void PeopleSurviveASave()
     {
         var s = Born();
