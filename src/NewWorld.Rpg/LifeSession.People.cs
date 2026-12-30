@@ -61,12 +61,11 @@ public sealed partial class LifeSession
     /// <summary>人-1：新的名字，不和你、你認識的人與他們的配偶同名同姓（2026-12-27 遊玩反饋第 25 條：戀人和母親同名）。</summary>
     private string RandomName(DemoTempSex sex, string? family = null)
     {
-        var settings = DemoNameTempSettings.Current;
-        var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
+        var given = RpgNames.Given(sex); // 人-1b
         var name = "";
         for (var attempt = 0; attempt < TempNameAttempts; attempt++)
         {
-            name = $"{given[PNext(given.Count)]}·{family ?? settings.Family[PNext(settings.Family.Count)]}";
+            name = $"{given[PNext(given.Count)]}·{family ?? RpgNames.Family[PNext(RpgNames.Family.Count)]}";
             if (!NameTaken(name) && !GivenTaken(name))
                 break;
         }
