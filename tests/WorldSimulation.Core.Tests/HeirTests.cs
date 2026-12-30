@@ -111,6 +111,22 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void OnlyAnOppositeSexSpouseBearsYourChildren()
+    {
+        // 承-12（2026-12-30）：和配偶生孩子的事件看配偶的性別；同性的配偶可以收養。
+        var s = Ruler();
+        Assert.True(s.HoldsForTest("配偶=無"));
+        s.ApplyForTest("標記:已婚");
+        var mate = s.Character.People.Single(p => p.Name == s.Character.Spouse);
+        Assert.True(s.HoldsForTest(mate.Sex == s.Character.Sex ? "配偶=同性" : "配偶=異性"));
+        s.Character.People.Remove(mate);
+        s.Character.People.Add(new Person { Name = mate.Name, Sex = s.Character.Sex, Race = mate.Race, Kin = "配偶", BirthWorldDay = mate.BirthWorldDay });
+        Assert.True(s.HoldsForTest("配偶=同性"));
+        Assert.False(s.HoldsForTest("配偶=異性"));
+        Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == "H1_02").Conditions, c => c.Key == "配偶" && c.Value == "異性");
+    }
+
+    [Fact]
     public void MarriageNamesTheSpouseAndTheFamilyTreeShowsTheLine()
     {
         var s = Ruler();
