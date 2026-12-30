@@ -15,7 +15,7 @@ public sealed class FateTests
 
     private static bool Exempt(LifeEvent e)
         => e.Weight >= LifeSession.RouteWeight && e.Conditions.All(c => c.Key != "世界")
-            || e.Conditions.Any(c => c.Key is "標記" or "往事" or "人物" || c.Op == "=" && c.Key is "種族" or "出身" || c.Key == "宿敵" && c.Value is "歸來" or "背叛");
+            || e.Conditions.Any(c => c.Key is "標記" or "往事" or "多年往事" or "人物" || c.Op == "=" && c.Key is "種族" or "出身" || c.Key == "宿敵" && c.Value is "歸來" or "背叛");
 
     [Fact]
     public void AboutFortyPercentOfEventsAreClosedForALife()
