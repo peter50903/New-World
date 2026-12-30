@@ -1233,6 +1233,8 @@ public sealed partial class LifeSession
         yield return (fame >= 0 ? "名聲" : "惡名", fame);
         if (use is not null)
             yield return (use, UseBonus(use, check));
+        if (option.Foe is null && Helper(option.Check) is { } helper)
+            yield return ($"{helper}幫忙", TempCompanionHelp); // 人-8b
     }
 
     /// <summary>物-5：這件消耗品對這個檢定的加成（技能或它的屬性；不是消耗品＝0）。</summary>
@@ -1264,6 +1266,8 @@ public sealed partial class LifeSession
                 Tally("施法"); // 業-5
             if (rolled == "奧秘")
                 Tally("奧術"); // 業-4：大法師只算奧術，不算禱告
+            if (option.Foe is null && Helper(rolled) is { } helper)
+                result.Add($"{LifeText.Mark("人物", helper)}在一旁幫你。"); // 人-8b
             (success, _forgeCritical) = RollCheck(rolled, bonus, Versus(option).Dc, IsForge(option), result, OptionExtras(option, use, rolled), ChildExtra(e, rolled)); // 人-12
         }
         OnResolve?.Invoke(e, option, success);
@@ -1279,6 +1283,7 @@ public sealed partial class LifeSession
             Apply(new LifeEffect("打壞", "", 0), result); // 判-10：大失敗，材料全毀
         _forgeCritical = 0;
         _resolving = false;
+        CompanionsReact(success ? option.Success : option.Failure, result); // 人-8a
         RememberChoice(e, option); // 人-4
         // 判-8：得到道具或專長可能改變位階上限，效果套完後重算屬性。
         Character.Recompute(Age, AdultYears, _catalog);
@@ -1879,7 +1884,7 @@ public sealed partial class LifeSession
         var lines = new List<string>
         {
             $"第 {Year} 年，你 {Age} 歲。",
-            $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}｜在{HereName}{(WantedHere ? "（被通緝）" : "")}",
+            $"{c.Rank}｜健康 {c.Health}/{MaxHealth}｜金幣 {c.Gold}｜在{HereName}{(WantedHere ? "（被通緝）" : "")}{TravelingWith()}",
         };
         if (InjuryNote() is { Length: > 0 } note)
             lines.Add(note); // 態-22：傷還沒好，有些重心選不了

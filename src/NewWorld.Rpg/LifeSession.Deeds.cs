@@ -157,7 +157,8 @@ public sealed partial class LifeSession
     }
 
     /// <summary>行-4、業-6：選項的成功率修正（違背本性扣、名聲加減）。</summary>
-    private int Bias(LifeEventOption option) => Temperament.Penalty(Character, option.Against) - FameBonus(option.Action);
+    private int Bias(LifeEventOption option) => Temperament.Penalty(Character, option.Against) - FameBonus(option.Action)
+        - (option.Foe is null && Helper(option.Check) is not null ? TempCompanionHelp : 0); // 人-8b：旅伴幫忙
 
     /// <summary>業-7：惡名震懾——敵意的人（不含怪物）找上門的遭遇，有一定機率不會發生。</summary>
     private bool Deterred(LifeEvent e)
