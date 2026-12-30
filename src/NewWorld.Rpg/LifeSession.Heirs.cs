@@ -55,7 +55,7 @@ public sealed partial class LifeSession
         var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
         var family = DemoNames.FamilyOf(c.Name);
         var name = $"{given[Next(given.Count)]}·{family}";
-        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name)); attempt++)
+        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name) || attempt < 12 && GivenTaken(name)); attempt++)
             name = $"{given[Next(given.Count)]}·{family}";
         // 血-6：有血脈的人生下的孩子，有機會天生帶著（吸血鬼的孩子是純血吸血鬼，狼人的孩子是天生狼人）。
         var blood = Bloodlines.KindOf(c.Bloodline) is { } kind && Next(100) < Bloodlines.TempInheritPercent ? kind.Born : "";
@@ -77,7 +77,7 @@ public sealed partial class LifeSession
         var given = sex == DemoTempSex.Female ? settings.FemaleGiven : settings.MaleGiven;
         var family = DemoNames.FamilyOf(c.Name);
         var name = $"{given[Next(given.Count)]}·{family}";
-        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name)); attempt++)
+        for (var attempt = 0; attempt < 16 && (name == c.Name || c.Children.Any(k => k.Name == name) || c.People.Any(p => p.Name == name) || attempt < 12 && GivenTaken(name)); attempt++)
             name = $"{given[Next(given.Count)]}·{family}";
         var child = new ChildInfo { Name = name, Sex = sex, BirthWorldDay = WorldDay - years * DemoSettlementHistory.DaysPerYear, OtherParent = "", Standing = Harem.Primary };
         c.Children.Add(child);

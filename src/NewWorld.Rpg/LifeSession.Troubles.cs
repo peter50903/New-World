@@ -12,6 +12,9 @@ public sealed partial class LifeSession
     /// <summary>這一段出了大事、要問玩家的那個人（每段最多一個）。</summary>
     private Person? _troubled;
 
+    /// <summary>人-19：這一段的大事已經變成事件找上門了（沒有的話，段落結束時寫成近況）。</summary>
+    private bool _troubleShown;
+
     /// <summary>人-19：重要的人——父母、配偶、手足、戀人、摯友、宿敵。</summary>
     internal static bool Important(Person p) => p.Kin is "父親" or "母親" or "配偶" or "手足" || p.Relation is "戀人" or "摯友" or "宿敵";
 
@@ -26,6 +29,7 @@ public sealed partial class LifeSession
         p.Trouble = kind;
         p.TroublesAsked.Add(kind);
         _troubled = p;
+        _troubleShown = false;
         _worldFlags.Add("親友出事");
         return true;
     }
@@ -91,12 +95,27 @@ public sealed partial class LifeSession
     }
 
     /// <summary>人-19：段落結束，沒問到的大事也就過去了（照舊寫成近況）。</summary>
-    private void EndTroublePeriod()
+    private void EndTroublePeriod(List<string> result)
     {
+        // 人-19（2026-12-30）：這一段排不上事件（例如同一段已經有別的世界大事），還是要讓你知道——戀人死在地震裡，你卻一句話也沒聽說。
+        if (_troubled is { } p && !_troubleShown && p.TroublesAsked.Count > 0 && Age >= TempHearsayAge)
+        {
+            var kind = p.Alive ? p.Trouble : "過世";
+            if (kind.Length > 0)
+                result.Add($"你聽說{WhoIs(p)}{LifeText.Mark("人物", p.Name)}{(kind == "過世" ? $"去世了（{p.Death}）" : TroubleText(kind))}。");
+        }
         _troubled = null;
+        _troubleShown = false;
     }
 
     internal Person? TroubledForTest => _troubled;
+
+    internal IReadOnlyList<string> EndTroublePeriodForTest()
+    {
+        var result = new List<string>();
+        EndTroublePeriod(result);
+        return result;
+    }
 
     internal IReadOnlyList<string> KillForTest(Person p, string cause)
     {

@@ -52,6 +52,24 @@ public sealed class TroubleTests
     }
 
     [Fact]
+    public void ATroubleThatNeverBecameAnEventIsStillHeardOf()
+    {
+        // 人-19（2026-12-30）：這一段排不上事件，段落結束時還是要補一行「你聽說…去世了」。
+        var s = Adult();
+        var close = s.Character.People.Where(p => p.Alive && LifeSession.Important(p) && p.Relation != "宿敵").Take(2).ToList();
+        if (close.Count < 2)
+            return;
+        s.KillForTest(close[0], "死於天災");
+        var heard = s.EndTroublePeriodForTest();
+        Assert.Contains(heard, l => l.Contains(close[0].Name, StringComparison.Ordinal) && l.Contains("去世了（死於天災）", StringComparison.Ordinal));
+        Assert.Null(s.TroubledForTest);
+        s.KillForTest(close[1], "壽終");
+        var e = Assert.Single(s.QueueWithFlagsForTest(2, "親友出事"), x => x.Id.StartsWith("KR1_", StringComparison.Ordinal));
+        s.PresentForTest(e);
+        Assert.Empty(s.EndTroublePeriodForTest()); // 已經變成事件找上門了
+    }
+
+    [Fact]
     public void TroubleConditionsParse()
     {
         Assert.Equal(new LifeCondition("出事", "=", "生病|受傷"), LifeCondition.Parse("出事=生病|受傷", "測試"));

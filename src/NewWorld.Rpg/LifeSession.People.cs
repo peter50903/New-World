@@ -67,7 +67,7 @@ public sealed partial class LifeSession
         for (var attempt = 0; attempt < TempNameAttempts; attempt++)
         {
             name = $"{given[PNext(given.Count)]}·{family ?? settings.Family[PNext(settings.Family.Count)]}";
-            if (!NameTaken(name))
+            if (!NameTaken(name) && !GivenTaken(name))
                 break;
         }
         return name;
@@ -78,6 +78,19 @@ public sealed partial class LifeSession
 
     private bool NameTaken(string name)
         => Character is { } c && (c.Name == name || c.People.Any(p => p.Name == name || p.Spouse == name));
+
+    /// <summary>人-1a：名字（間隔號前）和你、你的子女、在世的家人與戀人、後宮撞名（2026-12-30：配偶和姊妹都叫希雅）。</summary>
+    internal bool GivenTaken(string name)
+    {
+        if (Character is not { } c)
+            return false;
+        var given = GivenOf(name);
+        return GivenOf(c.Name) == given
+            || c.Children.Any(k => GivenOf(k.Name) == given)
+            || c.People.Any(p => p.Alive && (p.Kin.Length > 0 || p.Relation is "戀人" or "後宮") && GivenOf(p.Name) == given);
+    }
+
+    private static string GivenOf(string name) => name.Split('·')[0];
 
     private DemoTempSex RandomSex() => PNext(2) == 0 ? DemoTempSex.Female : DemoTempSex.Male;
 
@@ -171,7 +184,7 @@ public sealed partial class LifeSession
     /// <summary>人-5：人物也在過日子——變老、死去、成婚、升遷或落魄；好感慢慢淡回去（人-3）。</summary>
     private void LivePeople(List<string> result)
     {
-        EndTroublePeriod(); // 人-19：上一段的大事問過就過去了
+        EndTroublePeriod(result); // 人-19：上一段的大事問過就過去了；沒問到的寫成近況
         // 童年一次跳好幾年：照經過了幾段，一段一段過。
         var steps = Math.Clamp((_days - _peopleLastDay) / PeriodLength, 0, 200);
         _peopleLastDay += steps * PeriodLength;
@@ -536,6 +549,7 @@ public sealed partial class LifeSession
         if (e.Conditions.Any(c => c.Key is "出事" or "宿敵出事") && _troubled is not null)
         {
             _bound = _troubled;
+            _troubleShown = true;
             return;
         }
         var relations = e.Conditions.Where(c => c.Key == "關係").Select(c => c.Value.Split('|')).ToList();
