@@ -177,6 +177,21 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void FleeingWithYourFamilyMakesThemVagrantsToo()
+    {
+        // 承-26（2026-12-31）：帶著家人逃難，父母也成了流民，之後不會再「為了田地、房子」分家產。
+        var s = Born();
+        var father = s.Character.People.FirstOrDefault(p => p.Kin == "父親" && p.Alive);
+        if (father is null || father.Rank is "流民" or "奴隸" or "")
+            return;
+        var before = father.Rank;
+        s.FamilyFallsForTest();
+        Assert.Equal("流民", father.Rank);
+        Assert.Equal(before, father.RankBeforeFall);
+        Assert.True(s.HoldsForTest("父親落魄=是"));
+    }
+
+    [Fact]
     public void NewPeopleAvoidTheGivenNamesOfYourFamily()
     {
         // 人-1（2026-12-30）：配偶和姊妹都叫希雅——新的人名字盡量不和家人、戀人、後宮重複。

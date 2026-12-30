@@ -324,6 +324,9 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
                 throw new InvalidDataException($"{where}：「{text}」要寫成 過世:父親 或 過世:母親。");
             return new LifeEffect("過世", text[3..], 0);
         }
+        // 承-26（2026-12-31）：家人落魄＝你帶著家人一起逃難，父母與還住在家裡的弟妹也成了流民。
+        if (text == "家人落魄")
+            return new LifeEffect("家人落魄", "", 0);
         // 戰-10：治癒＝治好最近得到的一個殘疾。
         if (text == "治癒")
             return new LifeEffect("治癒", "", 0);
