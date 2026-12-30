@@ -103,7 +103,8 @@ public sealed class NewLifeTests
                 var player = life.Player;
                 // 生-6：孩子跟著統治家族的姓。
                 Assert.Equal(DemoNames.FamilyOf(leader.Name), DemoNames.FamilyOf(player.Name));
-                var blood = new[] { player.Father, player.Mother }.Single(p => p.Description != "配偶");
+                var blood = new[] { player.Father, player.Mother }.Single(p => !NewLifeStarter.MarriedIn(p));
+                Assert.Contains(new[] { player.Father, player.Mother }, p => p.Description == $"{(p.Sex == DemoTempSex.Female ? "嫁進" : "入贅")}{DemoNames.FamilyOf(leader.Name)}家");
                 // 族-4、族-10：王族、貴族是統治家族的種族，當父母的年齡照種族換算。
                 var race = RaceProfile.Of(place.Race);
                 Assert.Equal(place.Race, player.Race);

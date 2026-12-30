@@ -94,7 +94,7 @@ public sealed partial class LifeSession
             {
                 Name = parent.Name, Sex = parent.Sex, Race = c.Birth.Race, Kin = kin, Opinion = 40 + PNext(41),
                 BirthWorldDay = _birthWorldDay - parent.Age * DemoSettlementHistory.DaysPerYear,
-                Rank = parent.Description is "已故" or "配偶" ? "" : parent.Description,
+                Rank = parent.Description is "已故" or "配偶" || NewLifeStarter.MarriedIn(parent) ? "" : parent.Description,
                 Alive = parent.Description != "已故", Death = parent.Description == "已故" ? "早逝" : "",
                 EngineId = parent.PersonId, EngineSettlement = parent.PersonId != 0 ? c.Birth.SettlementId : 0,
             });
