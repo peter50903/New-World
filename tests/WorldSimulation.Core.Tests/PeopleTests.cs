@@ -192,6 +192,37 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void SomeoneOfAnotherRaceAgesLikeTheirOwnKind()
+    {
+        // 人-1（2026-12-30）：精靈小時候的人類玩伴寫成人類、照人類的歲數算（之前記成精靈，一百歲還在辦婚禮）。
+        var s = Born();
+        s.ApplyForTest("結識:朋友:測試玩伴:男:矮人");
+        var friend = Assert.Single(s.Character.People, p => p.Name == "測試玩伴");
+        Assert.Equal("矮人", friend.Race);
+        Assert.Equal(DemoTempSex.Male, friend.Sex);
+        Assert.Throws<InvalidDataException>(() => LifeEffect.Parse("結識:朋友::男:半獸人", "測試"));
+        Assert.Equal(new LifeEffect("結識", "朋友::男:人類", 0), LifeEffect.Parse("結識:朋友::男:人類", "測試"));
+    }
+
+    [Fact]
+    public void TheCounterpartMustFitTheEvent()
+    {
+        // 人-6a（2026-12-30）：已經成婚的朋友不會又「要成婚了」。
+        var s = Born();
+        for (var i = 0; i < 400 && s.Age < s.AdultYears + 2 && !s.Ended; i++)
+            s.Choose(0);
+        s.ApplyForTest("結識:朋友:測試新郎:男");
+        var groom = Assert.Single(s.Character.People, p => p.Name == "測試新郎");
+        var wedding = LifeCatalog.Default.Events.First(e => e.Id == "KF3_04");
+        Assert.Contains(wedding.Conditions, c => c.Key == "對方" && c.Value == "未婚");
+        Assert.True(s.CounterpartFitsForTest(wedding));
+        foreach (var other in s.Character.People.Where(p => p.Relation is "朋友" or "摯友"))
+            other.Spouse = "某某·測試";
+        Assert.False(s.CounterpartFitsForTest(wedding));
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("對方:有錢", "測試"));
+    }
+
+    [Fact]
     public void PeopleSurviveASave()
     {
         var s = Born();

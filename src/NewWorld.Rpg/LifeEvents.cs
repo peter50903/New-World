@@ -31,6 +31,13 @@ public sealed record LifeCondition(string Key, string Op, string Value)
                 throw new InvalidDataException($"{where}：條件「{text}」要寫一個名字。");
             return new LifeCondition("人物", "", text[3..]);
         }
+        // 人-6a：對方:未婚|已婚|年輕|年長＝事件選出的那個人（關係、人物條件選到的人）要是這樣的人。
+        if (text.StartsWith("對方:", StringComparison.Ordinal))
+        {
+            if (!LifeSession.CounterpartStates.Contains(text[3..]))
+                throw new InvalidDataException($"{where}：條件「{text}」的狀態不存在，可用：{string.Join("、", LifeSession.CounterpartStates)}。");
+            return new LifeCondition("對方", "", text[3..]);
+        }
         // 人-11～人-14：宿敵:歸來|背叛|得勢|弱點不明|弱點已知。
         if (text.StartsWith("宿敵:", StringComparison.Ordinal))
         {
@@ -209,14 +216,14 @@ public sealed record LifeEffect(string Key, string Target, int Amount)
             or "化解" or "叛逃" or "贖罪" or "收起作坊" // 人-19；組-4～組-6
             or "守夜" or "重建" or "賑糧") // 局-6、局-9
             return new LifeEffect(text, "", 0);
-        // 人-1、人-2：結識:關係[:名字[:男|女]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
+        // 人-1、人-2：結識:關係[:名字[:男|女[:種族]]]；關係:類型（找上門的那個人改變關係，關係:無＝結束）；人物死亡:原因。
         if (text.StartsWith("結識:", StringComparison.Ordinal) && text.Length > 3)
         {
             var parts = text[3..].Split(':');
             if (!Relations.All.Contains(parts[0]))
                 throw new InvalidDataException($"{where}：「{text}」的關係「{parts[0]}」不存在，可用：{string.Join("、", Relations.All)}。");
-            if (parts.Length > 3 || parts.Length == 3 && parts[2] is not ("男" or "女" or "異性"))
-                throw new InvalidDataException($"{where}：「{text}」要寫成 結識:關係、結識:關係:名字 或 結識:關係:名字:男|女|異性。");
+            if (parts.Length > 4 || parts.Length >= 3 && parts[2] is not ("男" or "女" or "異性" or "") || parts.Length == 4 && !RaceProfile.Names.Contains(parts[3]))
+                throw new InvalidDataException($"{where}：「{text}」要寫成 結識:關係、結識:關係:名字、結識:關係:名字:男|女|異性 或 結識:關係:名字:男|女|異性:種族。");
             return new LifeEffect("結識", text[3..], 0);
         }
         if (text.StartsWith("關係:", StringComparison.Ordinal))

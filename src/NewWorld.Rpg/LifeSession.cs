@@ -898,7 +898,7 @@ public sealed partial class LifeSession
                     && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                         && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
                     && !TooSoonAgain(e))
-            && e.Conditions.All(Holds) && !Deterred(e) && !AwayFromHome(e)).ToList(); // 組-7
+            && e.Conditions.All(Holds) && CounterpartFits(e) && !Deterred(e) && !AwayFromHome(e)).ToList(); // 組-7；人-6a
         possible = OneVersionEach(possible); // 時-24
         if (stage == "成年" && _arc is not null && possible.Where(ArcEvent).ToList() is { Count: > 0 } arcEvents)
         {
@@ -1172,7 +1172,7 @@ public sealed partial class LifeSession
         var lines = new[] { $"（{Age} 歲）", Format(e.Text) }.Concat(WandererLines(e)).ToArray(); // 市-9：帆布底下的貨
         var lead = _news.ToArray(); // 介-32：童年聽到的近況放在標題之前
         _news.Clear();
-        Prompt = new LifePrompt(e.Title, lines,
+        Prompt = new LifePrompt(TitleOf(e), lines,
             pairs.Select(p => p.Option.Check is not { } c
                 ? new LifeChoice(TalentLabel(p.Option) + Format(p.Option.Text), null, null) // 賦-2：〔天賦〕
                 : new LifeChoice(TalentLabel(p.Option) + Format(p.Option.Text) + (p.Use is null ? "" : $"（用{LifeText.Mark("道具", p.Use)}）"),
@@ -1280,7 +1280,7 @@ public sealed partial class LifeSession
         if (text.Length > 0)
             result.Add(Format(text));
         // 傳記先記下這件事，再套用效果（效果可能讓角色死亡，死因要記在後面）。
-        Character.Biography.Add($"{Age} 歲：{e.Title}——{LifeText.Plain(Format(option.Text))}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
+        Character.Biography.Add($"{Age} 歲：{TitleOf(e)}——{LifeText.Plain(Format(option.Text))}{(option.Check is null ? "" : success ? "（成功）" : "（失敗）")}。");
         _resolving = true; // 人-15
         foreach (var effect in success ? option.Success : option.Failure)
             Apply(effect, result);
@@ -1720,6 +1720,8 @@ public sealed partial class LifeSession
         var c = Character;
         if (condition.Key is "關係" or "無關係" or "宿敵" or "人物" or "後宮" or "手足" or "偷情")
             return HoldsPerson(condition); // 人-6、人-11～人-14、承-16
+        if (condition.Key == "對方")
+            return true; // 人-6a：整個事件一起看（CounterpartFits）
         if (condition.Key is "出事" or "宿敵出事")
             return HoldsTrouble(condition); // 人-19
         if (condition.Key is "大事線" or "大事結局")
@@ -1987,6 +1989,9 @@ public sealed partial class LifeSession
     private static string NewsText(DemoSettlementEvent e) => WorldNewsText.For(e);
 
     private static string CheckTerm(string check) => LifeText.Mark(Rules.Skill(check) is null ? "屬性" : "技能", check);
+
+    /// <summary>15-1（2026-12-30）：標題也可以寫 {族:鍵} 這類替換字（〈剛來的{族:族人}〉；之前畫面上直接印出大括號）。</summary>
+    private string TitleOf(LifeEvent e) => e.Title.Contains('{') ? LifeText.Plain(Format(e.Title)) : e.Title;
 
     private string Format(string text)
     {
