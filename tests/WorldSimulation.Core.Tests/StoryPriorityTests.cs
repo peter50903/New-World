@@ -58,6 +58,10 @@ public sealed class StoryPriorityTests
         s.PassYearsForTest(LifeSession.TempEchoYears * 2);
         Assert.True(s.HoldsForTest("往事:神殿之友"));
         Assert.False(s.HoldsForTest("往事:沒拿過的記號"));
+        // 時-27a：多年往事＝滿 10 年（當年的孩子長大了）。
+        Assert.False(s.HoldsForTest("多年往事:神殿之友"));
+        s.PassYearsForTest(LifeSession.TempLongEchoYears);
+        Assert.True(s.HoldsForTest("多年往事:神殿之友"));
         var echoes = LifeCatalog.Default.Events.Where(e => e.Id.StartsWith("EC", StringComparison.Ordinal)).ToList();
         Assert.True(echoes.Count >= 20);
         Assert.All(echoes, e => Assert.True(s.Fated(e), e.Id));

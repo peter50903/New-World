@@ -1007,7 +1007,7 @@ public sealed partial class LifeSession
         if (ArcEvent(e))
             return true; // 線-3：線上的事件一定遇得到
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
-            || e.Conditions.Any(c => c.Key is "標記" or "往事" or "人物" or "特質" || c.Op == "=" && c.Key is "種族" or "出身" || c.Key is "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
+            || e.Conditions.Any(c => c.Key is "標記" or "往事" or "多年往事" or "人物" or "特質" || c.Op == "=" && c.Key is "種族" or "出身" || c.Key is "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
                 || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
             return true; // 時-28：寫給你這個種族、這種出身的事一定有機會遇到；世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(IsVersion(e.Id) ? PoolOf(e.Id) : e.Id) >= TempFateClosedPercent; // 時-24：各版本同一個機緣
@@ -1877,6 +1877,7 @@ public sealed partial class LifeSession
         {
             "標記" => c.Flags.Contains(condition.Value),
             "往事" => c.Flags.Contains(condition.Value) && OldEnough(condition.Value) && !TooOld(condition.Value), // 時-27
+            "多年往事" => c.Flags.Contains(condition.Value) && OldEnough(condition.Value, TempLongEchoYears) && !TooOld(condition.Value), // 時-27a：當年的孩子長大了
             "無標記" => !c.Flags.Contains(condition.Value),
             "道具" => c.Items.Contains(condition.Value),
             "專長" => c.Feats.Contains(condition.Value),
@@ -2008,7 +2009,7 @@ public sealed partial class LifeSession
     private string Format(string text)
     {
         var c = Character;
-        text = FormatPerson(text).Replace("{名字}", c.Name).Replace("{父親}", LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", LifeText.Mark("人物", c.Birth.Mother.Name))
+        text = FormatPerson(text).Replace("{名字}", c.Name).Replace("{父親}", "父親" + LifeText.Mark("人物", c.Birth.Father.Name)).Replace("{母親}", "母親" + LifeText.Mark("人物", c.Birth.Mother.Name)) // 15-1（2026-12-30）：讀的人不一定記得名字
             .Replace("{聚落}", LifeText.Mark("地點", c.Birth.SettlementName)).Replace("{年齡}", Age.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{所在地}", LifeText.Mark("地點", HereName))
             .Replace("{君主}", RulerName())

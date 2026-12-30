@@ -41,8 +41,11 @@ public sealed partial class LifeSession
     public const int TempEchoYears = 3;
 
     /// <summary>時-27：這個記號拿到夠久了（舊存檔不知道哪天拿到的＝算夠久）。</summary>
-    private bool OldEnough(string mark)
-        => !_markDays.TryGetValue(mark, out var day) || _days - day >= Race.Years(TempEchoYears) * DemoSettlementHistoryDays;
+    private bool OldEnough(string mark, int years = TempEchoYears)
+        => !_markDays.TryGetValue(mark, out var day) || _days - day >= Race.Years(years) * DemoSettlementHistoryDays;
+
+    /// <summary>【TEMP】時-27a：「多年往事」要隔幾年（人類年，其他種族換算）——當年的孩子長大了、當年的人老了。</summary>
+    public const int TempLongEchoYears = 10;
 
     /// <summary>【TEMP】時-27：往事最多隔幾年還會回來（真的年數，不換算種族——找上門的人多半是人類，四十年後多半已經老了、死了）。</summary>
     public const int TempEchoMaxYears = 40;
