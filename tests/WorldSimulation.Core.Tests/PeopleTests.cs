@@ -223,6 +223,18 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void FondCompanionsRememberYouInTheEpilogue()
+    {
+        // 承-24a（2026-12-30）：旅伴的結局看好感（柏德之門 3）。
+        var s = Born();
+        Assert.Equal("後來各走各的路。", s.CompanionEndingForTest("莉恩", false));
+        s.ApplyForTest($"計數:旅伴好感+{LifeSession.TempEpilogueFondness}");
+        Assert.Contains("歌", s.CompanionEndingForTest("莉恩", false), StringComparison.Ordinal);
+        Assert.StartsWith("一直陪你走到了最後。", s.CompanionEndingForTest("莉恩", true), StringComparison.Ordinal);
+        Assert.Equal("一直陪你走到了最後。", s.CompanionEndingForTest("霍爾特", true));
+    }
+
+    [Fact]
     public void PeopleSurviveASave()
     {
         var s = Born();
