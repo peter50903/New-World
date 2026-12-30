@@ -64,7 +64,7 @@ public sealed record LifeCondition(string Key, string Op, string Value)
         // 賦-2：天賦:名稱|名稱（特質、專長的名字，或技能名＝熟練以上；名字在讀事件時查）。
         if (text.StartsWith("天賦:", StringComparison.Ordinal) && text.Length > 3)
             return new LifeCondition("天賦", "", text[3..]);
-        foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "多年往事:", "往事:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "無特質:", "特質:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
+        foreach (var prefix in new[] { "有殘疾:", "無標記:", "標記:", "多年往事:", "往事:", "近事:", "世界:", "無道具:", "道具:", "無專長:", "專長:", "無特質:", "特質:", "熟練:", "專精:", "無部屬:", "部屬:", "無稱號:", "稱號:" })
         {
             if (!text.StartsWith(prefix, StringComparison.Ordinal) || text.Length <= prefix.Length)
                 continue;

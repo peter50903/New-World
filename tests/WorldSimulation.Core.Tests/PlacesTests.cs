@@ -55,6 +55,10 @@ public sealed class PlacesTests
 
         s.ApplyForTest("遷居:鄰近");
         Assert.True(Places.Living(s.World, s.Here));
+        // 時-27b（2026-12-31 讀完整人生：搬來一百三十年還在過「落腳的第一個冬天」）：`近事:剛遷居` 只算搬來的頭幾年。
+        Assert.True(s.HoldsForTest("近事:剛遷居"));
+        s.PassYearsForTest(s.Race.Years(LifeSession.TempEchoYears) + 1);
+        Assert.False(s.HoldsForTest("近事:剛遷居"));
         Assert.Contains(s.Character.Biography, b => b.Contains("被", StringComparison.Ordinal) && b.Contains("通緝", StringComparison.Ordinal));
     }
 
