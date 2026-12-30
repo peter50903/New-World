@@ -114,6 +114,9 @@ public sealed class PacingTests
         Assert.True(steps.IsSubsetOf(progress));
         Assert.DoesNotContain(progress, id => LifeCatalog.Default.Events.First(e => e.Id == id).Once);
         Assert.DoesNotContain(progress, id => LifeCatalog.Default.Events.First(e => e.Id == id).Conditions.Any(c => c.Key == "世界"));
+        // 人-8c：只有旅伴選項（標記:名字同行）會加好感的世界事件，不算推進路線（〈假幣〉不再一生來好幾次）。
+        Assert.DoesNotContain("SJ1_04", progress);
+        Assert.Contains("BC1_02", progress); // 旅伴自己的事件照舊累積好感
     }
 
     [Fact]

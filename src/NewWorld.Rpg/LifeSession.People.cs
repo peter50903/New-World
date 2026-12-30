@@ -372,6 +372,7 @@ public sealed partial class LifeSession
     {
         p.Alive = false;
         p.Death = cause;
+        Character.Flags.Remove(p.Name + "同行"); // 人-8：死了的旅伴不再跟著你
         if (!quiet && !Trouble(p, "過世")) // 人-19：重要的人過世，換成事件
             News(p, $"去世了（{cause}）", result, always: true);
         else if (!quiet)
