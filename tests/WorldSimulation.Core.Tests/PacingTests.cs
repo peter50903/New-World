@@ -28,6 +28,20 @@ public sealed class PacingTests
     }
 
     [Fact]
+    public void AOnceInALifeEventIsOnceForAllItsVersions()
+    {
+        // 時-24（2026-12-30）：初遇莉恩時各走各的，之後不會又在別的人生重心「初遇」她一次。
+        var s = Born();
+        var first = LifeCatalog.Default.Events.First(e => e.Id == "B01");
+        var other = LifeCatalog.Default.Events.First(e => e.Id == "B01·3");
+        Assert.True(first.Once && other.Once);
+        Assert.False(s.OnceUsedUp(other));
+        s.PresentForTest(first);
+        Assert.True(s.OnceUsedUp(first));
+        Assert.True(s.OnceUsedUp(other));
+    }
+
+    [Fact]
     public void ChoresThatAddUpWaitSixYearsAndRunOut()
     {
         // 時-14（2026-12-24）：累積計數的日常（不是路線的一步）各版本合起來隔 6 年，一生最多 2 × 版本數次。
