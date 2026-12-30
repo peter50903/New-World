@@ -153,6 +153,22 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void TheEpilogueSaysHowFarYouCame()
+    {
+        // 承-27（2026-12-31）：結算時一句話說完這一生的起落。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
+        var s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        var start = s.Character.Rank;
+        Assert.EndsWith($"一輩子都是{start}。", s.TrajectoryForTest());
+        s.Character.Biography.Add("30 歲：身分成為流民。");
+        s.Character.Biography.Add("40 歲：受封為騎士。");
+        s.Character.Rank = "騎士";
+        var line = s.TrajectoryForTest();
+        Assert.Contains("做過流民", line);
+        Assert.EndsWith(SocialRank.Level(start) < SocialRank.Level("騎士") ? "最後做到了騎士。" : "最後是騎士。", line);
+    }
+
+    [Fact]
     public void YearsOfMarriageAreCounted()
     {
         // 時-25（2026-12-31）：剛辦完婚禮不會又「補辦一場喜宴」——`往事:已婚` 看成婚的日子。
