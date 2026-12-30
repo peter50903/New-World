@@ -14,6 +14,10 @@ public sealed record NewLife(DemoObserverWorld World, PlayerCharacter Player, IR
 /// </summary>
 public static class NewLifeStarter
 {
+    /// <summary>生-6：嫁進或入贅統治家族的那一位父母（舊存檔寫「配偶」）。</summary>
+    public static bool MarriedIn(BirthParent parent) => parent.Description == "配偶"
+        || parent.Description.StartsWith("嫁進", StringComparison.Ordinal) || parent.Description.StartsWith("入贅", StringComparison.Ordinal);
+
     public const string RngNamespace = "NEWWORLD-BIRTH-v1";
 
     /// <summary>世界日 → 年、月、日。</summary>
@@ -182,7 +186,8 @@ public static class NewLifeStarter
             rank = line;
             var spouseSex = blood.Sex == DemoTempSex.Male ? DemoTempSex.Female : DemoTempSex.Male;
             var spouseAge = Math.Clamp(blood.Age + draw.Next(11) - 5, ParentMinAgeOf(race), ParentMaxAgeOf(race, spouseSex));
-            var spouse = new BirthParent(draw.PersonName(spouseSex, draw.Pick(names.Family)), spouseSex, spouseAge, 0, "配偶");
+            var spouse = new BirthParent(draw.PersonName(spouseSex, draw.Pick(names.Family)), spouseSex, spouseAge, 0,
+                spouseSex == DemoTempSex.Female ? $"嫁進{family}家" : $"入贅{family}家"); // 生-6：嫁進統治家族的那一位（原本只寫「配偶」）
             (father, mother) = blood.Sex == DemoTempSex.Male ? (blood, spouse) : (spouse, blood);
         }
         else
