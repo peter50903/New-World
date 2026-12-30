@@ -244,7 +244,8 @@ public sealed partial class LifeSession
                         News(p, noble ? $"受封為{risen}" : $"在戰場上立了功，受封為{risen}", result);
                     }
                 }
-                else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸" or "王族") && PNext(1000) < TempPeopleFallPermille && !HomeParent(p)) // 人-5：王族不會無緣無故流落街頭
+                else if (p.Rank.Length > 0 && p.Rank is not ("流民" or "奴隸" or "王族") && p.RankBeforeFall.Length == 0 && !ChildAtHome(p)
+                         && PNext(1000) < TempPeopleFallPermille && !HomeParent(p)) // 人-5：王族不會無緣無故流落街頭；2026-12-30：一個人一生只落魄一次，還住在家裡的弟妹不會自己落魄
                 {
                     p.RankBeforeFall = p.Rank;
                     p.Rank = "流民";
@@ -380,6 +381,11 @@ public sealed partial class LifeSession
 
     /// <summary>15-1（2026-12-28）：你還沒成年時，父母和你同一個家——家裡的興衰就是你的出身，不另外升遷、落魄（「母親家道中落，流落街頭」不合理）。</summary>
     private bool HomeParent(Person p) => p.Kin is "父親" or "母親" && Age < AdultYears;
+
+    /// <summary>人-5（2026-12-30）：還沒成年、父母還在世的手足，和父母住在同一個家，不會自己家道中落。</summary>
+    private bool ChildAtHome(Person p)
+        => p.Kin == "手足" && RaceProfile.Of(p.Race).HumanAge(p.AgeAt(WorldDay)) < Harem.AdultHumanYears
+            && Character.People.Any(x => x.Alive && x.Kin is "父親" or "母親");
 
     private void PersonDies(Person p, string cause, List<string> result, bool quiet = false)
     {

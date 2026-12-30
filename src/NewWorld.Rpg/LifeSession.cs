@@ -1875,7 +1875,7 @@ public sealed partial class LifeSession
             "交戰" => RealmTop is { } fightTop && World.Realms().Wars.Values.Any(w => w.AttackerId == fightTop || w.DefenderId == fightTop) ? "是" : "否",
             "性別" => c.Sex == DemoTempSex.Male ? "男" : "女",
             "父親" or "母親" => c.People.Any(p => p.Alive && p.Kin == condition.Key) ? "在世" : "過世", // 15-1：父母還在不在
-            "父親落魄" or "母親落魄" => c.People.Any(p => p.Alive && p.Kin == condition.Key[..2] && p.RankBeforeFall.Length > 0) ? "是" : "否", // 15-1：父母家道中落了（田、作坊、家已經不在了）
+            "父親落魄" or "母親落魄" => c.People.Any(p => p.Alive && p.Kin == condition.Key[..2] && p.RankBeforeFall.Length > 0 && p.Rank == "流民") ? "是" : "否", // 15-1：父母家道中落了（田、作坊、家已經不在了；接回家、恢復身分就不算）
             "重心" => _focus ?? "",
             "配偶" => c.People.FirstOrDefault(p => p.Alive && p.Kin == "配偶" && p.Name == c.Spouse) is { } mate ? (mate.Sex == c.Sex ? "同性" : "異性") : "無", // 承-12（2026-12-30）：和配偶生孩子要是異性
             _ => null,

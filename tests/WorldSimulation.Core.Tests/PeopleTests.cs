@@ -169,6 +169,9 @@ public sealed class PeopleTests
         father.RankBeforeFall = father.Rank;
         father.Rank = "流民";
         Assert.True(s.HoldsForTest("父親落魄=是"));
+        father.Rank = father.RankBeforeFall; // 接回家、恢復了身分
+        Assert.True(s.HoldsForTest("父親落魄=否"));
+        father.Rank = "流民";
         father.Alive = false;
         Assert.True(s.HoldsForTest("父親落魄=否"));
     }
