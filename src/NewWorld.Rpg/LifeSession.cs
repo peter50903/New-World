@@ -1605,7 +1605,7 @@ public sealed partial class LifeSession
             case "建國":
                 World.IssueDecree(DemoDecreeKind.Independence, Here, $"{c.Name}在{HereName}起事，自立為一方之主");
                 Tally("建國"); // 業-4
-                Crown(Here);
+                Crown(Here, result);
                 c.Biography.Add($"{Age} 歲：在{HereName}自立。");
                 break;
             // 承-3：生子、夭折。
@@ -1675,7 +1675,7 @@ public sealed partial class LifeSession
             case "登基":
                 World.IssueDecree(DemoDecreeKind.Usurp, Here, $"{c.Name}奪得了王位");
                 var realms = World.Realms();
-                Crown(realms.Seat(DemoRealms.Top(Here, realms.Liege)));
+                Crown(realms.Seat(DemoRealms.Top(Here, realms.Liege)), result);
                 c.Biography.Add($"{Age} 歲：奪得王位。");
                 break;
             case "昇神":
@@ -2208,9 +2208,25 @@ public sealed partial class LifeSession
     // ── 權-7、權-8：玩家在歷史引擎裡的領袖身分 ──
 
     /// <summary>玩家成為某聚落的具名領袖（原本的領袖讓位）。</summary>
-    private void Crown(int settlementId)
-        => World.IssueDecree(DemoDecreeKind.Crown, settlementId, $"{Character.Name}成為{Places.NameOf(World, settlementId)}的主人",
+    private void Crown(int settlementId, List<string>? result = null)
+    {
+        World.IssueDecree(DemoDecreeKind.Crown, settlementId, $"{Character.Name}成為{Places.NameOf(World, settlementId)}的主人",
             Character.Name, Character.Sex, DemoCohortDemography.YearOfDay(_birthWorldDay));
+        // 權-17（2026-12-31 讀完整人生：寵臣毒死國王坐上王座，同一年還在自己的國度上了通緝告示、被「新王的密探」盯上）：
+        // 成了這裡的主人，這裡對你的通緝就作廢；在宮裡當差的身分也跟著結束。
+        var c = Character;
+        var realm = Places.RealmOf(World, settlementId);
+        if (c.Wanted.RemoveAll(w => w.Realm == realm) > 0)
+            c.Biography.Add($"{Age} 歲：成了這裡的主人，{Places.NameOf(World, realm)}對你的通緝作廢了。");
+        if (c.Loyalty == "宮廷" && Orgs.Of("宮廷") is { } court)
+        {
+            c.Biography.Add($"{Age} 歲：坐上了王座，不再在宮裡當差。");
+            Quit(court, result ?? new List<string>());
+            SyncOrgs(result ?? new List<string>());
+        }
+    }
+
+    internal void CrownForTest() => Crown(Here);
 
     /// <summary>玩家在歷史引擎裡還擔任領袖的聚落（即位過、還沒辭世）。</summary>
     public IReadOnlyList<int> RuledSettlements => World.Decrees.Where(d => d.Person == Character.Name && d.Kind is DemoDecreeKind.Crown or DemoDecreeKind.Passing)
