@@ -178,7 +178,7 @@ public sealed partial class LifeSession
         var companions = new[] { "莉恩", "霍爾特", "妮薇" };
         int Order(Person p) => p.Kin == "配偶" ? 0 : companions.Contains(p.Name) ? 1 : p.Relation switch
         {
-            "摯友" => 2, "戀人" => 3, "宿敵" => 4, "對手" => 5, "恩人" => 6, _ => 9,
+            "摯友" => 2, "戀人" => 3, "後宮" => 4, "宿敵" => 5, "對手" => 6, "恩人" => 7, "學生" => 8, _ => 9,
         };
         var people = Character.People.Where(p => p.EngineId == 0 && Order(p) < 9).OrderBy(Order).ThenBy(p => p.BirthWorldDay)
             .Take(TempEpilogueLines).ToList();
@@ -190,7 +190,7 @@ public sealed partial class LifeSession
         {
             var who = p.Kin == "配偶" ? "配偶" : companions.Contains(p.Name) ? "旅伴" : p.Relation;
             var fate = !p.Alive ? $"比你先走了（{p.Death}）。"
-                : companions.Contains(p.Name) ? Character.Flags.Contains(p.Name + "同行") ? "一直陪你走到了最後。" : "後來各走各的路。"
+                : companions.Contains(p.Name) ? CompanionEnding(p.Name, Character.Flags.Contains(p.Name + "同行"))
                 : p.Kin == "配偶" ? "為你守了靈。"
                 : p.Relation switch
                 {
@@ -199,10 +199,36 @@ public sealed partial class LifeSession
                     "宿敵" => "聽說你死了，沉默了很久。",
                     "對手" => "說，這世上少了一個值得一比的人。",
                     "恩人" => "還記得當年幫過你的事。",
+                    "後宮" => "在你的葬禮上站在最後一排，一直沒有走。",
+                    "學生" => "把你教的本事傳了下去。",
                     _ => "還活著。",
                 };
             yield return $"{LifeText.Mark("人物", p.Name)}（{who}）：{fate}";
         }
+    }
+
+    /// <summary>【TEMP】承-24a：旅伴好感到幾以上，結局多一句（參考柏德之門 3 同伴的結局看好感）。</summary>
+    public const int TempEpilogueFondness = 6;
+
+    internal string CompanionEndingForTest(string name, bool withYou) => CompanionEnding(name, withYou);
+
+    /// <summary>承-24a（2026-12-30）：三位旅伴的結局——還跟著你、各走各的路，好感夠高的再多一句他們後來怎麼記得你。</summary>
+    private string CompanionEnding(string name, bool withYou)
+    {
+        var counter = name switch { "莉恩" => "旅伴好感", "霍爾特" => "霍爾特好感", _ => "妮薇好感" };
+        var fond = Character.Counters.GetValueOrDefault(counter) >= TempEpilogueFondness;
+        var head = withYou ? "一直陪你走到了最後。" : "後來各走各的路。";
+        if (!fond)
+            return head;
+        return head + (name, withYou) switch
+        {
+            ("莉恩", true) => "她把你的故事寫成一首歌，在南方的港口唱了很多年。",
+            ("莉恩", false) => "聽說她每到一個地方，都會唱一首關於你的歌。",
+            ("霍爾特", true) => "他在你的墓前插了一把刀，說這是傭兵送老戰友的規矩。",
+            ("霍爾特", false) => "聽說他在北方開了一間小酒館，誰提起你，那一桌的酒就不收錢。",
+            (_, true) => "她在你的墓前點了一朵不會熄的藍色火焰。",
+            _ => "聽說她在一座沒人知道的塔裡，教孩子們點起第一朵火。",
+        };
     }
 
     /// <summary>業-4、業-5：結算畫面的偉業與生平統計。</summary>
