@@ -15,7 +15,7 @@ public sealed partial class LifeSession
 
     /// <summary>【TEMP】人-3、人-4、人-5：好感每段淡回去多少；共同記憶最多幾筆；每段死於世界大事、成婚、升遷、落魄的機率（千分比）。</summary>
     public const int TempOpinionFade = 2, TempMemories = 5, TempPeopleDisasterPermille = 10, TempPeopleMarryPermille = 20,
-        TempPeopleRisePermille = 10, TempPeopleFallPermille = 10;
+        TempPeopleRisePermille = 10, TempPeopleFallPermille = 3; // 2026-12-30：落魄 10→3‰（讀完整人生：兄弟姊妹一個個流落街頭）
 
     /// <summary>人-3：好感到多少，朋友變摯友、對手變宿敵；到多少，朋友疏遠、對手和解、戀人分手。</summary>
     public const int TempBondUp = 80, TempBondBreak = 0;
