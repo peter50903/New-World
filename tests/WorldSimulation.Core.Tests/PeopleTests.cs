@@ -177,6 +177,19 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void YourSpouseSharesYourHouseholdAndNotYourFathersName()
+    {
+        // 人-5、人-1（2026-12-31）：伯爵夫人「聽說丈夫家道中落，睡在橋洞底下」，丈夫和父親同名。
+        var s = Born();
+        s.ApplyForTest("標記:已婚");
+        var spouse = s.Character.People.First(p => p.Kin == "配偶" && p.Name == s.Character.Spouse);
+        Assert.True(s.LivesWithYouForTest(spouse));
+        var given = (string name) => name.Split('·')[0];
+        foreach (var kin in s.Character.People.Where(p => p.Alive && p.Kin is "父親" or "手足"))
+            Assert.NotEqual(given(kin.Name), given(spouse.Name));
+    }
+
+    [Fact]
     public void FleeingWithYourFamilyMakesThemVagrantsToo()
     {
         // 承-26（2026-12-31）：帶著家人逃難，父母也成了流民，之後不會再「為了田地、房子」分家產。
