@@ -1290,7 +1290,7 @@ public sealed partial class LifeSession
             if (rolled == "奧秘")
                 Tally("奧術"); // 業-4：大法師只算奧術，不算禱告
             if (option.Foe is null && Helper(rolled) is { } helper)
-                result.Add($"{LifeText.Mark("人物", helper)}在一旁幫你。"); // 人-8b
+                result.Add(HelpLine(helper, rolled, e.Id)); // 人-8b
             (success, _forgeCritical) = RollCheck(rolled, bonus, Versus(option).Dc, IsForge(option), result, OptionExtras(option, use, rolled), ChildExtra(e, rolled)); // 人-12
         }
         OnResolve?.Invoke(e, option, success);
