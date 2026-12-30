@@ -30,6 +30,15 @@ public sealed partial class LifeSession
     internal int StandingNow => Math.Max(SocialRank.Standing(Character.Rank),
         Character.Titles.Contains("傭兵團長") || Character.Flags.Contains("聲名遠播") || OrderLevel >= 2 ? SocialRank.TempRenownStanding : 0);
 
+    /// <summary>團-1（2026-12-29）：在騎士團裡受封了（身分成為騎士以上），騎士團也承認你是騎士團騎士。</summary>
+    private void KnightedInOrder(List<string> result)
+    {
+        if (Character.KnightOrder == 0 || !SocialRank.Expand("上流").Contains(Character.Rank) || Merit >= Knights.TempKnightedMerit)
+            return;
+        Character.Counters["團功"] = Knights.TempKnightedMerit;
+        result.Add($"你受封之後，{OrderText}也承認了你是騎士團的騎士，不用再替人擦盔甲了。");
+    }
+
     /// <summary>團-2：你的騎士團要立的誓言（不在騎士團裡＝沒有）。</summary>
     private IReadOnlyList<string> MyVows => Character.KnightOrder == 0 ? Array.Empty<string>() : Knights.VowsOf(OrderFaith);
 

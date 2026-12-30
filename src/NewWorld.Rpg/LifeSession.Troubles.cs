@@ -43,7 +43,7 @@ public sealed partial class LifeSession
             var r when r < TempSickPermille + TempHurtPermille * war + TempJailPermille => "入獄",
             var r when r < TempSickPermille + TempHurtPermille * war + TempJailPermille + TempOutlawPermille => "被通緝",
             var r when r < TempSickPermille + TempHurtPermille * war + TempJailPermille + TempOutlawPermille + TempBulliedPermille
-                && !SocialRank.Expand("上流").Contains(p.Rank) => "被欺負",
+                && !SocialRank.Expand("上流").Contains(p.Rank) && p.Rank is not ("奴隸" or "流民") => "被欺負", // 人-19：沒有家、沒有錢的人不會被地痞上門要錢
             _ => null,
         };
         if (kind is not null && Trouble(p, kind))
