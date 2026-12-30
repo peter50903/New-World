@@ -1429,13 +1429,14 @@ public sealed partial class LifeSession
                 }
                 break;
             case "標記":
+                var freshMark = !c.Flags.Contains(effect.Target);
                 if (effect.Target == "已婚" && !c.People.Any(p => p.Alive && p.Kin == "配偶" && p.Name == c.Spouse))
                 {
                     c.Flags.Remove("已婚");
                     Marry(SpouseName(), result); // 承-9：沒寫名字就隨機取一個
                 }
-                if (!c.Flags.Contains(effect.Target))
-                    NoteMark(effect.Target); // 時-25
+                if (freshMark)
+                    NoteMark(effect.Target); // 時-25（2026-12-31：成婚時 Marry 先加了「已婚」，日子也要記下來，`往事:已婚` 才算得出隔了幾年）
                 c.Flags.Add(effect.Target);
                 if (OrgOfFlag(effect.Target) is { } joined)
                     JoinOrg(joined, result); // 態-21
@@ -1447,7 +1448,11 @@ public sealed partial class LifeSession
                 break;
             case "配偶":
                 if (Marry(effect.Target, result))
+                {
+                    if (!c.Flags.Contains("已婚"))
+                        NoteMark("已婚"); // 時-25：`往事:已婚` 看成婚的日子
                     c.Flags.Add("已婚");
+                }
                 break;
             case "轉化" or "解除詛咒" or "吸血" or "失控傷人":
                 ApplyBlood(effect, result); // 血-1～血-5
