@@ -153,6 +153,17 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void YearsOfMarriageAreCounted()
+    {
+        // 時-25（2026-12-31）：剛辦完婚禮不會又「補辦一場喜宴」——`往事:已婚` 看成婚的日子。
+        var s = Ruler();
+        s.ApplyForTest("配偶:測試·伴侶;標記:已婚");
+        Assert.False(s.HoldsForTest("往事:已婚"));
+        s.PassYearsForTest(LifeSession.TempEchoYears * 2);
+        Assert.True(s.HoldsForTest("往事:已婚"));
+    }
+
+    [Fact]
     public void MarriageNamesTheSpouseAndTheFamilyTreeShowsTheLine()
     {
         var s = Ruler();
