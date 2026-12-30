@@ -232,7 +232,7 @@ public static class Coherence
     private static readonly string[] ComesToYou = { "上門", "來到", "找上", "登門", "敲門", "捎信", "送來", "傳來", "來找", "帶來", "貼著", "貼出", "家裡", "父親", "母親", "祖母", "祖父", "傳遍", "招人", "召集" };
 
     /// <summary>組-10：窮困口吻的字（排隊領救濟、討剩菜、挨餓……）。</summary>
-    private static readonly string[] PoorWords = { "討飯", "發霉的麵包", "剩菜", "餓肚子", "挨餓", "乞討", "要飯", "排隊領", "城牆根", "熬不過這個冬天" };
+    private static readonly string[] PoorWords = { "討飯", "發霉的麵包", "剩菜", "餓肚子", "挨餓", "乞討", "要飯", "排隊領", "城牆根", "熬不過這個冬天", "餓了兩天", "沒有生火煮飯" };
 
     /// <summary>【TEMP】組-10：身上有這麼多金幣就不算窮。</summary>
     public const int TempRichGold = 30;
