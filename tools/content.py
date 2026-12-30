@@ -443,6 +443,13 @@ def cmd_series(c, a):
 def problems(c):
     """快速檢查；回傳 [說明]。"""
     out = []
+    # 15-1（2026-12-30）：不同的事件不要同一個標題（同一件事的版本「原編號·2」可以同名），不然玩家以為同一件事又來了一次。
+    titles = collections.defaultdict(set)
+    for eid, e in c.events.items():
+        titles[e["標題"]].add(eid.split("·")[0])
+    for title, ids in sorted(titles.items()):
+        if len(ids) > 1:
+            out.append(f"標題〈{title}〉給了不同的事件：{'、'.join(sorted(ids))}（同一件事的版本才用同一個標題）")
     folders = set(c.folders)
     registered = {s["系列"]: s for s in c.series}
     if not c.series:
