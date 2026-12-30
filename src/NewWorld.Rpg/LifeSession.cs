@@ -1987,6 +1987,7 @@ public sealed partial class LifeSession
         {
             $"第 {Year} 年，{c.Name}{DeathText(c.CauseOfDeath, "離開人世")}，享年 {Age} 歲。",
             $"世人記得你是{Remembered(c)}。",
+            Trajectory(), // 承-27
             $"遺產 {c.Gold} 金幣",
             $"熟練：{(c.Proficiencies.Count == 0 ? "無" : string.Join("、", c.TrainedSkillLabels(x => LifeText.Mark("技能", x))))}",
             $"特質：{(c.Traits.Count == 0 ? "無" : string.Join("、", c.Traits.Select(x => LifeText.Mark("特質", x))))}",
@@ -2004,6 +2005,37 @@ public sealed partial class LifeSession
         lines.AddRange(c.Biography);
         return new LifePrompt("這一生", lines, Array.Empty<LifeChoice>());
     }
+
+    private static readonly System.Text.RegularExpressions.Regex RankChangeLine = new(@"(?:身分成為|身分變回|受封為)(?<r>[^。，]+)。");
+
+    /// <summary>承-27（2026-12-31）：結算時一句話說完這一生身分的起落（從生平裡的身分變化整理出來）。</summary>
+    private string Trajectory()
+    {
+        var c = Character;
+        var start = SocialRank.AtBirth(c.Birth);
+        var seq = new List<string> { start };
+        foreach (var line in c.Biography)
+        {
+            var m = RankChangeLine.Match(line);
+            var r = m.Success ? m.Groups["r"].Value : line.Contains("不再當兵，成了流民") || line.Contains("被收留，不再是奴隸") ? "流民" : null;
+            if (r is not null && SocialRank.Level(r) >= 0 && r != seq[^1])
+                seq.Add(r);
+        }
+        if (c.Rank != seq[^1])
+            seq.Add(c.Rank);
+        var origin = BirthStatuses.Name(c.Birth.Status);
+        var head = $"你生在{origin}之家";
+        if (seq.Count == 1)
+            return $"{head}，一輩子都是{c.Rank}。";
+        var final = seq[^1];
+        var middle = seq.Skip(1).Take(seq.Count - 2).Where(r => r != final).Distinct().ToList();
+        var top = SocialRank.Level(final) > SocialRank.Level(start) && seq.All(r => SocialRank.Level(r) <= SocialRank.Level(final))
+            && (SocialRank.Expand("上流").Contains(final) || start is "奴隸" or "流民"); // 平民的行業不分高低（態-21），換行業不算「做到了」
+        var lead = start == origin || origin == "貴族" && SocialRank.Peerage.Contains(start) ? head : $"{head}，從{start}做起";
+        return $"{lead}{(middle.Count > 0 ? $"，做過{string.Join("、", middle)}" : "")}，{(top ? "最後做到了" : "最後是")}{final}。";
+    }
+
+    internal string TrajectoryForTest() => Trajectory();
 
     /// <summary>【TEMP】態-9：結算時以文字描述世人怎麼記得你（不給數字）。</summary>
     private static string Remembered(Character c) => (c.GoodFame - c.BadFame) switch
