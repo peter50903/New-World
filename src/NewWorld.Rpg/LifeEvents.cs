@@ -453,13 +453,17 @@ public sealed class LifeCatalog
                 && (c.Op == ">=" && v >= 2 || c.Op == ">" && v >= 1))
             .Select(c => c.Key[3..]).ToHashSet(StringComparer.Ordinal);
         ProgressEvents = events.Where(e => !e.Once && e.Conditions.All(c => c.Key != "世界")
-                && e.Options.Any(o => o.Success.Concat(o.Failure).Any(x => x.Key == "計數" && x.Amount > 0 && gates.Contains(x.Target))))
+                && e.Options.Where(o => !CompanionOption(o)).Any(o => o.Success.Concat(o.Failure).Any(x => x.Key == "計數" && x.Amount > 0 && gates.Contains(x.Target))))
             .Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         VersionPools = events.Where(e => LifeSession.IsVersion(e.Id)).Select(e => e.Id[..e.Id.IndexOf('·', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
         Texts = events.GroupBy(e => LifeSession.IsVersion(e.Id) ? e.Id[..e.Id.IndexOf('·', StringComparison.Ordinal)] : e.Id, StringComparer.Ordinal)
             .Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         RouteEvents = RouteSteps(events, ProgressEvents);
     }
+
+    /// <summary>人-8c：只有旅伴跟著你才有的選項（條件 `標記:名字同行`）——它加的好感不讓事件變成推進路線的事件。</summary>
+    private static bool CompanionOption(LifeEventOption o)
+        => o.Conditions.Any(c => c.Key == "標記" && c.Value.EndsWith("同行", StringComparison.Ordinal));
 
     /// <summary>時-14（2026-12-24）：推進路線裡「路線的一步」（不限次數，隔 4 年）；其他推進路線的事件是「累積的日常」。</summary>
     public IReadOnlySet<string> RouteEvents { get; }
