@@ -24,6 +24,24 @@ public sealed class ArenaTests
         => s.Prompt.Choices.Select((c, i) => (c, i)).First(x => x.c.Text.StartsWith(text, StringComparison.Ordinal)).i;
 
     [Fact]
+    public void ASlaveGladiatorFreedAnotherWayLeavesTheArena()
+    {
+        // 鬥-4（2026-12-31）：用別的方法得到自由（不是以劍贖身），就離開了鬥技場。
+        var s = Adult();
+        s.Character.Rank = "奴隸";
+        s.Character.Flags.Add("角鬥士");
+        s.ApplyForTest("身分:工匠");
+        Assert.Equal("工匠", s.Character.Rank);
+        Assert.DoesNotContain("角鬥士", s.Character.Flags);
+        var t = Adult(4);
+        t.Character.Rank = "奴隸";
+        t.Character.Flags.Add("角鬥士");
+        t.Character.Flags.Add("以劍贖身");
+        t.ApplyForTest("身分:流民");
+        Assert.Contains("角鬥士", t.Character.Flags); // 以劍贖身的人可以照舊以自由人的身分上場
+    }
+
+    [Fact]
     public void RanksFollowWins()
     {
         Assert.Equal("新手", Arena.RankOf(0));
