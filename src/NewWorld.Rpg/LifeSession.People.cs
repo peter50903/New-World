@@ -223,10 +223,11 @@ public sealed partial class LifeSession
                     PersonDies(p, disaster, result);
                     continue;
                 }
-                if (p.Relation == "後宮" || Traveling(p))
+                if (LivesWithYou(p))
                 {
                     // 承-11：後宮裡的人不會另嫁、也不會自己升遷落魄（身分由事件決定）。
                     // 人-8：正跟著你走的旅伴（記號「名字同行」）也一樣，不會「你聽說她成婚了」。
+                    // 人-5（2026-12-31 讀完整人生：伯爵夫人「聽說丈夫家道中落，如今睡在橋洞底下」）：和你同住的配偶，家就是你的家。
                 }
                 else if (p.Spouse.Length == 0 && p.Kin is not ("父親" or "母親" or "配偶") && p.Relation != "戀人" && PNext(1000) < TempPeopleMarryPermille) // 人-20：你的戀人不會另外成婚
                 {
@@ -378,6 +379,11 @@ public sealed partial class LifeSession
         Remember(p, $"{Age} 歲：{text}");
         News(p, text, result, always: true);
     }
+
+    /// <summary>承-11、人-8、人-5：後宮裡的人、正跟著你走的旅伴、和你同住的配偶——不會自己另嫁、升遷、落魄。</summary>
+    private bool LivesWithYou(Person p) => p.Relation == "後宮" || Traveling(p) || p.Kin == "配偶";
+
+    internal bool LivesWithYouForTest(Person p) => LivesWithYou(p);
 
     /// <summary>15-1（2026-12-28）：你還沒成年時，父母和你同一個家——家裡的興衰就是你的出身，不另外升遷、落魄（「母親家道中落，流落街頭」不合理）。</summary>
     private bool HomeParent(Person p) => p.Kin is "父親" or "母親" && Age < AdultYears;

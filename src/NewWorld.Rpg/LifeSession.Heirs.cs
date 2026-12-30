@@ -181,7 +181,10 @@ public sealed partial class LifeSession
     {
         var settings = DemoNameTempSettings.Current;
         var given = Character.Sex == DemoTempSex.Male ? settings.FemaleGiven : settings.MaleGiven;
-        return $"{given[Next(given.Count)]}·{settings.Family[Next(settings.Family.Count)]}";
+        var name = "";
+        for (var attempt = 0; attempt < 12 && (name.Length == 0 || GivenTaken(name)); attempt++) // 人-1（2026-12-31）：配偶不和父親、手足同名
+            name = $"{given[Next(given.Count)]}·{settings.Family[Next(settings.Family.Count)]}";
+        return name;
     }
 
     /// <summary>承-3：最小的未成年孩子夭折（沒有就什麼都不發生）。</summary>
