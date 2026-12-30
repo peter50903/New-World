@@ -443,6 +443,14 @@ def cmd_series(c, a):
 def problems(c):
     """快速檢查；回傳 [說明]。"""
     out = []
+    # 人-2（2026-12-30）：「結識:」的關係要是遊戲認得的（之前寫了「欠你人情的人」，遊戲一開就當掉，這裡卻沒擋）。
+    relations = {"朋友", "摯友", "對手", "宿敵", "戀人", "導師", "學生", "恩人", "欠你人情", "效忠", "後宮"}
+    for eid, opts in c.options.items():
+        for o in opts:
+            for col in ("成功效果", "失敗效果"):
+                for eff in (o.get(col) or "").split(";"):
+                    if eff.startswith("結識:") and eff[3:].split(":")[0] not in relations:
+                        out.append(f"{eid} 選項 {o.get('序號')}：「{eff}」的關係不存在，可用：{'、'.join(sorted(relations))}")
     # 15-1（2026-12-30）：不同的事件不要同一個標題（同一件事的版本「原編號·2」可以同名），不然玩家以為同一件事又來了一次。
     titles = collections.defaultdict(set)
     for eid, e in c.events.items():
