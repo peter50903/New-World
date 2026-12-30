@@ -325,6 +325,25 @@ public sealed partial class LifeSession
         Apply(new LifeEffect("通緝", "", 0), result);
     }
 
+    /// <summary>組-14：被自己替它當差的國度通緝——軍隊把你除名、宮廷把你趕出去（不算叛逃、不另通緝）。</summary>
+    private void DismissedForWarrant(List<string> result)
+    {
+        var any = false;
+        foreach (var name in new[] { "軍隊", "宮廷" })
+        {
+            if (!InOrg(name) || Orgs.Of(name) is not { } org)
+                continue;
+            result.Add(name == "軍隊" ? "通緝令一貼出來，軍隊就把你除了名。" : "通緝令一貼出來，你在宮裡的差事也就沒了。");
+            Character.Biography.Add($"{Age} 歲：被{org.Place}除了名。");
+            Quit(org, result);
+            any = true;
+        }
+        if (!any)
+            return;
+        SyncOrgs(result);
+        _wantFocusChange = true;
+    }
+
     /// <summary>組-4、組-5：真的離開組織（用各組織原本的離開效果）。</summary>
     private void Quit(OrgInfo org, List<string> result)
     {
