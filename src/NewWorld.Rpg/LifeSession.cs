@@ -867,6 +867,7 @@ public sealed partial class LifeSession
         var keep = events.Where(e => !_catalog.VersionPools.Contains(PoolOf(e.Id)))
             .Concat(events.Where(e => _catalog.VersionPools.Contains(PoolOf(e.Id))).GroupBy(e => PoolOf(e.Id))
                 .Select(g => g.OrderBy(e => ForWho(e) ? 0 : 1) // 時-24（2026-12-27 遊玩反饋第 24 條）：有寫給你這種人的版本就先用它
+                    .ThenBy(e => e.Focus is { Length: > 0 } f && f == _focus ? 0 : 1) // 時-24（2026-12-30）：有寫給你現在人生重心的版本也先用它
                     .ThenBy(e => _lastSeenDay.TryGetValue(VersionKey(e.Id), out var day) ? day : int.MinValue).ThenBy(e => e.Id, StringComparer.Ordinal).First()))
             .ToHashSet();
         return events.Where(keep.Contains).ToList();
