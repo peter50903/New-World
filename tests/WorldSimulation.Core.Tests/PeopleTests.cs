@@ -167,6 +167,11 @@ public sealed class PeopleTests
         Assert.Equal("妮薇", s.HelperForTest("奧秘"));
         Assert.Equal("霍爾特", s.HelperForTest("威嚇"));
         Assert.Null(s.HelperForTest("巧手"));
+        // 2026-12-31：幫忙的那一句照旅伴與拿手的事換著寫，不是每次都「在一旁幫你」。
+        var helpLines = new[] { "A1", "B22", "C333", "D4444", "E55555", "F6" }.Select(id => LifeText.Plain(s.HelpLineForTest("霍爾特", "威嚇", id))).Distinct().ToList();
+        Assert.True(helpLines.Count > 1);
+        Assert.All(helpLines, l => Assert.Contains("霍爾特", l));
+        Assert.DoesNotContain(helpLines, l => l.Contains("在一旁幫你"));
         s.Character.Flags.Remove("妮薇同行");
         Assert.Null(s.HelperForTest("奧秘"));
     }
