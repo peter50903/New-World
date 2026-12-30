@@ -32,8 +32,15 @@ public sealed partial class LifeSession
         var recent = Race.Years(TempThreadYears) * DemoSettlementHistoryDays;
         return e.Conditions.Any(c => c.Key == "標記" && c.Value.Split('|').Any(v => _markDays.TryGetValue(v, out var day) && _days - day <= recent)
             || c.Key == "人物"
-            || c.Key == "通緝" && c.Value == "此地" && WantedHere); // 時-25：在這裡被通緝，追捕、懸賞的事會找上門
+            || c.Key == "通緝" && c.Value == "此地" && FreshWarrantHere); // 時-25：在這裡被通緝，追捕、懸賞的事會找上門
     }
+
+    /// <summary>
+    /// 時-25（2026-12-31 試玩：龍人騎士被通緝了幾十年，一生遇到二十次〈盜賊捕手〉）：在這裡的通緝令貼出來不到 10 年（照種族換算）才算進行中的故事線；
+    /// 之後追捕、懸賞的事照樣會來，只是不再每段先排。
+    /// </summary>
+    private bool FreshWarrantHere
+        => WantedHere && Character.Wanted.Any(w => w.Realm == Places.RealmOf(World, Here) && Year - w.Year <= Race.Years(TempThreadYears));
 
     private const int DemoSettlementHistoryDays = WorldSimulation.Core.World.Demo.DemoSettlementHistory.DaysPerYear;
 
