@@ -138,6 +138,21 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void AWantedLordDoesNotRunTheEstate()
+    {
+        // 態-26（2026-12-30）：在自己的地方被通緝的貴族，城堡與宮廷的日子先停下來。
+        var s = Ruler();
+        var estate = LifeCatalog.Default.Events.First(e => e.Id == "WK2_17"); // 王室的帳：身分=王族
+        var anyone = LifeCatalog.Default.Events.First(e => e.Id == "A_F03"); // 老友的債：誰都會遇到
+        Assert.False(s.FugitiveLordForTest(estate));
+        s.ApplyForTest("通緝");
+        if (!s.WantedHere)
+            return;
+        Assert.True(s.FugitiveLordForTest(estate));
+        Assert.False(s.FugitiveLordForTest(anyone));
+    }
+
+    [Fact]
     public void MarriageNamesTheSpouseAndTheFamilyTreeShowsTheLine()
     {
         var s = Ruler();

@@ -900,7 +900,7 @@ public sealed partial class LifeSession
                     && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                         && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
                     && !TooSoonAgain(e))
-            && e.Conditions.All(Holds) && CounterpartFits(e) && !Deterred(e) && !AwayFromHome(e)).ToList(); // 組-7；人-6a
+            && e.Conditions.All(Holds) && CounterpartFits(e) && !Deterred(e) && !AwayFromHome(e) && !FugitiveLord(e)).ToList(); // 組-7；人-6a；態-26
         possible = OneVersionEach(possible); // 時-24
         if (stage == "成年" && _arc is not null && possible.Where(ArcEvent).ToList() is { Count: > 0 } arcEvents)
         {
@@ -1033,6 +1033,18 @@ public sealed partial class LifeSession
 
     /// <summary>時-14：這個事件這一生出現了幾次（魔物池用池的編號＝整個池子）。</summary>
     internal int TimesSeen(string id) => _eventTimes.GetValueOrDefault(id);
+
+    /// <summary>
+    /// 態-26（2026-12-30 讀完整人生：在自己的領地上被通緝的王族，還在管葡萄園、算王室的帳、辦冬宴）：
+    /// 在這裡被通緝的騎士以上，寫給上流的日子（城堡、佃農、宮廷）不會遇到——你正躲著自己領地上的衛兵。
+    /// </summary>
+    private bool FugitiveLord(LifeEvent e)
+        => WantedHere && Upper.Contains(Character.Rank)
+            && e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).All(Upper.Contains));
+
+    private static readonly HashSet<string> Upper = SocialRank.Expand("上流").ToHashSet(StringComparer.Ordinal);
+
+    internal bool FugitiveLordForTest(LifeEvent e) => FugitiveLord(e);
 
     /// <summary>態-25：排好的事件寫著身分條件，現在的身分已經對不上了。</summary>
     private bool RankChangedSince(LifeEvent e) => e.Conditions.Any(c => c.Key == "身分" && !Holds(c));
