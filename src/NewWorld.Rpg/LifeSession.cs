@@ -893,7 +893,7 @@ public sealed partial class LifeSession
         }
         var possible = _catalog.Events.Where(e => LifeCatalog.StageCovers(e.Stage, stage) && SlaveMaySee(e, stage) && FocusAdmits(e.Focus) // 組-3
             && (ArcEvent(e) ? _arc is not null && !_arc.Seen.Contains(e.Id) // 線-3：同一條線裡只出現一次，下一條線可以再遇到
-                : !(e.Once && Character.SeenEvents.Contains(e.Id))
+                : !OnceUsedUp(e)
                     && TimesLeft(e) // 時-14：一生最多幾次（推進路線的不算）
                     && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                         && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
@@ -1031,6 +1031,10 @@ public sealed partial class LifeSession
 
     /// <summary>時-14：這個事件這一生出現了幾次（魔物池用池的編號＝整個池子）。</summary>
     internal int TimesSeen(string id) => _eventTimes.GetValueOrDefault(id);
+
+    /// <summary>時-24（2026-12-30）：一生一次的事件，任何一個版本出現過，各版本都不再出現（初遇莉恩時各走各的，十五年後不會又「初遇」她一次）。</summary>
+    internal bool OnceUsedUp(LifeEvent e)
+        => e.Once && (Character.SeenEvents.Contains(e.Id) || _catalog.VersionPools.Contains(PoolOf(e.Id)) && TimesSeen(PoolOf(e.Id)) > 0);
 
     /// <summary>【TEMP】時-14（2026-12-23）：同一個事件第二次出現至少要隔幾天（15 年）；魔物池一生最多幾次（4）；世界與時局事件一生最多幾次（1）。</summary>
     public const int TempAgainDays = 15 * 365, TempPoolTimesPerLife = 4, TempWorldTimesPerLife = 1;
