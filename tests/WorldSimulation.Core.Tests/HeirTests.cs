@@ -161,10 +161,12 @@ public sealed class HeirTests
         var start = s.Character.Rank;
         Assert.EndsWith($"一輩子都是{start}。", s.TrajectoryForTest());
         s.Character.Biography.Add("30 歲：身分成為流民。");
+        s.Character.Biography.Add("35 歲：母親測試·母親在戰場上立了功，受封為男爵。"); // 家人的消息不算自己的起落
         s.Character.Biography.Add("40 歲：受封為騎士。");
         s.Character.Rank = "騎士";
         var line = s.TrajectoryForTest();
         Assert.Contains("做過流民", line);
+        Assert.DoesNotContain("男爵", line);
         Assert.EndsWith(SocialRank.Level(start) < SocialRank.Level("騎士") ? "最後做到了騎士。" : "最後是騎士。", line);
     }
 

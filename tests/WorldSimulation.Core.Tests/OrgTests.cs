@@ -69,12 +69,39 @@ public sealed class OrgTests
         s.ApplyForTest("進宮:書記");
         s.SyncOrgsForTest();
         Assert.Equal("宮廷", s.Character.Loyalty);
-        s.ApplyForTest("通緝");
-        Assert.NotEmpty(s.Character.Wanted);
         s.CrownForTest();
-        Assert.Empty(s.Character.Wanted);
         Assert.NotEqual("宮廷", s.Character.Loyalty);
         Assert.False(s.HoldsForTest("宮廷=任何"));
+        var wanted = Adult();
+        wanted.ApplyForTest("通緝");
+        Assert.NotEmpty(wanted.Character.Wanted);
+        wanted.CrownForTest();
+        Assert.Empty(wanted.Character.Wanted);
+    }
+
+    [Fact]
+    public void AWarrantEndsYourServiceInTheArmyAndAtCourt()
+    {
+        // 組-14（2026-12-31 讀完整人生：被通緝的騎士在同一個國度的軍隊又待了六年）：被所在國度通緝，軍隊除名、宮廷的差事也沒了——不算叛逃。
+        var s = Adult();
+        s.ApplyForTest("標記:從軍");
+        s.SyncOrgsForTest();
+        Assert.Equal("軍隊", s.Character.Loyalty);
+        var lines = s.ApplyForTest("通緝");
+        Assert.Contains(lines, l => l.Contains("軍隊就把你除了名"));
+        Assert.DoesNotContain("從軍", s.Character.Flags);
+        Assert.Equal("", s.Character.Loyalty);
+        Assert.Empty(s.Character.Desertions);
+        var court = Adult();
+        court.ApplyForTest("進宮:書記");
+        court.SyncOrgsForTest();
+        court.ApplyForTest("通緝");
+        Assert.False(court.HoldsForTest("宮廷=任何"));
+        var monk = Adult();
+        monk.ApplyForTest("標記:祭司");
+        monk.SyncOrgsForTest();
+        monk.ApplyForTest("通緝");
+        Assert.Contains("祭司", monk.Character.Flags); // 神殿不是國度的，不會除名
     }
 
     [Fact]
@@ -306,6 +333,13 @@ public sealed class OrgTests
         Assert.Equal("士兵", s.Character.Rank);
         Assert.Contains("從軍", s.Character.Flags);
         Assert.Equal("軍隊", s.Character.Loyalty);
+        Assert.Equal("農民", s.Character.RankBefore["軍隊"]);
+        var vagrant = Adult();
+        vagrant.Character.Rank = "流民";
+        vagrant.ApplyForTest("身分:士兵");
+        vagrant.SyncOrgsForTest();
+        vagrant.ApplyForTest("移除標記:從軍"); // 退伍：變回當兵前的身分
+        Assert.Equal("流民", vagrant.Character.Rank);
         s.Character.Gold = 120;
         var lines = s.ApplyForTest("降為:奴隸");
         Assert.Equal(0, s.Character.Gold);

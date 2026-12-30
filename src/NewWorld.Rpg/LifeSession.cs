@@ -1557,6 +1557,8 @@ public sealed partial class LifeSession
                     {
                         NoteMark("從軍");
                         c.Flags.Add("從軍");
+                        // 2026-12-31（讀完整人生：流民被徵召當兵，服滿役期退了伍，一百多年後還是「士兵」）：記下當兵前的身分，退伍時變回去。
+                        c.RankBefore.TryAdd("軍隊", oldRank == "奴隸" ? "流民" : oldRank);
                     }
                     // 態-24：淪為奴隸，身上的錢都被搜走。
                     if (effect.Target == "奴隸" && c.Gold > 0)
@@ -1705,6 +1707,7 @@ public sealed partial class LifeSession
                     c.Biography.Add($"{Age} 歲：被{Places.NameOf(World, realm)}通緝。");
                     result.Add($"你被{LifeText.Mark("地點", Places.NameOf(World, realm))}通緝了。");
                 }
+                DismissedForWarrant(result);
                 break;
             case "赦免":
                 var here = Places.RealmOf(World, Here);
@@ -2010,7 +2013,7 @@ public sealed partial class LifeSession
         return new LifePrompt("這一生", lines, Array.Empty<LifeChoice>());
     }
 
-    private static readonly System.Text.RegularExpressions.Regex RankChangeLine = new(@"(?:身分成為|身分變回|受封為)(?<r>[^。，]+)。");
+    private static readonly System.Text.RegularExpressions.Regex RankChangeLine = new(@"^\d+ 歲：(?:身分成為|身分變回|受封為)(?<r>[^。，]+)。"); // 只看自己的（家人受封的消息是「○ 歲：母親…受封為騎士。」）
 
     /// <summary>承-27（2026-12-31）：結算時一句話說完這一生身分的起落（從生平裡的身分變化整理出來）。</summary>
     private string Trajectory()
@@ -2032,7 +2035,7 @@ public sealed partial class LifeSession
         if (seq.Count == 1)
             return $"{head}，一輩子都是{c.Rank}。";
         var final = seq[^1];
-        var middle = seq.Skip(1).Take(seq.Count - 2).Where(r => r != final).Distinct().ToList();
+        var middle = seq.Skip(1).Take(seq.Count - 2).Where(r => r != final && r != start).Distinct().ToList(); // 「生在流民之家，做過士兵、流民」：出身的身分不再列一次
         var top = SocialRank.Level(final) > SocialRank.Level(start) && seq.All(r => SocialRank.Level(r) <= SocialRank.Level(final))
             && (SocialRank.Expand("上流").Contains(final) || start is "奴隸" or "流民"); // 平民的行業不分高低（態-21），換行業不算「做到了」
         var lead = start == origin || origin == "貴族" && SocialRank.Peerage.Contains(start) ? head : $"{head}，從{start}做起";
