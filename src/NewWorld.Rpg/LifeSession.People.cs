@@ -315,12 +315,18 @@ public sealed partial class LifeSession
             || effects.Where(x => x.Key == "暗中惡行").Sum(x => x.Amount) >= TempReactSecretEvil;
         var slaving = effects.Any(x => x.Key == "身分" && x.Target == "奴隸商人"); // 人-8a：當了奴隸商人
         var learning = effects.Any(x => x.Key == "熟練" && x.Target is "奧秘" or "歷史" || x.Key == "屬性" && x.Target == "智力" && x.Amount > 0);
+        var milestone = Milestone(effects); // 人-8e
         foreach (var (name, counter, _) in Companions)
         {
             if (!Character.Flags.Contains(name + "同行") || effects.Any(x => x.Key == "計數" && x.Target == counter))
                 continue;
             if (!Character.People.Any(p => p.Alive && p.Name == name))
                 continue;
+            if (milestone is not null && !effects.Any(x => x.Key == "配偶" && x.Target == name))
+            {
+                result.Add(MilestoneLine(name, milestone, Character.Counters.GetValueOrDefault(counter)));
+                continue;
+            }
             var (delta, line) = name switch
             {
                 "莉恩" when slaving => (-3, "莉恩把琴收了起來，一整晚都沒有彈。"),
@@ -344,6 +350,40 @@ public sealed partial class LifeSession
             result.Add($"{line}（{LifeText.Mark("人物", name)}的好感 {delta:+0;-0}）");
         }
     }
+
+    /// <summary>人-8e（2026-12-31）：人生的大事——成婚、生子、受封、被通緝（沒有＝null）。</summary>
+    private static string? Milestone(IReadOnlyList<LifeEffect> effects)
+    {
+        if (effects.Any(x => x.Key is "配偶" or "成婚" || x.Key == "標記" && x.Target == "已婚"))
+            return "成婚";
+        if (effects.Any(x => x.Key == "生子"))
+            return "生子";
+        if (effects.Any(x => x.Key == "晉爵" || x.Key == "身分" && SocialRank.Expand("上流").Contains(x.Target)))
+            return "受封";
+        if (effects.Any(x => x.Key == "通緝"))
+            return "通緝";
+        return null;
+    }
+
+    /// <summary>【TEMP】人-8e：好感到這裡，旅伴在你的婚禮上會有一點心事。</summary>
+    internal const int TempMilestoneFondness = 8;
+
+    /// <summary>人-8e：正跟著你走的旅伴對人生大事的反應（只是一句話，不動好感）。</summary>
+    private static string MilestoneLine(string name, string milestone, int fondness) => (name, milestone) switch
+    {
+        ("莉恩", "成婚") => fondness >= TempMilestoneFondness ? "莉恩在婚禮上唱了一首歌，唱到一半停了一下，又接著唱完。" : "莉恩在你的婚禮上唱了一整晚的歌。",
+        ("莉恩", "生子") => "莉恩替孩子寫了一首搖籃曲，每天晚上唱一遍。",
+        ("莉恩", "受封") => "莉恩說，她要把這一段寫進歌裡：「從前從前，有個不怎麼起眼的人……」",
+        ("莉恩", _) => "莉恩說，被通緝的人在歌裡都是好人。",
+        ("霍爾特", "成婚") => "霍爾特送了你一把磨得發亮的小刀：「傭兵的規矩，成家的人要有一把好刀。」",
+        ("霍爾特", "生子") => "霍爾特抱著孩子，笨手笨腳的，半天說不出一句話。",
+        ("霍爾特", "受封") => "霍爾特拍拍你的肩：「別忘了你是怎麼走過來的。」",
+        ("霍爾特", _) => "霍爾特把你的兜帽往下拉了拉：「從今天起，走小路。」",
+        ("妮薇", "成婚") => fondness >= TempMilestoneFondness ? "妮薇在婚禮的燭台上點了一圈藍色的小火。散席時，她一個人站在火邊，很久才走。" : "妮薇在婚禮的燭台上點了一圈藍色的小火，整晚都沒有熄。",
+        ("妮薇", "生子") => "妮薇在搖籃上方點了一朵不燙的藍色小火，孩子看得咯咯笑。",
+        ("妮薇", "受封") => "妮薇說塔裡的老師最討厭貴族——她決定破例喜歡你一個。",
+        _ => "妮薇在你的斗篷上畫了一個看不見的記號：「這樣比較不容易被認出來。」",
+    };
 
     /// <summary>人-3：一般的好感慢慢淡回去；朋友、對手、戀人看好感升級或結束。</summary>
     private void Fade(Person p, List<string> result)
