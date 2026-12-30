@@ -80,7 +80,7 @@ public sealed class SituationDailyTests
     {
         // 局-5：國政動盪的日常只給沒投身大事的人。
         var political = LifeCatalog.Default.Events.Where(e => e.Id.StartsWith("SK3_", StringComparison.Ordinal)).ToList();
-        Assert.Equal(8, political.Count);
+        Assert.Equal(8, political.Select(e => e.Id.Split('·')[0]).Distinct().Count()); // 版本（·2、·3）算同一件事
         Assert.All(political, e => Assert.Contains(e.Conditions, c => c.Key == "大事線" && c.Value == "無"));
     }
 
