@@ -62,6 +62,22 @@ public sealed class OrgTests
     }
 
     [Fact]
+    public void TakingTheThroneEndsTheWarrantAndTheCourtService()
+    {
+        // 權-17（2026-12-31）：坐上王座，那個國度對你的通緝作廢、在宮裡當差的身分結束。
+        var s = Adult();
+        s.ApplyForTest("進宮:書記");
+        s.SyncOrgsForTest();
+        Assert.Equal("宮廷", s.Character.Loyalty);
+        s.ApplyForTest("通緝");
+        Assert.NotEmpty(s.Character.Wanted);
+        s.CrownForTest();
+        Assert.Empty(s.Character.Wanted);
+        Assert.NotEqual("宮廷", s.Character.Loyalty);
+        Assert.False(s.HoldsForTest("宮廷=任何"));
+    }
+
+    [Fact]
     public void LoyalLivesDoNotGetAdventuresButGetDrill()
     {
         var s = Adult();
