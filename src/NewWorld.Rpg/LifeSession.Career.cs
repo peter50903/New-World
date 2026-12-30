@@ -41,6 +41,8 @@ public sealed partial class LifeSession
             c.Rank = "流民";
             c.Biography.Add($"{Age} 歲：被收留，不再是奴隸。");
             result.Add("從今天起，你不再是誰的奴隸了。");
+            if (c.Flags.Remove("角鬥士")) // 鬥-4：也離開了鬥技場
+                c.Biography.Add($"{Age} 歲：離開了鬥技場。");
         }
         if (!FreeCommoner(c.Rank) || c.RankBefore.ContainsKey(org))
             return;

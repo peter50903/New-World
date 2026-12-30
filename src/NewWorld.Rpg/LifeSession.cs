@@ -1571,6 +1571,10 @@ public sealed partial class LifeSession
                         result.Add("和你訂了親的那一家聽說你落魄了，派人來退了婚約。");
                         c.Biography.Add($"{Age} 歲：婚約被退了。");
                     }
+                    // 鬥-4（2026-12-31 讀完整人生：被賣進鬥技場的奴隸跟著鐵匠學藝、自由了，十幾年後當了農民還被「推上沙地」鬥熊）：
+                    // 用別的方法得到自由（不是以劍贖身），就離開了鬥技場。
+                    if (oldRank == "奴隸" && !c.Flags.Contains("以劍贖身") && c.Flags.Remove("角鬥士"))
+                        c.Biography.Add($"{Age} 歲：離開了鬥技場。");
                     // 組-12（2026-12-31）：換了別的本行（解甲回家種田、還俗經商），就離開了原本給你那個身分的組織。
                     if (effect.Key == "身分" && Loyal is { Name: "軍隊" or "傭兵團" or "神殿" or "商會" or "匠人" } tradeOrg && RankOfOrg(tradeOrg.Name) == oldRank && CommonTrades.Contains(effect.Target))
                     {
