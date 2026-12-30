@@ -53,6 +53,23 @@ public sealed partial class LifeSession
         result.Add($"你的身分成了{rank}。");
     }
 
+    /// <summary>組-12（2026-12-31 讀完整人生：士兵家的女兒一輩子「士兵」，卻從沒進過軍營，四十多歲還「下了值回到營房」等軍餉）：
+    /// 士兵家的孩子成年就進了軍營——身分「士兵」就是在軍中當兵；之後離開軍隊、沒有別的本行，就成了流民。</summary>
+    private void ComeOfAge(List<string> result)
+    {
+        var c = Character;
+        if (c.Rank != "士兵" || c.Flags.Contains("從軍") || c.Flags.Contains("傭兵") || c.KnightOrder != 0 || c.Loyalty.Length > 0)
+            return;
+        c.RankBefore["軍隊"] = "流民";
+        NoteMark("從軍");
+        c.Flags.Add("從軍");
+        c.Biography.Add($"{Age} 歲：進了軍營。");
+        result.Add("你成年了。士兵家的孩子都要當兵，你也進了軍營。");
+        SyncOrgs(result);
+    }
+
+    internal void ComeOfAgeForTest() => ComeOfAge(new List<string>());
+
     /// <summary>態-21：離開組織——身分還是組織給的，就變回加入前的身分。</summary>
     private void LeaveOrg(string org, List<string> result)
     {
@@ -62,6 +79,12 @@ public sealed partial class LifeSession
         if (c.Rank != RankOfOrg(org) || c.Rank == before)
             return;
         c.Rank = before;
+        if (org == "軍隊" && before == "流民" && BirthStatuses.Name(c.Birth.Status) == "士兵") // 組-12：士兵家的孩子離開軍隊
+        {
+            c.Biography.Add($"{Age} 歲：不再當兵，成了流民。");
+            result.Add("你不再是士兵了。除了當兵，你沒有別的本行，成了四處找活的流民。");
+            return;
+        }
         c.Biography.Add($"{Age} 歲：身分變回{before}。");
         result.Add($"你的身分變回了{before}。");
     }
