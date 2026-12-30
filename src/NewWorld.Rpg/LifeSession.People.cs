@@ -747,7 +747,9 @@ public sealed partial class LifeSession
                 result.Add($"{LifeText.Mark("人物", p.Name)}向你低頭效忠（{Him(p)}的強項「{p.Strength}」成了你的助力：{LifeText.Mark("技能", Nemesis.SkillOf(p.Strength))}+{Nemesis.TempSwornBonus}）。");
                 break;
             case "人物死亡":
-                PersonDies(p, effect.Target, result);
+                // 人-11（2026-12-31）：事件本身寫了他的死，不另外排「噩耗」的事件，只記進生平。
+                PersonDies(p, effect.Target, result, quiet: true);
+                Character.Biography.Add($"{Age} 歲：{LifeText.Plain(WhoIs(p))}{p.Name}去世了（{effect.Target}）。");
                 break;
             case "成婚":
                 if (Marry(p.Name, result)) // 承-9：和找上門的那個人成婚；承-14：信仰不允許就不成
