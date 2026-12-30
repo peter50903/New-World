@@ -127,6 +127,17 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void AnEngagementIsBrokenWhenYouFall()
+    {
+        // 承-25（2026-12-30）：落魄成流民，婚約就被退了。
+        var s = Ruler();
+        s.ApplyForTest("標記:有婚約");
+        var lines = s.ApplyForTest("降為:流民");
+        Assert.DoesNotContain("有婚約", s.Character.Flags);
+        Assert.Contains(lines, l => l.Contains("退了婚約", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void MarriageNamesTheSpouseAndTheFamilyTreeShowsTheLine()
     {
         var s = Ruler();

@@ -410,7 +410,8 @@ public sealed partial class LifeSession
                 return;
             }
             // 組-7：這一段中途加入了組織、住進去了——排好的家鄉事件就不會遇到了。
-            while (_pending.Count > 0 && AwayFromHome(_pending.Peek()))
+            // 態-25（2026-12-30）：這一段中途身分變了（被趕出領地成了流民）——排好的、寫給原本身分的事件就不會遇到了。
+            while (_pending.Count > 0 && (AwayFromHome(_pending.Peek()) || RankChangedSince(_pending.Peek())))
                 _pending.Dequeue();
             if (_pending.Count > 0)
             {
@@ -1032,6 +1033,9 @@ public sealed partial class LifeSession
     /// <summary>時-14：這個事件這一生出現了幾次（魔物池用池的編號＝整個池子）。</summary>
     internal int TimesSeen(string id) => _eventTimes.GetValueOrDefault(id);
 
+    /// <summary>態-25：排好的事件寫著身分條件，現在的身分已經對不上了。</summary>
+    private bool RankChangedSince(LifeEvent e) => e.Conditions.Any(c => c.Key == "身分" && !Holds(c));
+
     /// <summary>時-24（2026-12-30）：一生一次的事件，任何一個版本出現過，各版本都不再出現（初遇莉恩時各走各的，十五年後不會又「初遇」她一次）。</summary>
     internal bool OnceUsedUp(LifeEvent e)
         => e.Once && (Character.SeenEvents.Contains(e.Id) || _catalog.VersionPools.Contains(PoolOf(e.Id)) && TimesSeen(PoolOf(e.Id)) > 0);
@@ -1539,6 +1543,13 @@ public sealed partial class LifeSession
                     {
                         result.Add($"你身上的 {c.Gold} 金幣都被搜走了。");
                         c.Gold = 0;
+                    }
+                    // 承-25（2026-12-30 讀完整人生：被趕出領地、成了工匠的貴族次子，十年後還「見到和你訂婚的人」）：落魄了，婚約就被退了。
+                    if (effect.Target is "流民" or "奴隸" && c.Flags.Remove("有婚約"))
+                    {
+                        c.Flags.Remove("見過未婚配偶");
+                        result.Add("和你訂了親的那一家聽說你落魄了，派人來退了婚約。");
+                        c.Biography.Add($"{Age} 歲：婚約被退了。");
                     }
                     if (effect.Target is "流民" or "奴隸" && Loyal is { } formerOrg) // 組-11：落魄就離開組織
                     {
