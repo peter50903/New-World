@@ -859,7 +859,7 @@ public sealed partial class LifeSession
         => id.IndexOf('·', StringComparison.Ordinal) is var i and > 0 && i + 1 < id.Length && id[(i + 1)..].All(char.IsAsciiDigit);
 
     /// <summary>
-    /// 時-24：同一件事有好幾個版本時，這一段只留一個——最久沒出現的（沒出現過的優先，照編號），讓各版本輪著出現、頻率和只有一個版本時一樣。
+    /// 時-24：同一件事有好幾個版本時，這一段只留一個——最久沒出現的（沒出現過的優先，照這一生的機緣排），讓各版本輪著出現、頻率和只有一個版本時一樣。
     /// </summary>
     private List<LifeEvent> OneVersionEach(List<LifeEvent> events)
     {
@@ -869,7 +869,8 @@ public sealed partial class LifeSession
             .Concat(events.Where(e => _catalog.VersionPools.Contains(PoolOf(e.Id))).GroupBy(e => PoolOf(e.Id))
                 .Select(g => g.OrderBy(e => ForWho(e) ? 0 : 1) // 時-24（2026-12-27 遊玩反饋第 24 條）：有寫給你這種人的版本就先用它
                     .ThenBy(e => e.Focus is { Length: > 0 } f && f == _focus ? 0 : 1) // 時-24（2026-12-30）：有寫給你現在人生重心的版本也先用它
-                    .ThenBy(e => _lastSeenDay.TryGetValue(VersionKey(e.Id), out var day) ? day : int.MinValue).ThenBy(e => e.Id, StringComparer.Ordinal).First()))
+                    .ThenBy(e => _lastSeenDay.TryGetValue(VersionKey(e.Id), out var day) ? day : int.MinValue)
+                    .ThenBy(e => FateRoll("版本順序:" + e.Id)).ThenBy(e => e.Id, StringComparer.Ordinal).First())) // 時-24（2026-12-30）：都還沒出現過時照這一生的機緣排，不照編號（一件事一生最多兩次，照編號的話第三個版本永遠輪不到）
             .ToHashSet();
         return events.Where(keep.Contains).ToList();
     }
