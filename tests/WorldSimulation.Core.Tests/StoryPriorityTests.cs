@@ -47,6 +47,13 @@ public sealed class StoryPriorityTests
         Assert.True(s.WorldRelevantForTest(siege));
         var news = LifeCatalog.Default.Events.First(e => e.Id == "J5_31"); // 新的規矩：誰都一樣的消息
         Assert.False(s.WorldRelevantForTest(news));
+        // 時-25（2026-12-31）：在這裡被通緝，追捕的事是進行中的故事線——只算通緝令貼出來的頭 10 年。
+        var hunt = LifeCatalog.Default.Events.First(e => e.Id == "W1_07");
+        s.ApplyForTest("通緝");
+        Assert.True(s.ThreadForTest(hunt));
+        s.PassYearsForTest(s.Race.Years(LifeSession.TempThreadYears) + 1);
+        Assert.True(s.WantedHere);
+        Assert.False(s.ThreadForTest(hunt));
     }
     [Fact]
     public void PastMattersComeBackYearsLater()
