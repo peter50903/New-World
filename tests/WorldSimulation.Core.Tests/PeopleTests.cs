@@ -109,6 +109,20 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void ACompanionOnTheRoadDoesNotMarrySomeoneElse()
+    {
+        // 人-8：正跟著你走的旅伴（記號「名字同行」）不會自己另外成婚、升遷或落魄。
+        var s = Born();
+        var friend = new Person { Name = "妮薇", Sex = DemoTempSex.Female, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(20) * 365, Relation = "朋友", Opinion = 40, Rank = "平民" };
+        s.Character.People.Add(friend);
+        s.Character.Flags.Add("妮薇同行");
+        for (var i = 0; i < 300 && friend.Alive && !s.Ended; i++)
+            s.Choose(0);
+        Assert.Equal("", friend.Spouse);
+        Assert.DoesNotContain(s.Character.Biography, l => l.Contains("妮薇成婚", StringComparison.Ordinal) || l.Contains("妮薇家道中落", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void PeopleSurviveASave()
     {
         var s = Born();

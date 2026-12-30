@@ -210,9 +210,10 @@ public sealed partial class LifeSession
                     PersonDies(p, disaster, result);
                     continue;
                 }
-                if (p.Relation == "後宮")
+                if (p.Relation == "後宮" || Traveling(p))
                 {
                     // 承-11：後宮裡的人不會另嫁、也不會自己升遷落魄（身分由事件決定）。
+                    // 人-8：正跟著你走的旅伴（記號「名字同行」）也一樣，不會「你聽說她成婚了」。
                 }
                 else if (p.Spouse.Length == 0 && p.Kin is not ("父親" or "母親" or "配偶") && p.Relation != "戀人" && PNext(1000) < TempPeopleMarryPermille) // 人-20：你的戀人不會另外成婚
                 {
@@ -248,6 +249,9 @@ public sealed partial class LifeSession
             Fade(p, result);
         }
     }
+
+    /// <summary>人-8：正跟著你一起走的旅伴（記號「名字同行」）。</summary>
+    private bool Traveling(Person p) => Character.Flags.Contains(p.Name + "同行");
 
     /// <summary>人-3：一般的好感慢慢淡回去；朋友、對手、戀人看好感升級或結束。</summary>
     private void Fade(Person p, List<string> result)
