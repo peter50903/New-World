@@ -1052,7 +1052,7 @@ public sealed partial class LifeSession
     /// </summary>
     private bool AwayLord(LifeEvent e)
         => RealmTop is null && Lords.Contains(Character.Rank) && BirthStatuses.Name(Character.Birth.Status) is "貴族" or "王族" && Here != Character.Birth.SettlementId
-            && UpperOnly(e) && EstateWords.Any(w => e.Title.Contains(w, StringComparison.Ordinal) || e.Text.Contains(w, StringComparison.Ordinal));
+            && UpperOnly(e) && !e.Conditions.Any(c => c is { Key: "所在地", Value: "異鄉" }) && EstateWords.Any(w => e.Title.Contains(w, StringComparison.Ordinal) || e.Text.Contains(w, StringComparison.Ordinal));
 
     private static bool UpperOnly(LifeEvent e)
         => e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).All(Upper.Contains)

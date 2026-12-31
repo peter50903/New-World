@@ -177,7 +177,8 @@ public sealed class HeirTests
             return;
         Assert.True(s.AwayLordForTest(harvest));
         Assert.False(s.AwayLordForTest(feast));
-        Assert.True(s.DroppedWhenDueForTest(harvest)); // 同一段裡搬走了，排好的也不出現
+        Assert.True(s.DroppedWhenDueForTest(harvest));
+        Assert.False(s.AwayLordForTest(LifeCatalog.Default.Events.First(e => e.Id == "NB3_01"))); // 管家的信：寫給離鄉的貴族 // 同一段裡搬走了，排好的也不出現
         s.ApplyForTest("遷居:家鄉");
         Assert.False(s.AwayLordForTest(harvest));
     }
