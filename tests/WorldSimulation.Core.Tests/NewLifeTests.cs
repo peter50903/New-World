@@ -30,6 +30,27 @@ public sealed class NewLifeTests
     }
 
     [Fact]
+    public void YouDoNotShareAParentsName()
+    {
+        // 人-1（2027-01-01 讀完整人生：「艾琳·賽斯，埃里克·賽斯與艾琳·賽斯的女兒」）
+        var world = Shared.Value.World;
+        for (ulong n = 1; n <= 80; n++)
+        {
+            NewLife life;
+            try
+            {
+                life = NewLifeStarter.Born(world, Small with { StartNumber = n });
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+            Assert.NotEqual(life.Player.Father.Name, life.Player.Name);
+            Assert.NotEqual(life.Player.Mother.Name, life.Player.Name);
+        }
+    }
+
+    [Fact]
     public void ChosenRaceIsBornWhereThatRaceLives()
     {
         var world = Shared.Value.World;
