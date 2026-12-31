@@ -154,6 +154,35 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void ALordAwayFromHomeDoesNotRunTheEstate()
+    {
+        // 態-27（2026-12-31 讀完整人生：逃離龍火的男爵，三十年後還在管領地的歉收）：生在貴族家的人離開了家鄉，城堡與領地的事先停下來。
+        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3, Status = BirthStatus.Noble };
+        LifeSession s;
+        try
+        {
+            s = LifeSession.Start(NewLifeStarter.Start(options), options);
+        }
+        catch (InvalidOperationException)
+        {
+            return; // 這個世界沒有貴族可以出生的地方
+        }
+        s.ApplyForTest("身分:男爵");
+        var harvest = LifeCatalog.Default.Events.First(e => e.Id == "CL3_10"); // 管家拿著帳本來問：講領地
+        var feast = LifeCatalog.Default.Events.First(e => e.Id == "TR2_05"); // 異國的宴會：上流，可是不講領地
+        var birth = s.Here;
+        Assert.False(s.AwayLordForTest(harvest));
+        s.ApplyForTest("遷居:鄰近");
+        if (s.Here == birth)
+            return;
+        Assert.True(s.AwayLordForTest(harvest));
+        Assert.False(s.AwayLordForTest(feast));
+        Assert.True(s.DroppedWhenDueForTest(harvest)); // 同一段裡搬走了，排好的也不出現
+        s.ApplyForTest("遷居:家鄉");
+        Assert.False(s.AwayLordForTest(harvest));
+    }
+
+    [Fact]
     public void TheEpilogueSaysHowFarYouCame()
     {
         // 承-27（2026-12-31）：結算時一句話說完這一生的起落。
