@@ -31,6 +31,7 @@ public sealed partial class LifeSession
             return false;
         var recent = Race.Years(TempThreadYears) * DemoSettlementHistoryDays;
         return e.Conditions.Any(c => c.Key == "標記" && c.Value.Split('|').Any(v => _markDays.TryGetValue(v, out var day) && _days - day <= recent)
+            || c.Key == "近事" && c.Value != "剛遷居" // 時-27b：才發生不久的事（條件本身就只在頭幾年成立）；搬家是程式給的，不另外先排（不然七成的人生都會遇到〈異鄉的第一個冬天〉）
             || c.Key == "人物"
             || c.Key == "通緝" && c.Value == "此地" && FreshWarrantHere); // 時-25：在這裡被通緝，追捕、懸賞的事會找上門
     }
