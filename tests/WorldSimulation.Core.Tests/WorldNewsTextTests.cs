@@ -28,6 +28,10 @@ public sealed class WorldNewsTextTests
         // 2026-12-29：「佔」統一成「占」；國度和城同名時不寫兩次。
         Assert.Equal("托爾菲爾的軍隊占領了澤恩丘",
             WorldNewsText.For(E(DemoSettlementEventKind.Occupied, "托爾菲爾的軍隊佔領了澤恩丘的澤恩丘（圍城 6 週）")));
+        // 2026-12-31 讀完整人生：「在 迎擊馬洛灣的大軍」——座標拿掉後要補上說法。
+        Assert.Equal("野戰：北瑞文的守軍出城，在城外迎擊馬洛灣的大軍", WorldNewsText.Clean("野戰：北瑞文的守軍出城，在 (3,4) 迎擊馬洛灣的大軍"));
+        Assert.Equal("馬洛灣的大軍行至城外，遭守軍迎擊", WorldNewsText.Clean("馬洛灣的大軍行至 (3,4)，遭守軍迎擊"));
+        Assert.Equal("開始在附近的礦脈採礦", WorldNewsText.Clean("開始在 (12,-3) 的礦脈採礦"));
     }
 
     [Fact]
