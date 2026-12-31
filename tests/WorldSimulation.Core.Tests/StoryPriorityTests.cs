@@ -54,6 +54,14 @@ public sealed class StoryPriorityTests
         s.PassYearsForTest(s.Race.Years(LifeSession.TempThreadYears) + 1);
         Assert.True(s.WantedHere);
         Assert.False(s.ThreadForTest(hunt));
+        // 時-27b（2026-12-31）：寫 `近事:` 的事件也是進行中的故事線；搬家的 `近事:剛遷居` 除外。
+        var camp = LifeCatalog.Default.Events.First(e => e.Id == "EC256");
+        var winter = LifeCatalog.Default.Events.First(e => e.Id == "W1_03");
+        var r = Adult();
+        r.ApplyForTest("標記:叛軍");
+        Assert.True(r.ThreadForTest(camp));
+        r.ApplyForTest("遷居:鄰近");
+        Assert.False(r.ThreadForTest(winter));
     }
     [Fact]
     public void PastMattersComeBackYearsLater()
