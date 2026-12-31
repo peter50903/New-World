@@ -1043,7 +1043,8 @@ public sealed partial class LifeSession
     /// </summary>
     private bool FugitiveLord(LifeEvent e)
         => WantedHere && Upper.Contains(Character.Rank)
-            && e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).All(Upper.Contains));
+            && e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).All(Upper.Contains)
+                || c.Key == "地位" && c.Op is ">=" or ">" && int.TryParse(c.Value, out var n) && n + (c.Op == ">" ? 1 : 0) >= SocialRank.Standing("男爵")); // 2026-12-31：〈試毒者〉寫 `地位>=4`，總管替通緝中的王女帶來試毒的老人
 
     private static readonly HashSet<string> Upper = SocialRank.Expand("上流").ToHashSet(StringComparer.Ordinal);
 

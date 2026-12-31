@@ -150,6 +150,7 @@ public sealed class HeirTests
             return;
         Assert.True(s.FugitiveLordForTest(estate));
         Assert.False(s.FugitiveLordForTest(anyone));
+        Assert.True(s.FugitiveLordForTest(LifeCatalog.Default.Events.First(e => e.Id == "CT1_06"))); // 試毒者：地位>=4，也是城堡裡的日子
     }
 
     [Fact]
