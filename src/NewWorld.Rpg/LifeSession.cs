@@ -1051,7 +1051,12 @@ public sealed partial class LifeSession
     internal bool FugitiveLordForTest(LifeEvent e) => FugitiveLord(e);
 
     /// <summary>態-25：排好的事件寫著身分條件，現在的身分已經對不上了。</summary>
-    private bool RankChangedSince(LifeEvent e) => e.Conditions.Any(c => c.Key == "身分" && !Holds(c));
+    private bool RankChangedSince(LifeEvent e) => e.Conditions.Any(c => RecheckKeys.Contains(c.Key) && !Holds(c));
+
+    /// <summary>態-25（2026-12-31 讀完整人生：同一段裡先被賣進鬥技場，接著還遇到「村口的鐵匠缺個拉風箱的」）：排好的事件輪到時，這幾種條件再看一次。</summary>
+    internal bool DroppedWhenDueForTest(LifeEvent e) => AwayFromHome(e) || RankChangedSince(e);
+
+    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "在位" };
 
     /// <summary>時-24（2026-12-30）：一生一次的事件，任何一個版本出現過，各版本都不再出現（初遇莉恩時各走各的，十五年後不會又「初遇」她一次）。</summary>
     internal bool OnceUsedUp(LifeEvent e)

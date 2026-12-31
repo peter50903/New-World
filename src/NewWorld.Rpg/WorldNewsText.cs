@@ -103,6 +103,8 @@ public static partial class WorldNewsText
     {
         text = text.Replace(PendingMark, "", StringComparison.Ordinal);
         text = DigitParens().Replace(text, "");
+        text = CoordinatesOf().Replace(text, "附近的"); // 時-15（2026-12-31）：「在 (3,4) 的礦脈」→「在附近的礦脈」
+        text = CoordinatesAfterAt().Replace(text, "城外"); // 「在 (3,4) 迎擊」「行至 (3,4)」→「在城外迎擊」「行至城外」
         text = Coordinates().Replace(text, "");
         text = MonsterLevel().Replace(text, "怪物");
         text = NoKills().Replace(text, "");
@@ -137,6 +139,12 @@ public static partial class WorldNewsText
 
     [GeneratedRegex(@"\s*(出現在\s*)?\(\s*-?\d+\s*,\s*-?\d+\s*\)")]
     private static partial Regex Coordinates();
+
+    [GeneratedRegex(@"\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*的")]
+    private static partial Regex CoordinatesOf();
+
+    [GeneratedRegex(@"(?<=(?<!出現)在|行至)\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*")]
+    private static partial Regex CoordinatesAfterAt();
 
     [GeneratedRegex(@"\s*\d+\s*級怪物")]
     private static partial Regex MonsterLevel();
