@@ -411,7 +411,7 @@ public sealed partial class LifeSession
             }
             // 組-7：這一段中途加入了組織、住進去了——排好的家鄉事件就不會遇到了。
             // 態-25（2026-12-30）：這一段中途身分變了（被趕出領地成了流民）——排好的、寫給原本身分的事件就不會遇到了。
-            while (_pending.Count > 0 && (AwayFromHome(_pending.Peek()) || RankChangedSince(_pending.Peek())))
+            while (_pending.Count > 0 && (AwayFromHome(_pending.Peek()) || RankChangedSince(_pending.Peek()) || FugitiveLord(_pending.Peek()) || AwayLord(_pending.Peek())))
                 _pending.Dequeue();
             if (_pending.Count > 0)
             {
@@ -903,7 +903,7 @@ public sealed partial class LifeSession
                     && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                         && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
                     && !TooSoonAgain(e))
-            && e.Conditions.All(Holds) && CounterpartFits(e) && !Deterred(e) && !AwayFromHome(e) && !FugitiveLord(e)).ToList(); // 組-7；人-6a；態-26
+            && e.Conditions.All(Holds) && CounterpartFits(e) && !Deterred(e) && !AwayFromHome(e) && !FugitiveLord(e) && !AwayLord(e)).ToList(); // 組-7；人-6a；態-26；態-27
         possible = OneVersionEach(possible); // 時-24
         if (stage == "成年" && _arc is not null && possible.Where(ArcEvent).ToList() is { Count: > 0 } arcEvents)
         {
@@ -1042,11 +1042,28 @@ public sealed partial class LifeSession
     /// 在這裡被通緝的騎士以上，寫給上流的日子（城堡、佃農、宮廷）不會遇到——你正躲著自己領地上的衛兵。
     /// </summary>
     private bool FugitiveLord(LifeEvent e)
-        => WantedHere && Upper.Contains(Character.Rank)
-            && e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).All(Upper.Contains)
-                || c.Key == "地位" && c.Op is ">=" or ">" && int.TryParse(c.Value, out var n) && n + (c.Op == ">" ? 1 : 0) >= SocialRank.Standing("男爵")); // 2026-12-31：〈試毒者〉寫 `地位>=4`，總管替通緝中的王女帶來試毒的老人
+        => WantedHere && Upper.Contains(Character.Rank) && UpperOnly(e); // 2026-12-31：〈試毒者〉寫 `地位>=4`，總管替通緝中的王女帶來試毒的老人
 
     private static readonly HashSet<string> Upper = SocialRank.Expand("上流").ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 態-27（2026-12-31 讀完整人生：矮人男爵二十七歲連夜逃離龍火，之後三十年還在「你的領地今年歉收」「管家把帳本攤在你面前」）：
+    /// 生在貴族、王族家、現在還是男爵以上的人離開了家鄉，寫給上流、講城堡、領地、佃農、管家的事件不會遇到——你的領地不在這裡。回到家鄉就照舊。
+    /// </summary>
+    private bool AwayLord(LifeEvent e)
+        => RealmTop is null && Lords.Contains(Character.Rank) && BirthStatuses.Name(Character.Birth.Status) is "貴族" or "王族" && Here != Character.Birth.SettlementId
+            && UpperOnly(e) && EstateWords.Any(w => e.Title.Contains(w, StringComparison.Ordinal) || e.Text.Contains(w, StringComparison.Ordinal));
+
+    private static bool UpperOnly(LifeEvent e)
+        => e.Conditions.Any(c => c.Key == "身分" && c.Op == "=" && SocialRank.Expand(c.Value).All(Upper.Contains)
+            || c.Key == "地位" && c.Op is ">=" or ">" && int.TryParse(c.Value, out var n) && n + (c.Op == ">" ? 1 : 0) >= SocialRank.Standing("男爵"));
+
+    private static readonly HashSet<string> Lords = SocialRank.Expand("貴族|王族").ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>態-27：講你的城堡與領地的字。</summary>
+    internal static readonly string[] EstateWords = { "城堡", "領地", "佃農", "領民", "莊園", "管家", "獵場", "城牆", "帳房", "守林人", "花匠", "馴鷹人", "禮拜堂" };
+
+    internal bool AwayLordForTest(LifeEvent e) => AwayLord(e);
 
     internal bool FugitiveLordForTest(LifeEvent e) => FugitiveLord(e);
 
@@ -1054,7 +1071,7 @@ public sealed partial class LifeSession
     private bool RankChangedSince(LifeEvent e) => e.Conditions.Any(c => RecheckKeys.Contains(c.Key) && !Holds(c));
 
     /// <summary>態-25（2026-12-31 讀完整人生：同一段裡先被賣進鬥技場，接著還遇到「村口的鐵匠缺個拉風箱的」）：排好的事件輪到時，這幾種條件再看一次（同一段裡先在商隊認識了戀人，接著又遇到「你和一個外族的人越走越近」：人物與關係也算）。</summary>
-    internal bool DroppedWhenDueForTest(LifeEvent e) => AwayFromHome(e) || RankChangedSince(e);
+    internal bool DroppedWhenDueForTest(LifeEvent e) => AwayFromHome(e) || RankChangedSince(e) || FugitiveLord(e) || AwayLord(e);
 
     private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "在位", "關係", "無關係", "人物", "配偶" };
 
