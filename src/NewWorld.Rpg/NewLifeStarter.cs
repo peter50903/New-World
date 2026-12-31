@@ -201,6 +201,8 @@ public static class NewLifeStarter
 
         var given = string.IsNullOrWhiteSpace(options.GivenName) ? null : options.GivenName.Trim();
         var name = given is null ? draw.PersonName(sex, family) : $"{given}·{family}";
+        for (var i = 0; given is null && i < 8 && (name == father.Name || name == mother.Name); i++)
+            name = draw.PersonName(sex, family); // 人-1（2027-01-01 讀完整人生：「艾琳·賽斯，埃里克·賽斯與艾琳·賽斯的女兒」）：你不和父母同名
 
         var (_, birthMonth, birthDay) = DateOf(checked(world.CommittedWeeks * 7));
 
