@@ -45,6 +45,11 @@ public sealed class StoryPriorityTests
         Assert.True(s.DroppedWhenDueForTest(forge));
         s.ApplyForTest("移除標記:角鬥士");
         Assert.False(s.DroppedWhenDueForTest(forge));
+        // 同一段裡先認識了戀人，排好的〈異族的戀人〉（無關係:戀人）就不出現。
+        var lover = LifeCatalog.Default.Events.First(e => e.Id == "R1_X6");
+        Assert.False(s.DroppedWhenDueForTest(lover));
+        s.ApplyForTest("結識:戀人");
+        Assert.True(s.DroppedWhenDueForTest(lover));
     }
 
     [Fact]
