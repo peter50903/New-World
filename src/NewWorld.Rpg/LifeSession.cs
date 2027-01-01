@@ -1061,7 +1061,7 @@ public sealed partial class LifeSession
     private static readonly HashSet<string> Lords = SocialRank.Expand("貴族|王族").ToHashSet(StringComparer.Ordinal);
 
     /// <summary>態-27：講你的城堡與領地的字。</summary>
-    internal static readonly string[] EstateWords = { "城堡", "領地", "佃農", "領民", "莊園", "管家", "獵場", "城牆", "帳房", "守林人", "花匠", "馴鷹人", "禮拜堂" };
+    internal static readonly string[] EstateWords = { "城堡", "領地", "佃農", "領民", "莊園", "管家", "獵場", "城牆", "帳房", "守林人", "花匠", "馴鷹人", "禮拜堂", "大廳", "馬廄", "地窖", "馴犬人", "總管帶來", "王室總管", "你辦的", "你的城", "來到你家", "你家門口", "你家裡", "在家裡", "家裡請", "家裡的家譜", "家裡的老僕人", "牆上取下" };
 
     internal bool AwayLordForTest(LifeEvent e) => AwayLord(e);
 
@@ -1862,6 +1862,7 @@ public sealed partial class LifeSession
             "成年子女" => LivingChildren.Count(k => AgeOf(k) >= AdultYears),
             "未成年子女" => LivingChildren.Count(k => AgeOf(k) < AdultYears), // 疫-3
             "懂事的子女" => LivingChildren.Count(k => AgeOf(k) >= Race.Years(TempSensibleChildYears) && AgeOf(k) < AdultYears), // 承-22
+            "嬰孩" => LivingChildren.Count(k => AgeOf(k) < 1), // 承-28
             "殘疾" => c.Disabilities.Count,
             "船級" => Seafaring.Tier(c.Ship), // 海-2
             "騎士團階級" => OrderLevel, // 團-1
