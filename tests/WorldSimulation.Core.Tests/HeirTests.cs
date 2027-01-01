@@ -152,6 +152,19 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void ARulerHoldsCourt()
+    {
+        // 權-10（2027-01-02 讀完整人生：在位五十年只遇到一件國事）：朝會事件一定遇得到，在位時大約每年先排一件。
+        var s = Ruler();
+        Assert.True(s.HoldsForTest("在位=是"));
+        var court = LifeCatalog.Default.Events.Where(LifeSession.StateAffair).ToList();
+        Assert.True(court.Count >= 30);
+        Assert.All(court, e => Assert.True(s.Fated(e), e.Id));
+        Assert.False(LifeSession.StateAffair(LifeCatalog.Default.Events.First(e => e.Id == "CL3_01"))); // 掌璽大臣的缺：在國王底下當差的人才有
+        Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == "CL3_01").Conditions, c => c.Key == "在位" && c.Value == "否");
+    }
+
+    [Fact]
     public void AnEngagementIsBrokenWhenYouFall()
     {
         // 承-25（2026-12-30）：落魄成流民，婚約就被退了。
