@@ -139,6 +139,19 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void TownFolkDoNotElectAVillageHead()
+    {
+        // 時-29（2027-01-02）：住在城裡的人不選村長、不護送村裡的糧車；鄉下與城裡各有各的版本。
+        var s = Ruler();
+        var town = s.HoldsForTest("聚落=城裡");
+        Assert.NotEqual(town, s.HoldsForTest("聚落=鄉下"));
+        Assert.Equal(town, s.HoldsForTest("聚落=城鎮|城市|首都"));
+        Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == "SC3_01").Conditions, c => c.Key == "聚落" && c.Value == "鄉下");
+        Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == "SC3_01·2").Conditions, c => c.Key == "聚落" && c.Value == "城裡");
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("聚落=小鎮", "測試"));
+    }
+
+    [Fact]
     public void AnEngagementIsBrokenWhenYouFall()
     {
         // 承-25（2026-12-30）：落魄成流民，婚約就被退了。
