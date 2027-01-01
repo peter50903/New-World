@@ -6,6 +6,9 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】時-23：重心對上 ×5、身分對上 ×3、職業與組織對上 ×2、家庭（已婚、有子女）對上 ×3（相乘）。</summary>
     public const int TempFocusWeight = 5, TempRankWeight = 3, TempCareerWeight = 2, TempFamilyWeight = 3;
 
+    /// <summary>【TEMP】時-23（2027-01-01）：寫給在這裡被通緝的人的事件（追捕、懸賞告示）×3。</summary>
+    public const int TempWantedWeight = 3;
+
     /// <summary>時-23：算職業的記號（從軍、傭兵、角鬥士、醫者、祭司、海盜與地下公會的成員）。</summary>
     private static readonly HashSet<string> CareerFlags = new(new[] { "從軍", "傭兵", "角鬥士", "醫者", "祭司", "海盜" }
         .Concat(Guilds.All.SelectMany(g => new[] { g.Flag, g.LeaderFlag })), StringComparer.Ordinal);
@@ -25,11 +28,16 @@ public sealed partial class LifeSession
         => e.Conditions.Any(c => c.Key == "標記" && c.Value == "已婚"
             || c.Key is "子女" or "成年子女" or "未成年子女" or "懂事的子女" && (c.Op == ">=" && c.Value != "0" || c.Op == ">"));
 
+    /// <summary>時-23（2027-01-01 讀完整人生：殺了騎士被通緝，在家鄉又住了十二年，一次也沒遇到追捕）：這個事件是不是寫給在這裡被通緝的人。</summary>
+    internal static bool AboutWanted(LifeEvent e)
+        => e.Conditions.Any(c => c.Key == "通緝" && c.Op == "=" && c.Value.Split('|').Contains("此地"));
+
     /// <summary>時-23：這個事件的權重要加幾倍（重心、身分、職業、家庭對上就加，相乘）。</summary>
     internal int Relevance(LifeEvent e)
         => (OnFocus(e) ? TempFocusWeight : 1) * (FitsRank(e) ? TempRankWeight : 1) * (AboutCareer(e) ? TempCareerWeight : 1) // 組-3：效忠的重心也算
             * (AboutFamily(e) ? TempFamilyWeight : 1) * (AboutTalent(e) ? Talents.TempTalentWeight : 1) // 賦-4
-            * (DrawnTo(e) ? TraitKinds.TempThemeWeight : 1); // 賦-8：多遇
+            * (DrawnTo(e) ? TraitKinds.TempThemeWeight : 1) // 賦-8：多遇
+            * (AboutWanted(e) ? TempWantedWeight : 1);
 
     /// <summary>時-23：只看重心、身分、職業、家庭對上的事件（銜接檢查器用）。</summary>
     internal bool Relevant(LifeEvent e) => OnFocus(e) || FitsRank(e) || AboutCareer(e) || AboutFamily(e);
