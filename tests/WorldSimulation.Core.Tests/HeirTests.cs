@@ -127,6 +127,18 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void AMotherDoesNotGiveBirthTwiceInAYear()
+    {
+        // 承-28（2027-01-01）：夫妻之間生孩子的事件要等最小的孩子滿一歲。
+        var s = Ruler();
+        Assert.True(s.HoldsForTest("嬰孩<1"));
+        s.ApplyForTest("生子");
+        Assert.False(s.HoldsForTest("嬰孩<1"));
+        foreach (var id in new[] { "A_F02", "A_F02·2", "H1_01", "H1_02" })
+            Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == id).Conditions, c => c.Key == "嬰孩" && c.Op == "<" && c.Value == "1");
+    }
+
+    [Fact]
     public void AnEngagementIsBrokenWhenYouFall()
     {
         // 承-25（2026-12-30）：落魄成流民，婚約就被退了。
@@ -177,6 +189,8 @@ public sealed class HeirTests
             return;
         Assert.True(s.AwayLordForTest(harvest));
         Assert.False(s.AwayLordForTest(feast));
+        foreach (var id in new[] { "RS5_02", "WT3_06", "SC4_03" }) // 2027-01-01：馴犬人、牆上的劍、你辦的宴會也是自己家的事
+            Assert.True(s.AwayLordForTest(LifeCatalog.Default.Events.First(e => e.Id == id)), id);
         Assert.True(s.DroppedWhenDueForTest(harvest));
         Assert.False(s.AwayLordForTest(LifeCatalog.Default.Events.First(e => e.Id == "NB3_01"))); // 管家的信：寫給離鄉的貴族 // 同一段裡搬走了，排好的也不出現
         s.ApplyForTest("遷居:家鄉");
