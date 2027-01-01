@@ -902,7 +902,7 @@ public sealed partial class LifeSession
                     && TimesLeft(e) // 時-14：一生最多幾次（推進路線的不算）
                     && !(_lastSeenDay.TryGetValue(PoolOf(e.Id), out var seen) // 怪-12：同一池的抽怪遭遇共用冷卻
                         && _days - seen < (e.Conditions.Any(c => c.Key == "世界") ? TempWorldCooldownDays : TempRepeatCooldownDays) * Race.HalfYearsPerPeriod)
-                    && !TooSoonAgain(e))
+                    && !TooSoonAgain(e) && !TooLateAgain(e))
             && e.Conditions.All(Holds) && CounterpartFits(e) && !Deterred(e) && !AwayFromHome(e) && !FugitiveLord(e) && !AwayLord(e)).ToList(); // 組-7；人-6a；態-26；態-27
         possible = OneVersionEach(possible); // 時-24
         if (stage == "成年" && _arc is not null && possible.Where(ArcEvent).ToList() is { Count: > 0 } arcEvents)
@@ -1099,6 +1099,17 @@ public sealed partial class LifeSession
 
     /// <summary>【TEMP】時-14（2026-12-24）：累積的日常（各版本合起來）隔幾天才再出現（6 年）；一生最多「2 × 版本數」次。</summary>
     public const int TempChoreAgainDays = 6 * 365;
+
+    /// <summary>
+    /// 【TEMP】時-14（2027-01-02 讀完整人生：精靈六十八歲遇到「記了四十年月亮的老修士」，一百七十三歲又遇到同一個老修士）：
+    /// 同一件事第二次出現，離第一次最多隔幾天（40 年，真的年數，不換算種族——場面裡的人多半已經老了、死了）。累積的日常、路線的一步、魔物池不算。
+    /// </summary>
+    public const int TempAgainMaxDays = 40 * 365;
+
+    /// <summary>時-14：這件事上一次是很久以前（超過 40 年），這一生不會再來。</summary>
+    private bool TooLateAgain(LifeEvent e)
+        => !MonsterPooled(e.Id) && !_catalog.RouteEvents.Contains(e.Id) && !Chore(e)
+            && _lastSeenDay.TryGetValue(PoolOf(e.Id), out var last) && _days - last > TempAgainMaxDays;
 
     /// <summary>時-14（2026-12-24）：會累積計數、卻不是「路線的一步」的日常。</summary>
     private bool Chore(LifeEvent e) => _catalog.ProgressEvents.Contains(e.Id) && !_catalog.RouteEvents.Contains(e.Id);

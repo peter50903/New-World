@@ -92,7 +92,10 @@ public sealed class PacingTests
                 s.Choose(0);
             var gap = LifeSession.TempAgainDays * s.Race.HalfYearsPerPeriod;
             foreach (var (id, seen) in days.Where(x => x.Value.Count > 1 && !x.Key.Contains('·') && !LifeCatalog.Default.VersionPools.Contains(x.Key) && !LifeCatalog.Default.ProgressEvents.Contains(x.Key)))
+            {
                 Assert.True(seen[1] - seen[0] >= gap, $"{id} 隔了 {seen[1] - seen[0]} 天就又出現");
+                Assert.True(seen[1] - seen[0] <= LifeSession.TempAgainMaxDays, $"{id} 隔了 {seen[1] - seen[0]} 天才又出現"); // 時-14（2027-01-02）：最多隔 40 年
+            }
             // 世界事件一生只出現一次。
             foreach (var (id, seen) in days.Where(x => !x.Key.Contains('·') && LifeCatalog.Default.Events.First(e => e.Id == x.Key).Conditions.Any(c => c.Key == "世界")))
                 Assert.True(seen.Count <= LifeSession.TempWorldTimesPerLife, $"世界事件 {id} 出現了 {seen.Count} 次");
