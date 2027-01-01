@@ -1114,7 +1114,7 @@ public sealed partial class LifeSession
         var pool = PoolOf(e.Id);
         if (MonsterPooled(e.Id))
             return TimesSeen(e.Id) < TempTimesPerLife && TimesSeen(pool) < TempPoolTimesPerLife;
-        if (Chore(e))
+        if (Chore(e) && !StateAffair(e)) // 權-10（2027-01-02）：朝會加了版本也是一生最多兩次，只換文字
             return TimesSeen(pool) < TempTimesPerLife * Texts(pool); // 2026-12-24：累積的日常，每個版本平均最多 2 次
         return TimesSeen(pool) < (WorldDriven(e) ? TempWorldTimesPerLife : TempTimesPerLife); // 時-24：各版本合起來算
     }
