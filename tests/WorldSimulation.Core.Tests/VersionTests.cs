@@ -31,32 +31,44 @@ public sealed class VersionTests
         Assert.False(LifeSession.IsVersion("TV_01"));
         var catalog = LifeCatalog.LoadWithExtra(new[] { ("events_TV.csv", Events) }, new[] { ("event_options_TV.csv", Options) });
         Assert.Contains("TV_01", catalog.VersionPools);
-        var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = 3 };
-        var s = LifeSession.Start(NewLifeStarter.Start(options), options, catalog);
-        var son = new ChildInfo { Name = "成年子·柴", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 2) * 365 };
-        s.Character.Children.Add(son);
-        s.ApplyForTest("死亡:測試");
-        var h = LifeSession.ContinueAs(s, son);
-        var seen = new List<(string Id, int Day)>();
-        h.OnPresent = (e, _) =>
+        // 這一生是照「選第一個」走完的：事件內容變了，路就會不同（2027-01-01：繼承人淪為奴隸、重心變成做苦工，就遇不到休養生息）。
+        // 所以試幾個開局，找到一生遇到三次以上的，再看輪替與冷卻。
+        var notes = new List<string>();
+        foreach (var start in new ulong[] { 3, 5, 7, 9, 11 })
         {
-            if (e.Id.StartsWith("TV_01", StringComparison.Ordinal))
-                seen.Add((e.Id, h.WorldDay));
-        };
-        for (var i = 0; i < 600 && !h.Ended && seen.Count < 6; i++)
-        {
-            var rest = h.Prompt.Title == "人生重心" ? h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("休養生息", StringComparison.Ordinal)) : -1;
-            if (rest < 0 && h.Prompt.Title == "人生重心")
-                rest = h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("脫離組織", StringComparison.Ordinal) || c.Text.Contains("抽身而退", StringComparison.Ordinal)); // 加入了組織、投身大事就先離開
-            h.Choose(rest >= 0 ? rest : 0);
+            var options = new NewLifeOptions { Seed = 4, MapSize = DemoMapSize.Small, PrehistoryYears = 20, StartNumber = start };
+            var s = LifeSession.Start(NewLifeStarter.Start(options), options, catalog);
+            var son = new ChildInfo { Name = "成年子·柴", Sex = DemoTempSex.Male, BirthWorldDay = s.WorldDay - (s.AdultYears + 2) * 365 };
+            s.Character.Children.Add(son);
+            s.ApplyForTest("死亡:測試");
+            var h = LifeSession.ContinueAs(s, son);
+            var seen = new List<(string Id, int Day)>();
+            h.OnPresent = (e, _) =>
+            {
+                if (e.Id.StartsWith("TV_01", StringComparison.Ordinal))
+                    seen.Add((e.Id, h.WorldDay));
+            };
+            for (var i = 0; i < 600 && !h.Ended && seen.Count < 6; i++)
+            {
+                var rest = h.Prompt.Title == "人生重心" ? h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("休養生息", StringComparison.Ordinal)) : -1;
+                if (rest < 0 && h.Prompt.Title == "人生重心")
+                    rest = h.Prompt.Choices.ToList().FindIndex(c => c.Text.Contains("脫離組織", StringComparison.Ordinal) || c.Text.Contains("抽身而退", StringComparison.Ordinal)); // 加入了組織、投身大事就先離開
+                h.Choose(rest >= 0 ? rest : 0);
+            }
+            if (seen.Count < 3)
+            {
+                notes.Add($"開局 {start}：只出現了 {seen.Count} 次（{h.Age} 歲，{(h.Ended ? "已死" : "還活著")}，重心 {h.Focus}，{h.Character.Rank}）");
+                continue;
+            }
+            // 前三次是三個不同的版本，之後也不會連續兩次是同一個版本。
+            Assert.Equal(3, seen.Take(3).Select(x => x.Id).Distinct().Count());
+            for (var i = 1; i < seen.Count; i++)
+            {
+                Assert.NotEqual(seen[i - 1].Id, seen[i].Id);
+                Assert.True(seen[i].Day - seen[i - 1].Day >= LifeSession.TempRepeatCooldownDays * h.Race.HalfYearsPerPeriod, "版本共用冷卻");
+            }
+            return;
         }
-        Assert.True(seen.Count >= 3, $"只出現了 {seen.Count} 次（{h.Age} 歲，{(h.Ended ? "已死" : "還活著")}，{h.Character.Health}/{h.MaxHealth}，重心 {h.Focus}，{h.Character.Rank}，傷 {h.Character.Injuries.Count}）");
-        // 前三次是三個不同的版本，之後也不會連續兩次是同一個版本。
-        Assert.Equal(3, seen.Take(3).Select(x => x.Id).Distinct().Count());
-        for (var i = 1; i < seen.Count; i++)
-        {
-            Assert.NotEqual(seen[i - 1].Id, seen[i].Id);
-            Assert.True(seen[i].Day - seen[i - 1].Day >= LifeSession.TempRepeatCooldownDays * h.Race.HalfYearsPerPeriod, "版本共用冷卻");
-        }
+        Assert.True(false, string.Join("；", notes));
     }
 }
