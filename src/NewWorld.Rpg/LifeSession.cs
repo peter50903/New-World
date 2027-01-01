@@ -1012,8 +1012,8 @@ public sealed partial class LifeSession
             return true; // 線-3：線上的事件一定遇得到
         if (e.Weight >= RouteWeight && e.Conditions.All(c => c.Key != "世界")
             || e.Conditions.Any(c => c.Key is "標記" or "往事" or "多年往事" or "近事" or "人物" or "特質" || c.Op == "=" && c.Key is "種族" or "出身" || c.Key is "後宮" or "手足" or "偷情" or "邪教身分" or "邪神" or "邪神暗"
-                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛"))
-            return true; // 時-28：寫給你這個種族、這種出身的事一定有機會遇到；世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
+                || c.Key is "邪教" or "血脈" or "船" or "私掠" or "瘟疫" or "騎士團" or "商會" or "貨物" or "宮廷" or "陰謀" or "匠人" && c.Value != "無" || c.Key is "血脈名" or "船級" or "誓言" or "騎士團階級" or "商會階級" or "行情" or "匠人階級" || c.Key == "宿敵" && c.Value is "歸來" or "背叛" || c.Key == "通緝" && c.Op == "=" && c.Value != "無"))
+            return true; // 時-28：寫給你這個種族、這種出身的事一定有機會遇到；世界事件權重高是為了優先，不是路線；宿敵只有「歸來」「背叛」是緊接著的後續；2027-01-01：被通緝了，追捕與懸賞一定找得上門；生-12：挑了的特質一定用得上；承-16：後宮裡的人的後續
         return FateRoll(IsVersion(e.Id) ? PoolOf(e.Id) : e.Id) >= TempFateClosedPercent; // 時-24：各版本同一個機緣
     }
 
@@ -1042,7 +1042,7 @@ public sealed partial class LifeSession
     /// 在這裡被通緝的騎士以上，寫給上流的日子（城堡、佃農、宮廷）不會遇到——你正躲著自己領地上的衛兵。
     /// </summary>
     private bool FugitiveLord(LifeEvent e)
-        => WantedHere && Upper.Contains(Character.Rank) && UpperOnly(e); // 2026-12-31：〈試毒者〉寫 `地位>=4`，總管替通緝中的王女帶來試毒的老人
+        => WantedHere && Upper.Contains(Character.Rank) && UpperOnly(e) && !AboutWanted(e); // 2026-12-31：〈試毒者〉寫 `地位>=4`，總管替通緝中的王女帶來試毒的老人；寫給通緝中的貴族的事照舊
 
     private static readonly HashSet<string> Upper = SocialRank.Expand("上流").ToHashSet(StringComparer.Ordinal);
 

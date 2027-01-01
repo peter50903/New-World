@@ -163,6 +163,12 @@ public sealed class HeirTests
         Assert.True(s.FugitiveLordForTest(estate));
         Assert.False(s.FugitiveLordForTest(anyone));
         Assert.True(s.FugitiveLordForTest(LifeCatalog.Default.Events.First(e => e.Id == "CT1_06"))); // 試毒者：地位>=4，也是城堡裡的日子
+        var manhunt = LifeCatalog.Default.Events.First(e => e.Id == "W1_07·4"); // 2027-01-01：追捕·4 寫給通緝中的貴族，不擋
+        Assert.False(s.FugitiveLordForTest(manhunt));
+        Assert.True(LifeSession.AboutWanted(manhunt));
+        Assert.True(LifeSession.AboutWanted(LifeCatalog.Default.Events.First(e => e.Id == "W1_11"))); // 通緝=此地|他國
+        Assert.False(LifeSession.AboutWanted(anyone));
+        Assert.True(s.Relevance(LifeCatalog.Default.Events.First(e => e.Id == "W1_08")) >= LifeSession.TempWantedWeight); // 懸賞告示：通緝中多遇
     }
 
     [Fact]
