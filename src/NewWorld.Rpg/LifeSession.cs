@@ -1073,7 +1073,13 @@ public sealed partial class LifeSession
     /// <summary>態-25（2026-12-31 讀完整人生：同一段裡先被賣進鬥技場，接著還遇到「村口的鐵匠缺個拉風箱的」）：排好的事件輪到時，這幾種條件再看一次（同一段裡先在商隊認識了戀人，接著又遇到「你和一個外族的人越走越近」：人物與關係也算）。</summary>
     internal bool DroppedWhenDueForTest(LifeEvent e) => AwayFromHome(e) || RankChangedSince(e) || FugitiveLord(e) || AwayLord(e);
 
-    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "在位", "關係", "無關係", "人物", "配偶" };
+    /// <summary>時-29（2027-01-02）：條件 `聚落=` 的值——營地、村莊、城鎮、城市、首都，鄉下＝營地、村莊，城裡＝城鎮、城市、首都。</summary>
+    public static readonly IReadOnlyList<string> SettlementKinds = new[] { "營地", "村莊", "城鎮", "城市", "首都", "鄉下", "城裡" };
+
+    private static string[] ExpandSettlement(string value)
+        => value.Split('|').SelectMany(v => v switch { "鄉下" => new[] { "營地", "村莊" }, "城裡" => new[] { "城鎮", "城市", "首都" }, _ => new[] { v } }).ToArray();
+
+    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "聚落", "在位", "關係", "無關係", "人物", "配偶" };
 
     /// <summary>時-24（2026-12-30）：一生一次的事件，任何一個版本出現過，各版本都不再出現（初遇莉恩時各走各的，十五年後不會又「初遇」她一次）。</summary>
     internal bool OnceUsedUp(LifeEvent e)
@@ -1920,6 +1926,7 @@ public sealed partial class LifeSession
             "傳說武具" => FreeRelics.Count > 0 ? "有" : "無", // 匠-5
             "通緝" => WantedHere ? "此地" : c.Wanted.Count > 0 ? "他國" : "無",
             "所在地" => Here == c.Birth.SettlementId ? "家鄉" : "異鄉",
+            "聚落" => BirthStatuses.TierName(World.ChronicleOf(Here).Tier),
             "領地" => DemoRaces.Name(World.RaceOf(Here)),
             "陣營" => Temperament.Alignment(c),
             "在位" => RealmTop is null ? "否" : "是",
@@ -1934,7 +1941,7 @@ public sealed partial class LifeSession
         };
         if (text is not null)
         {
-            var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Value.Split('|');
+            var values = condition.Key == "身分" ? SocialRank.Expand(condition.Value) : condition.Key == "聚落" ? ExpandSettlement(condition.Value) : condition.Value.Split('|');
             var match = values.Contains(text) || condition.Key is "邪教" or "當地邪教" or "血脈" or "船" or "貨物" or "宮廷" or "陰謀" or "匠人" && text != "無" && values.Contains("任何"); // 教-9、血-1、海-2
             return condition.Op == "=" ? match : !match;
         }
