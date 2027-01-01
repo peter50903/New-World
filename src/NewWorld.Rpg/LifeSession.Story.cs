@@ -9,6 +9,12 @@ public sealed partial class LifeSession
     /// <summary>【TEMP】時-25：每段先排一件進行中故事線的機率（%）；記號拿到幾年內算「進行中」（人類年，其他種族換算）。</summary>
     public const int TempThreadPercent = 70, TempThreadYears = 10;
 
+    /// <summary>【TEMP】權-10（2027-01-02）：在位時，每半年有幾 % 的機會先排一件國事（大約每年一件；一段比半年長的種族照比例加）。</summary>
+    public const int TempCourtPercent = 50;
+
+    /// <summary>權-10：寫給在位的人的事件（朝會、國事）。</summary>
+    internal static bool StateAffair(LifeEvent e) => e.Conditions.Any(c => c is { Key: "在位", Op: "=", Value: "是" });
+
     /// <summary>時-25：每個記號是哪一天拿到的（判斷故事線是不是剛開始）。</summary>
     private readonly Dictionary<string, int> _markDays = new(StringComparer.Ordinal);
 
