@@ -165,6 +165,21 @@ public sealed class HeirTests
     }
 
     [Fact]
+    public void ASlaveWorksWhereTheyAre()
+    {
+        // 態-28（2027-01-02）：奴隸在哪裡做工看所在聚落附近，同一個地方一直是同一種活。
+        var s = Ruler();
+        var work = s.SlaveWork();
+        Assert.Contains(work, LifeSession.SlaveWorks);
+        Assert.True(s.HoldsForTest("做工=" + work));
+        Assert.Equal(1, LifeSession.SlaveWorks.Count(w => s.HoldsForTest("做工=" + w)));
+        Assert.Equal(work, s.SlaveWork());
+        foreach (var (id, where) in new[] { ("J2_08", "礦坑"), ("J2_07", "田莊"), ("J2_06·5", "碼頭"), ("S4_006", "田莊|宅邸") })
+            Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == id).Conditions, c => c.Key == "做工" && c.Value == where);
+        Assert.Throws<InvalidDataException>(() => LifeCondition.Parse("做工=牧場", "測試"));
+    }
+
+    [Fact]
     public void AnEngagementIsBrokenWhenYouFall()
     {
         // 承-25（2026-12-30）：落魄成流民，婚約就被退了。
