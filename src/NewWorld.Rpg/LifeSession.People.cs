@@ -326,9 +326,21 @@ public sealed partial class LifeSession
     /// <summary>人-8b：重心選單的狀態列寫出正跟著你走的旅伴（沒有＝空字串）。</summary>
     private string TravelingWith()
     {
-        var names = Companions.Where(c => Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name)).Select(c => c.Name).ToList();
+        var names = Companions.Where(c => Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name))
+            .Select(c => $"{c.Name}（{Fondness(Character.Counters.GetValueOrDefault(c.Counter))}）").ToList();
         return names.Count == 0 ? "" : $"｜同行：{string.Join("、", names)}";
     }
+
+    /// <summary>人-8b（2027-01-02）：狀態列寫旅伴現在怎麼看你（柏德之門 3 看得到同伴的好感）。</summary>
+    internal static string Fondness(int fondness) => fondness switch
+    {
+        <= 0 => "想走了",
+        < 4 => "還在觀望",
+        < 8 => "信任你",
+        _ => "很在乎你",
+    };
+
+    internal string TravelingWithForTest() => TravelingWith();
 
     /// <summary>測試用：人-8b 這個檢定誰幫得上忙。</summary>
     internal string? HelperForTest(string check) => Helper(check);
