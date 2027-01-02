@@ -50,6 +50,12 @@ public sealed class StoryPriorityTests
         Assert.False(s.DroppedWhenDueForTest(lover));
         s.ApplyForTest("結識:戀人");
         Assert.True(s.DroppedWhenDueForTest(lover));
+        // 2027-01-02：同一段裡守城立功撤銷了通緝令，排好的〈追捕〉就不出現。
+        var manhunt = LifeCatalog.Default.Events.First(e => e.Id == "W1_07");
+        s.ApplyForTest("通緝");
+        Assert.False(s.DroppedWhenDueForTest(manhunt));
+        s.ApplyForTest("赦免");
+        Assert.True(s.DroppedWhenDueForTest(manhunt));
     }
 
     [Fact]
