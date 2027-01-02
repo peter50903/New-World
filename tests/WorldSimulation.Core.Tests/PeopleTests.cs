@@ -145,6 +145,9 @@ public sealed class PeopleTests
         s.Character.People.Add(new Person { Name = "卡絲", Sex = DemoTempSex.Female, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(20) * 365, Relation = "朋友", Opinion = 40 });
         s.Character.Flags.Add("卡絲同行");
         s.Character.Counters["卡絲好感"] = 3;
+        Assert.Contains("同行：卡絲（還在觀望）", s.TravelingWithForTest()); // 人-8b：狀態列看得到她怎麼看你
+        Assert.Equal("很在乎你", LifeSession.Fondness(8));
+        Assert.Equal("想走了", LifeSession.Fondness(0));
         Assert.Equal("卡絲", s.HelperForTest("隱匿"));
         Assert.Equal("卡絲", s.HelperForTest("欺瞞"));
         Assert.Contains(s.CompanionsReactForTest("秩序-2"), l => l.Contains("眨了眨眼", StringComparison.Ordinal));
