@@ -288,7 +288,11 @@ public sealed partial class LifeSession
     /// <summary>人-8b（2027-01-02）：旅伴不在場的地方不幫——你是角鬥士或奴隸、宮廷的事、寫給上流的權謀算計。</summary>
     private bool CompanionAway(LifeEvent? e)
         => Character.Flags.Contains("角鬥士") || Character.Rank == "奴隸"
-            || e is not null && (e.Conditions.Any(c => c.Key == "宮廷" || c is { Key: "在位", Value: "是" }) || e.Focus == "權謀算計" && UpperOnly(e));
+            || e is not null && (e.Conditions.Any(c => c.Key == "宮廷" || c is { Key: "在位", Value: "是" })
+                || UpperOnly(e) && (e.Focus == "權謀算計" || CourtWords.Any(w => e.Text.Contains(w, StringComparison.Ordinal))));
+
+    /// <summary>人-8b（2027-01-02 讀完整人生：王女在宮裡上禮儀課，「莉恩在旁邊替你說了幾句好話」）：寫給上流、講宮裡的事，旅伴不在場。</summary>
+    private static readonly string[] CourtWords = { "宮裡", "宮廷", "王宮", "宮中", "殿上" };
 
     internal bool CompanionAwayForTest(LifeEvent? e) => CompanionAway(e);
 

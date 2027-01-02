@@ -206,6 +206,7 @@ public sealed class PeopleTests
         var road = LifeCatalog.Default.Events.First(e => e.Id == "W1_02");
         Assert.True(s.CompanionAwayForTest(ball));
         Assert.True(s.CompanionAwayForTest(court));
+        Assert.True(s.CompanionAwayForTest(LifeCatalog.Default.Events.First(e => e.Id == "S2_023"))); // 宮廷的禮儀課
         Assert.False(s.CompanionAwayForTest(road));
         s.Character.Flags.Add("角鬥士");
         Assert.True(s.CompanionAwayForTest(road));
