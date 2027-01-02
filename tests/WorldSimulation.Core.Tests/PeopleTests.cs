@@ -174,6 +174,16 @@ public sealed class PeopleTests
         Assert.DoesNotContain(helpLines, l => l.Contains("在一旁幫你"));
         s.Character.Flags.Remove("妮薇同行");
         Assert.Null(s.HelperForTest("奧秘"));
+        // 2027-01-02：旅伴不在場的地方不幫——面具舞會（上流的權謀）、宮廷的事、當了角鬥士。
+        var ball = LifeCatalog.Default.Events.First(e => e.Id == "SC5_03");
+        var court = LifeCatalog.Default.Events.First(e => e.Id == "K3_01");
+        var road = LifeCatalog.Default.Events.First(e => e.Id == "W1_02");
+        Assert.True(s.CompanionAwayForTest(ball));
+        Assert.True(s.CompanionAwayForTest(court));
+        Assert.False(s.CompanionAwayForTest(road));
+        s.Character.Flags.Add("角鬥士");
+        Assert.True(s.CompanionAwayForTest(road));
+        Assert.Null(s.HelperForTest("威嚇"));
     }
 
     [Fact]
