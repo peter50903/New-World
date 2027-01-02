@@ -175,7 +175,7 @@ public sealed partial class LifeSession
     /// <summary>承-24：結算畫面的「身邊的人」——這一生最重要的人後來怎麼了。</summary>
     private IEnumerable<string> PeopleEpilogue()
     {
-        var companions = new[] { "莉恩", "霍爾特", "妮薇" };
+        var companions = new[] { "莉恩", "霍爾特", "妮薇", "卡絲" };
         int Order(Person p) => p.Kin == "配偶" ? 0 : companions.Contains(p.Name) ? 1 : p.Relation switch
         {
             "摯友" => 2, "戀人" => 3, "後宮" => 4, "宿敵" => 5, "對手" => 6, "恩人" => 7, "學生" => 8, _ => 9,
@@ -212,10 +212,10 @@ public sealed partial class LifeSession
 
     internal string CompanionEndingForTest(string name, bool withYou) => CompanionEnding(name, withYou);
 
-    /// <summary>承-24a（2026-12-30）：三位旅伴的結局——還跟著你、各走各的路，好感夠高的再多一句他們後來怎麼記得你。</summary>
+    /// <summary>承-24a（2026-12-30）：四位旅伴的結局（人-8g 卡絲）——還跟著你、各走各的路，好感夠高的再多一句他們後來怎麼記得你。</summary>
     private string CompanionEnding(string name, bool withYou)
     {
-        var counter = name switch { "莉恩" => "旅伴好感", "霍爾特" => "霍爾特好感", _ => "妮薇好感" };
+        var counter = name switch { "莉恩" => "旅伴好感", "霍爾特" => "霍爾特好感", "卡絲" => "卡絲好感", _ => "妮薇好感" };
         var fond = Character.Counters.GetValueOrDefault(counter) >= TempEpilogueFondness;
         var head = withYou ? "一直陪你走到了最後。" : "後來各走各的路。";
         if (!fond)
@@ -226,6 +226,8 @@ public sealed partial class LifeSession
             ("莉恩", false) => "聽說她每到一個地方，都會唱一首關於你的歌。",
             ("霍爾特", true) => "他在你的墓前插了一把刀，說這是傭兵送老戰友的規矩。",
             ("霍爾特", false) => "聽說他在北方開了一間小酒館，誰提起你，那一桌的酒就不收錢。",
+            ("卡絲", true) => "她在你的墓碑下埋了一枚偷來的金幣，說你在那邊用得到。",
+            ("卡絲", false) => "聽說她在港口收留了一群小扒手，教他們第一條規矩：不偷窮人。",
             (_, true) => "她在你的墓前點了一朵不會熄的藍色火焰。",
             _ => "聽說她在一座沒人知道的塔裡，教孩子們點起第一朵火。",
         };
