@@ -1088,7 +1088,27 @@ public sealed partial class LifeSession
     private static string[] ExpandSettlement(string value)
         => value.Split('|').SelectMany(v => v switch { "鄉下" => new[] { "營地", "村莊" }, "城裡" => new[] { "城鎮", "城市", "首都" }, _ => new[] { v } }).ToArray();
 
-    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "聚落", "在位", "關係", "無關係", "人物", "配偶", "通緝" }; // 2027-01-02：同一段裡通緝令撤銷了，排好的〈追捕〉不再出現
+    /// <summary>態-28（2027-01-02）：條件 `做工=` 的值。</summary>
+    public static readonly IReadOnlyList<string> SlaveWorks = new[] { "田莊", "礦坑", "碼頭", "宅邸" };
+
+    /// <summary>
+    /// 態-28（2027-01-02 讀完整人生：淪為奴隸的人這一年在礦坑最深處敲石頭，隔年「你們田邊的水渠被沖垮了」）：
+    /// 奴隸在哪裡做工，看所在聚落附近——2 格內有礦脈＝礦坑；城鎮以上、1 格內有海＝碼頭；城市、首都＝宅邸；其餘＝田莊。同一個地方一直是同一種活，被賣到別處才換。
+    /// </summary>
+    internal string SlaveWork()
+    {
+        var site = World.Sites.Settlements.FirstOrDefault(s => s.Id == Here);
+        if (site is null)
+            return "田莊";
+        var near = DemoBuildings.NearbyOf(World.Map, site);
+        var tier = World.ChronicleOf(Here).Tier;
+        return near.Ore ? "礦坑"
+            : near.Coast && tier >= DemoSettlementTier.Town ? "碼頭"
+            : tier >= DemoSettlementTier.City ? "宅邸"
+            : "田莊";
+    }
+
+    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "聚落", "在位", "關係", "無關係", "人物", "配偶", "通緝", "做工" }; // 2027-01-02：同一段裡通緝令撤銷了，排好的〈追捕〉不再出現
 
     /// <summary>時-24（2026-12-30）：一生一次的事件，任何一個版本出現過，各版本都不再出現（初遇莉恩時各走各的，十五年後不會又「初遇」她一次）。</summary>
     internal bool OnceUsedUp(LifeEvent e)
@@ -1928,6 +1948,7 @@ public sealed partial class LifeSession
             "血脈" => Bloodlines.KindOf(Character.Bloodline)?.Name ?? "無", // 血-1
             "血脈名" => Character.Bloodline,
             "港口" => CanSailHere ? "是" : "否", // 海-1
+            "做工" => SlaveWork(), // 態-28
             "船" => Character.Ship.Length == 0 ? "無" : Character.Ship, // 海-2
             "私掠" => MarqueText, // 海-6
             "航線封鎖" => BlockedLane() is null ? "否" : "是", // 海-7
