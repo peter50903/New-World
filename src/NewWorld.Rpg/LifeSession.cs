@@ -1303,7 +1303,7 @@ public sealed partial class LifeSession
         if (!success && DieForTest is null && TakeReroll())
         {
             // 賦-8 規則「重擲」：一年一次，失敗的檢定自動重擲。
-            result.Add($"{lead}{CheckTerm(check)}檢定：擲出 {roll}{Rules.Signed(bonus)}＝{roll + bonus}，差一點……運氣站在你這邊，再擲一次。");
+            result.Add($"{lead}{CheckTerm(check)}檢定：擲出 {roll}{Rules.Signed(bonus)}＝{roll + bonus}，{(roll + bonus >= dc - 3 ? "差一點" : "眼看就要失敗")}……運氣站在你這邊，再擲一次。");
             roll = Next(Rules.Die) + 1;
             success = Rules.Succeeds(roll, bonus, dc, crits);
         }
@@ -2081,6 +2081,7 @@ public sealed partial class LifeSession
             $"子女：{(LivingChildren.Count == 0 ? "無" : string.Join("、", LivingChildren.Select(k => $"{k.Name}（{(k.Sex == DemoTempSex.Female ? "女" : "男")}，{AgeOf(k)} 歲{(k == LawHeir ? "，繼承人" : "")}）")))}",
         };
         lines.AddRange(PeopleEpilogue()); // 承-24
+        lines.AddRange(LegacyLines()); // 承-29
         lines.AddRange(DeedLines()); // 業-4、業-5
         lines.Add("");
         lines.Add("── 生平 ──");

@@ -231,6 +231,36 @@ public sealed partial class LifeSession
         };
     }
 
+    /// <summary>承-29（2027-01-02）：結算畫面的「你留下的」——家鄉、領地、邪教、通緝令，沒有就不寫。</summary>
+    private IEnumerable<string> LegacyLines()
+    {
+        var c = Character;
+        var lines = new List<string>();
+        var home = c.Birth.SettlementId;
+        if (home != 0 && World.Sites.Settlements.Any(s => s.Id == home) && !Places.Living(World, home))
+            lines.Add($"你出生的{Places.NameOf(World, home)}已經成了一片廢墟，只剩老人還記得那裡的名字。");
+        var ruled = (_ruledAtDeath.Count > 0 ? _ruledAtDeath : RuledSettlements).Where(id => Places.Living(World, id)).ToList();
+        if (ruled.Count > 0)
+            lines.Add($"你到死都還是{string.Join("、", ruled.Take(3).Select(id => Places.NameOf(World, id)))}的主人。{(LawHeir is { } heir ? $"{LifeText.Mark("人物", heir.Name)}會接下你的位子。" : "")}");
+        if (c.Cult is { Role: "教主" } cult)
+        {
+            var god = LifeText.Mark("邪神", cult.God.God);
+            var followers = c.Counters.GetValueOrDefault("信徒");
+            lines.Add($"你帶領的「{cult.Name}」{(followers > 0 ? $"還有 {followers} 個信徒" : "只剩你一個人")}。" + (cult.Real ? $"你到死都不知道，{god}一直在聽。" : $"他們等了很多年，{god}始終沒有回應。"));
+        }
+        var wanted = c.Wanted.Where(w => Places.RulerOf(World, w.Realm) == w.Ruler).Select(w => w.Realm).Distinct().Where(id => World.Sites.Settlements.Any(s => s.Id == id)).Take(2).Select(id => Places.NameOf(World, id)).ToList();
+        if (wanted.Count > 0)
+            lines.Add($"你死的時候，{string.Join("、", wanted)}還貼著通緝你的告示。");
+        if (lines.Count == 0)
+            yield break;
+        yield return "";
+        yield return "── 你留下的 ──";
+        foreach (var line in lines)
+            yield return line;
+    }
+
+    internal IEnumerable<string> LegacyLinesForTest() => LegacyLines();
+
     /// <summary>業-4、業-5：結算畫面的偉業與生平統計。</summary>
     private IEnumerable<string> DeedLines()
     {

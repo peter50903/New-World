@@ -21,6 +21,21 @@ public sealed class CultTests
     }
 
     [Fact]
+    public void TheEndingSaysWhatYouLeftBehind()
+    {
+        // 承-29（2027-01-02）：結算畫面的「你留下的」——邪教、通緝令；沒留下什麼就不寫這一節。
+        var s = Adult();
+        Assert.Empty(s.LegacyLinesForTest());
+        s.ApplyForTest("創教:殺戮;計數:信徒+7;通緝");
+        var lines = s.LegacyLinesForTest().Select(LifeText.Plain).ToList();
+        Assert.Equal("── 你留下的 ──", lines[1]);
+        var cult = Assert.Single(lines, l => l.Contains(s.Character.Cult!.Name, StringComparison.Ordinal));
+        Assert.Contains("還有 7 個信徒", cult);
+        Assert.Contains(s.Character.Cult!.Real ? "一直在聽" : "始終沒有回應", cult);
+        Assert.Contains(lines, l => l.Contains("還貼著通緝你的告示", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void EveryCultHasItsGodFeatAndRealFaithDoctrines()
     {
         Assert.Equal(new[] { "淫邪", "貪婪", "殺戮", "腐朽", "死亡", "謊言", "暴食" }, Cults.All.Select(c => c.Cult));
