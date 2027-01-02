@@ -282,7 +282,14 @@ public sealed partial class LifeSession
     private string? Helper(string? check)
         => check is null ? null : Companions.Where(c => c.Skills.Contains(check) && Character.Flags.Contains(c.Name + "同行") && Character.People.Any(p => p.Alive && p.Name == c.Name)
                 && !(_current is { } e && (e.Text.Contains(c.Name, StringComparison.Ordinal) || e.Title.Contains(c.Name, StringComparison.Ordinal))))
-            .Select(c => c.Name).FirstOrDefault();
+            .Select(c => c.Name).FirstOrDefault() is { } name && !CompanionAway(_current) ? name : null;
+
+    /// <summary>人-8b（2027-01-02）：旅伴不在場的地方不幫——你是角鬥士或奴隸、宮廷的事、寫給上流的權謀算計。</summary>
+    private bool CompanionAway(LifeEvent? e)
+        => Character.Flags.Contains("角鬥士") || Character.Rank == "奴隸"
+            || e is not null && (e.Conditions.Any(c => c.Key == "宮廷" || c is { Key: "在位", Value: "是" }) || e.Focus == "權謀算計" && UpperOnly(e));
+
+    internal bool CompanionAwayForTest(LifeEvent? e) => CompanionAway(e);
 
     /// <summary>
     /// 人-8b（2026-12-31 讀完整人生：一生裡 32 次「莉恩在一旁幫你。」）：旅伴怎麼幫你，照拿手的事換著寫；
