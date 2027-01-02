@@ -39,12 +39,13 @@ public sealed class StoryPriorityTests
         // 態-25（2026-12-31 讀完整人生）：同一段裡先被賣進鬥技場，排好的〈缺個拉風箱的〉輪到時就不出現。
         var s = Adult();
         var forge = LifeCatalog.Default.Events.First(e => e.Id == "CR1_A");
-        s.ApplyForTest("身分:奴隸");
         Assert.False(s.DroppedWhenDueForTest(forge));
         s.ApplyForTest("標記:角鬥士");
         Assert.True(s.DroppedWhenDueForTest(forge));
         s.ApplyForTest("移除標記:角鬥士");
         Assert.False(s.DroppedWhenDueForTest(forge));
+        // 2027-01-02：奴隸版〈買下你的鐵匠〉只給奴隸。
+        Assert.True(s.DroppedWhenDueForTest(LifeCatalog.Default.Events.First(e => e.Id == "CR1_A·2")));
         // 同一段裡先認識了戀人，排好的〈異族的戀人〉（無關係:戀人）就不出現。
         var lover = LifeCatalog.Default.Events.First(e => e.Id == "R1_X6");
         Assert.False(s.DroppedWhenDueForTest(lover));
