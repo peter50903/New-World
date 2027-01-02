@@ -138,6 +138,29 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void TheFourthCompanionIsAThiefWhoHelpsYouSneak()
+    {
+        // 人-8g（2027-01-02）：第四位旅伴卡絲——幫隱匿、巧手、欺瞞；欣賞不守規矩、討厭告密與欺負窮人；有自己的結局。
+        var s = Born();
+        s.Character.People.Add(new Person { Name = "卡絲", Sex = DemoTempSex.Female, Race = s.Character.Birth.Race, BirthWorldDay = s.WorldDay - RaceProfile.Of(s.Character.Birth.Race).Years(20) * 365, Relation = "朋友", Opinion = 40 });
+        s.Character.Flags.Add("卡絲同行");
+        s.Character.Counters["卡絲好感"] = 3;
+        Assert.Equal("卡絲", s.HelperForTest("隱匿"));
+        Assert.Equal("卡絲", s.HelperForTest("欺瞞"));
+        Assert.Contains(s.CompanionsReactForTest("秩序-2"), l => l.Contains("眨了眨眼", StringComparison.Ordinal));
+        Assert.Equal(4, s.Character.Counters["卡絲好感"]);
+        Assert.Contains(s.CompanionsReactForTest("標記:告密者"), l => l.Contains("告密的人", StringComparison.Ordinal));
+        Assert.Equal(2, s.Character.Counters["卡絲好感"]);
+        Assert.Contains(s.CompanionsReactForTest("通緝"), l => l.Contains("歡迎入行", StringComparison.Ordinal));
+        s.Character.Counters["卡絲好感"] = LifeSession.TempEpilogueFondness;
+        Assert.Contains("偷來的金幣", s.CompanionEndingForTest("卡絲", true));
+        // 四個入口事件互相排除：卡絲跟著你時，另外三位不會來。
+        Assert.False(s.HoldsForTest("無標記:卡絲同行"));
+        foreach (var id in new[] { "B01", "BC1_01", "BC2_01" })
+            Assert.Contains(LifeCatalog.Default.Events.First(e => e.Id == id).Conditions, c => c is { Key: "無標記", Value: "卡絲同行" });
+    }
+
+    [Fact]
     public void CompanionsReactToWhatYouChoose()
     {
         // 人-8a：旅伴看你在別的事件裡怎麼選，好感跟著動；同一位旅伴一年最多兩次。

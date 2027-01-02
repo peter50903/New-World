@@ -268,14 +268,15 @@ public sealed partial class LifeSession
     private bool Traveling(Person p) => Character.Flags.Contains(p.Name + "同行");
 
     /// <summary>【TEMP】人-8a：善惡變動多少以上旅伴才有反應；暗中惡行多少以上算出賣；同一位旅伴一年最多反應幾次；人-8b：旅伴幫忙的檢定加值。</summary>
-    internal const int TempReactMorality = 3, TempReactSecretEvil = 5, TempReactPerYear = 2, TempCompanionHelp = 2;
+    internal const int TempReactMorality = 3, TempReactSecretEvil = 5, TempReactPerYear = 2, TempCompanionHelp = 2, TempReactOrder = 2;
 
-    /// <summary>人-8a、人-8b：三位旅伴——同行記號、好感計數、拿手的檢定。</summary>
+    /// <summary>人-8a、人-8b：四位旅伴（人-8g 卡絲）——同行記號、好感計數、拿手的檢定。</summary>
     private static readonly (string Name, string Counter, string[] Skills)[] Companions =
     {
         ("莉恩", "旅伴好感", new[] { "表演", "說服" }),
         ("霍爾特", "霍爾特好感", new[] { "威嚇", "運動", "求生" }),
         ("妮薇", "妮薇好感", new[] { "奧秘", "歷史" }),
+        ("卡絲", "卡絲好感", new[] { "隱匿", "巧手", "欺瞞" }), // 人-8g
     };
 
     /// <summary>人-8b：這個檢定有沒有旅伴幫得上忙（正跟著你走、還活著、拿手；好幾位時取第一位）。事件寫的就是那位旅伴（勸她留下、她的私事）時，她不會幫你。</summary>
@@ -303,6 +304,9 @@ public sealed partial class LifeSession
         [("霍爾特", "運動")] = new[] { "霍爾特在你身邊扶了一把。", "霍爾特和你一起使勁。", "霍爾特跟在你後面，一步也沒落下。" },
         [("霍爾特", "求生")] = new[] { "霍爾特在你耳邊低聲說了幾句，都是他當傭兵時學來的門道。", "霍爾特看了一眼，說他見過更糟的。", "霍爾特一路跟在你身邊，替你留意著四周。" },
         [("妮薇", "奧秘")] = new[] { "妮薇在你耳邊念了一段法師塔教的訣竅。", "妮薇湊過來看了一眼，小聲說了幾個你沒聽過的字。", "妮薇的指尖亮起一點藍光，跟著你一起念。" },
+        [("卡絲", "隱匿")] = new[] { "卡絲在你耳邊說了一句：「貼著牆走，別看人的眼睛。」", "卡絲先你一步溜了過去，回頭朝你招手。", "卡絲拉了拉你的袖子，要你等那陣腳步聲過去。" },
+        [("卡絲", "巧手")] = new[] { "卡絲湊過來看了一眼，把一根細鐵絲塞進你手裡。", "卡絲說，手指要比腦子先動。", "卡絲替你扶著，手穩得像石頭。" },
+        [("卡絲", "欺瞞")] = new[] { "卡絲在旁邊替你圓了一句，說得比真的還真。", "卡絲朝你眨了眨眼，先替你把話頭接了過去。", "卡絲搶著嘆了一口氣，好像她也被騙過一樣。" },
         [("妮薇", "歷史")] = new[] { "妮薇小聲提醒你，書上是怎麼寫的。", "妮薇說，她在法師塔的藏書裡讀過這件事。", "妮薇掰著手指，替你把年代算了一遍。" },
     };
 
@@ -345,6 +349,7 @@ public sealed partial class LifeSession
         var betrayal = effects.Any(x => x.Key == "標記" && x.Target is "告密者" or "叛徒")
             || effects.Where(x => x.Key == "暗中惡行").Sum(x => x.Amount) >= TempReactSecretEvil;
         var slaving = effects.Any(x => x.Key == "身分" && x.Target == "奴隸商人"); // 人-8a：當了奴隸商人
+        var lawless = effects.Where(x => x.Key == "秩序").Sum(x => x.Amount) <= -TempReactOrder; // 人-8g
         var learning = effects.Any(x => x.Key == "熟練" && x.Target is "奧秘" or "歷史" || x.Key == "屬性" && x.Target == "智力" && x.Amount > 0);
         var milestone = Milestone(effects); // 人-8e
         foreach (var (name, counter, _) in Companions)
@@ -369,6 +374,9 @@ public sealed partial class LifeSession
                 "妮薇" when morality <= -TempReactMorality => (-1, "妮薇別過頭去，指尖的火光暗了下來。"),
                 "妮薇" when learning => (1, "妮薇湊過來看，眼睛都亮了。"),
                 "妮薇" when morality >= TempReactMorality => (1, "妮薇對你笑了笑。"),
+                "卡絲" when betrayal => (-2, "卡絲冷冷地說：「告密的人，我見多了。」"),
+                "卡絲" when morality <= -TempReactMorality => (-1, "卡絲皺起了眉頭：「偷富不偷窮，你連這個都不懂？」"),
+                "卡絲" when lawless => (1, "卡絲朝你眨了眨眼。"),
                 _ => (0, ""),
             };
             if (delta == 0)
@@ -413,7 +421,11 @@ public sealed partial class LifeSession
         ("妮薇", "成婚") => fondness >= TempMilestoneFondness ? "妮薇在婚禮的燭台上點了一圈藍色的小火。散席時，她一個人站在火邊，很久才走。" : "妮薇在婚禮的燭台上點了一圈藍色的小火，整晚都沒有熄。",
         ("妮薇", "生子") => "妮薇在搖籃上方點了一朵不燙的藍色小火，孩子看得咯咯笑。",
         ("妮薇", "受封") => "妮薇說塔裡的老師最討厭貴族——她決定破例喜歡你一個。",
-        _ => "妮薇在你的斗篷上畫了一個看不見的記號：「這樣比較不容易被認出來。」",
+        ("妮薇", _) => "妮薇在你的斗篷上畫了一個看不見的記號：「這樣比較不容易被認出來。」",
+        ("卡絲", "成婚") => "卡絲吹了一聲口哨：「恭喜。喜宴上的銀湯匙，我替你們看著。」",
+        ("卡絲", "生子") => "卡絲偷偷往襁褓裡塞了一枚銀幣：「見面禮，別問是哪來的。」",
+        ("卡絲", "受封") => "卡絲笑得直不起腰：「大人，您的錢袋，我以後不碰了。」",
+        _ => "卡絲替你把兜帽拉低了一點：「歡迎入行。」",
     };
 
     /// <summary>人-3：一般的好感慢慢淡回去；朋友、對手、戀人看好感升級或結束。</summary>
