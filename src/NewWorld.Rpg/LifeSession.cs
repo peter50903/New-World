@@ -1088,7 +1088,7 @@ public sealed partial class LifeSession
     private static string[] ExpandSettlement(string value)
         => value.Split('|').SelectMany(v => v switch { "鄉下" => new[] { "營地", "村莊" }, "城裡" => new[] { "城鎮", "城市", "首都" }, _ => new[] { v } }).ToArray();
 
-    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "聚落", "在位", "關係", "無關係", "人物", "配偶" };
+    private static readonly HashSet<string> RecheckKeys = new(StringComparer.Ordinal) { "身分", "標記", "無標記", "吃住", "所在地", "聚落", "在位", "關係", "無關係", "人物", "配偶", "通緝" }; // 2027-01-02：同一段裡通緝令撤銷了，排好的〈追捕〉不再出現
 
     /// <summary>時-24（2026-12-30）：一生一次的事件，任何一個版本出現過，各版本都不再出現（初遇莉恩時各走各的，十五年後不會又「初遇」她一次）。</summary>
     internal bool OnceUsedUp(LifeEvent e)
